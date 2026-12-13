@@ -15,6 +15,8 @@ const cidr = z
   .regex(/^(\d{1,3}\.){3}\d{1,3}\/(\d|[12]\d|3[0-2])$/, "CIDR inválido (ex.: 10.10.1.0/24)");
 
 export const LEVELS = ["iniciante", "intermediario", "avancado"] as const;
+/** consertar: algo quebrou, investigue. construir: monte algo do zero, item por item. */
+export const KINDS = ["consertar", "construir"] as const;
 export const AREAS = ["linux", "redes", "web", "nuvem", "deploy", "arquitetura"] as const;
 export const NODE_KINDS = ["pc", "servidor", "roteador", "nuvem", "banco"] as const;
 
@@ -74,15 +76,30 @@ export const HintSchema = z.object({
   text: z.string().min(1),
 });
 
+export const SourceSchema = z.object({
+  title: z.string().min(1),
+  url: z.string().url(),
+});
+
 export const ConceptSchema = z.object({
   title: z.string().min(1),
   /** Até ~5 linhas em linguagem simples. */
   body: z.string().min(1),
+  /** Para ir além: aprofunda o conceito para quem quiser. */
+  more: z.string().optional(),
+  links: z.array(SourceSchema).default([]),
 });
 
-export const SourceSchema = z.object({
-  title: z.string().min(1),
-  url: z.string().url(),
+/** Um comando útil para o caso, explicado em linguagem simples (flags incluídas). */
+export const ToolSchema = z.object({
+  cmd: z.string().min(1),
+  what: z.string().min(1),
+});
+
+/** Tentativa comum que parece resolver, mas não resolve (mostrada depois de resolver). */
+export const MistakeSchema = z.object({
+  attempt: z.string().min(1),
+  why: z.string().min(1),
 });
 
 /** O caminho de um pedido pela rede, animado nos cabos do canvas. */
@@ -105,6 +122,7 @@ export const CaseSchema = z
     title: z.string().min(1),
     level: z.enum(LEVELS),
     area: z.enum(AREAS),
+    kind: z.enum(KINDS).default("consertar"),
     minutes: z.number().int().positive(),
     /** Verdadeiro quando é um problema comum, não um incidente famoso. */
     classic: z.boolean().default(false),
@@ -116,6 +134,12 @@ export const CaseSchema = z
     story: z.string().min(1),
     objective: z.string().min(1),
     flow: FlowSchema.optional(),
+    /** Pergunta para a pessoa registrar um palpite antes de investigar. */
+    predict: z.string().min(1),
+    toolbox: z.array(ToolSchema).min(1),
+    /** Passo a passo do que estava acontecendo, mostrado depois de resolver. */
+    explanation: z.array(z.string().min(1)).min(2),
+    mistakes: z.array(MistakeSchema).default([]),
     concept: ConceptSchema,
     networks: z.array(NetworkSchema).min(1),
     nodes: z.array(NodeSchema).min(1),
@@ -200,6 +224,7 @@ export type Step = z.infer<typeof StepSchema>;
 export type Check = z.infer<typeof CheckSchema>;
 export type Hint = z.infer<typeof HintSchema>;
 export type Case = z.infer<typeof CaseSchema>;
+export type Kind = (typeof KINDS)[number];
 export type Level = (typeof LEVELS)[number];
 export type Area = (typeof AREAS)[number];
 export type NodeKind = (typeof NODE_KINDS)[number];
@@ -207,22 +232,50 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 /** Resumo enviado para a lista de casos (sem setup nem checks, para não entregar a resposta). */
 export type CaseSummary = Pick<
   Case,
-  "id" | "title" | "level" | "area" | "minutes" | "classic" | "inspiredBy" | "story" | "illustration"
+  "id" | "title" | "level" | "area" | "kind" | "minutes" | "classic" | "inspiredBy" | "story" | "illustration"
 >;
 
-/** O que o app mostra durante o caso. Os comandos de setup e de verificação ficam no servidor. */
-export type PublicCase = Omit<Case, "setup" | "checks"> & {
+/**
+ * O que o app mostra durante o caso. Ficam no servidor: comandos de setup e de verificação,
+ * e tudo que entrega a resposta (explicação, erros comuns, o que fizeram, o porquê do fluxo),
+ * que só chega no navegador quando a verificação passa (Debrief).
+ */
+export type PublicCase = Omit<Case, "setup" | "checks" | "explanation" | "mistakes" | "postmortem" | "flow"> & {
   checks: Array<Pick<Check, "id" | "description">>;
+  postmortem: { questions: string[] };
+  flow?: Omit<z.infer<typeof FlowSchema>, "reason">;
 };
 
+/** O que o app revela depois que a pessoa resolve o caso. */
+export interface Debrief {
+  explanation: string[];
+  mistakes: Array<z.infer<typeof MistakeSchema>>;
+  whatTheyDid?: string;
+  flowReason?: string;
+}
+
+export function toDebrief(c: Case): Debrief {
+  return {
+    explanation: c.explanation,
+    mistakes: c.mistakes,
+    ...(c.postmortem.whatTheyDid ? { whatTheyDid: c.postmortem.whatTheyDid } : {}),
+    ...(c.flow ? { flowReason: c.flow.reason } : {}),
+  };
+}
+
 export function toSummary(c: Case): CaseSummary {
-  const { id, title, level, area, minutes, classic, inspiredBy, story, illustration } = c;
-  return { id, title, level, area, minutes, classic, inspiredBy, story, illustration };
+  const { id, title, level, area, kind, minutes, classic, inspiredBy, story, illustration } = c;
+  return { id, title, level, area, kind, minutes, classic, inspiredBy, story, illustration };
 }
 
 export function toPublic(c: Case): PublicCase {
-  const { setup: _setup, checks, ...rest } = c;
-  return { ...rest, checks: checks.map(({ id, description }) => ({ id, description })) };
+  const { setup: _setup, checks, explanation: _e, mistakes: _m, postmortem, flow, ...rest } = c;
+  return {
+    ...rest,
+    checks: checks.map(({ id, description }) => ({ id, description })),
+    postmortem: { questions: postmortem.questions },
+    ...(flow ? { flow: { label: flow.label, from: flow.from, to: flow.to, stopsAt: flow.stopsAt, success: flow.success } } : {}),
+  };
 }
 
 // ---------- utilitários de IP ----------

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import { loadCases, parseCase, CaseLoadError } from "../src/loader.js";
-import { gatewayFor, ipInSubnet, toPublic } from "../src/schema.js";
+import { gatewayFor, ipInSubnet, toDebrief, toPublic } from "../src/schema.js";
 
 const casesDir = fileURLToPath(new URL("../../../cases", import.meta.url));
 
@@ -25,13 +25,46 @@ describe("casos do repositório", () => {
     }
   });
 
-  it("a versão pública não expõe comandos de setup nem de verificação", async () => {
-    const [c] = await loadCases(casesDir);
-    const pub = toPublic(c!);
-    const json = JSON.stringify(pub);
-    expect(json).not.toContain("iptables -A");
-    expect(pub.checks[0]).toEqual({ id: c!.checks[0]!.id, description: c!.checks[0]!.description });
-    expect("setup" in pub).toBe(false);
+  it("a versão pública não entrega a resposta", async () => {
+    for (const c of await loadCases(casesDir)) {
+      const pub = toPublic(c);
+      const json = JSON.stringify(pub);
+      expect(pub.checks[0]).toEqual({ id: c.checks[0]!.id, description: c.checks[0]!.description });
+      for (const key of ["setup", "explanation", "mistakes"]) expect(key in pub, `${c.id}.${key}`).toBe(false);
+      expect(Object.keys(pub.postmortem), c.id).toEqual(["questions"]);
+      if (pub.flow) expect("reason" in pub.flow, c.id).toBe(false);
+      for (const step of c.explanation) expect(json, c.id).not.toContain(step);
+      for (const step of c.setup.filter((st) => st.run.length > 40)) expect(json, c.id).not.toContain(step.run.trim());
+    }
+  });
+
+  it("o retorno pós-solução traz explicação, erros comuns e o porquê do fluxo", async () => {
+    for (const c of await loadCases(casesDir)) {
+      const d = toDebrief(c);
+      expect(d.explanation, c.id).toEqual(c.explanation);
+      if (c.flow) expect(d.flowReason, c.id).toBe(c.flow.reason);
+    }
+  });
+
+  it("todo caso tem conteúdo para aprender, não só para resolver", async () => {
+    for (const c of await loadCases(casesDir)) {
+      expect(c.explanation.length, `${c.id}: explanation`).toBeGreaterThanOrEqual(3);
+      expect(c.toolbox.length, `${c.id}: toolbox`).toBeGreaterThanOrEqual(4);
+      if (c.kind === "consertar") expect(c.mistakes.length, `${c.id}: mistakes`).toBeGreaterThanOrEqual(2);
+      expect(c.concept.more ?? c.concept.links.length, `${c.id}: para ir além`).toBeTruthy();
+      expect(c.predict, `${c.id}: predict faz uma pergunta`).toContain("?");
+      // Toda flag usada num comando da caixa de ferramentas aparece explicada no texto.
+      for (const t of c.toolbox) {
+        for (const flag of t.cmd.match(/(?<=\s)-{1,2}[a-zA-Z][\w-]*/g) ?? []) {
+          if (flag === "-") continue;
+          const letters = flag.startsWith("--") ? [flag] : [...flag.slice(1)].filter((l) => /[a-zA-Z]/.test(l)).map((l) => `-${l}`);
+          for (const f of letters) {
+            const explained = t.what.includes(f) || t.what.includes(flag);
+            expect(explained, `${c.id}: "${t.cmd}" não explica ${f}`).toBe(true);
+          }
+        }
+      }
+    }
   });
 });
 
@@ -44,6 +77,9 @@ area: redes
 minutes: 5
 story: história
 objective: objetivo
+predict: o que acontece?
+toolbox: [{ cmd: ls, what: lista }]
+explanation: [um, dois]
 concept: { title: c, body: b }
 networks: [{ id: lan, label: LAN, subnet: 10.0.0.0/24 }]
 nodes:
@@ -56,6 +92,8 @@ postmortem: { questions: [por quê?] }
   it("aceita um caso mínimo e aplica valores padrão", () => {
     const c = parseCase(base);
     expect(c.classic).toBe(false);
+    expect(c.kind).toBe("consertar");
+    expect(c.mistakes).toEqual([]);
     expect(c.checks[0]!.expect.exitCode).toBe(0);
     expect(c.checks[0]!.timeoutSec).toBe(10);
   });

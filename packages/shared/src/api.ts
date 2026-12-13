@@ -1,4 +1,5 @@
 /** Tipos trocados entre o servidor e a interface. */
+import type { Debrief } from "./schema.js";
 
 export type LabStatus = "subindo" | "pronto" | "erro" | "encerrado";
 
@@ -29,11 +30,15 @@ export interface CheckResult {
   passed: boolean;
   items: CheckItemResult[];
   checkedAt: string;
+  /** Só vem quando tudo passou. */
+  debrief?: Debrief;
 }
 
 export interface HealthInfo {
   ok: boolean;
   docker: boolean;
+  /** Por que o Docker não respondeu: parado ou sem permissão para o seu usuário. */
+  dockerProblem?: "parado" | "permissao";
   image: string;
   imageAvailable: boolean;
   message?: string;
