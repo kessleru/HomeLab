@@ -1,0 +1,51 @@
+import { PassThrough } from "node:stream";
+import type { ContainerPlan, NetworkPlan } from "../src/docker/planner.js";
+import type { ExecOptions, ExecResult, Runtime, ShellSession } from "../src/docker/runtime.js";
+
+export interface ExecCall {
+  container: string;
+  script: string;
+  opts: ExecOptions;
+}
+
+/** Runtime em memória: registra chamadas e responde exec conforme regras do teste. */
+export class FakeRuntime implements Runtime {
+  dockerUp = true;
+  images = new Set<string>(["homelab-sim/node:1"]);
+  networks: NetworkPlan[] = [];
+  containers: ContainerPlan[] = [];
+  execs: ExecCall[] = [];
+  removed: string[] = [];
+  /** Decide o resultado de cada exec; padrão: sucesso. */
+  onExec: (call: ExecCall) => Partial<ExecResult> = () => ({});
+
+  async ping() {
+    return this.dockerUp;
+  }
+  async imageExists(image: string) {
+    return this.images.has(image);
+  }
+  async createNetwork(plan: NetworkPlan) {
+    this.networks.push(plan);
+  }
+  async createContainer(plan: ContainerPlan) {
+    this.containers.push(plan);
+  }
+  async exec(container: string, script: string, opts: ExecOptions = {}): Promise<ExecResult> {
+    const call = { container, script, opts };
+    this.execs.push(call);
+    return { exitCode: 0, stdout: "", stderr: "", timedOut: false, ...this.onExec(call) };
+  }
+  async openShell(): Promise<ShellSession> {
+    return { stream: new PassThrough(), resize: async () => undefined };
+  }
+  async isRunning() {
+    return true;
+  }
+  async removeByLabel(label: string) {
+    this.removed.push(label);
+    const [, value] = label.split("=");
+    this.containers = this.containers.filter((c) => !Object.values(c.labels).includes(value ?? ""));
+    this.networks = this.networks.filter((n) => !Object.values(n.labels).includes(value ?? ""));
+  }
+}

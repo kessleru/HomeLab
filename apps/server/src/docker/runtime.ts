@@ -1,0 +1,202 @@
+import Docker from "dockerode";
+import { PassThrough, type Duplex } from "node:stream";
+import type { ContainerPlan, NetworkPlan } from "./planner.js";
+
+export interface ExecResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+}
+
+export interface ExecOptions {
+  timeoutMs?: number;
+  /** Roda em segundo plano e não espera o fim. */
+  detach?: boolean;
+}
+
+export interface ShellSession {
+  stream: Duplex;
+  resize(cols: number, rows: number): Promise<void>;
+}
+
+/** Tudo o que o app precisa do Docker. Os testes usam uma versão falsa desta interface. */
+export interface Runtime {
+  ping(): Promise<boolean>;
+  imageExists(image: string): Promise<boolean>;
+  createNetwork(plan: NetworkPlan): Promise<void>;
+  createContainer(plan: ContainerPlan): Promise<void>;
+  exec(container: string, script: string, opts?: ExecOptions): Promise<ExecResult>;
+  openShell(container: string): Promise<ShellSession>;
+  isRunning(container: string): Promise<boolean>;
+  /** Remove containers e redes com o rótulo indicado (ex.: "homelab-sim.lab=abc123"). */
+  removeByLabel(label: string): Promise<void>;
+}
+
+const MAX_OUTPUT = 64 * 1024;
+
+export class DockerRuntime implements Runtime {
+  constructor(private readonly docker = new Docker()) {}
+
+  async ping(): Promise<boolean> {
+    try {
+      await this.docker.ping();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async imageExists(image: string): Promise<boolean> {
+    try {
+      await this.docker.getImage(image).inspect();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async createNetwork(plan: NetworkPlan): Promise<void> {
+    const base = {
+      Name: plan.name,
+      Driver: "bridge",
+      Labels: plan.labels,
+      IPAM: { Config: [{ Subnet: plan.subnet, Gateway: plan.gateway }] },
+    };
+    try {
+      await this.docker.createNetwork({
+        ...base,
+        Options: {
+          // Sem isto, o Docker 28+ descarta pacotes roteados entre redes por um container
+          // (o roteador do lab). O lab só escuta na própria máquina.
+          "com.docker.network.bridge.gateway_mode_ipv4": "nat-unprotected",
+        },
+      });
+    } catch (err) {
+      // Docker antigo não conhece a opção, mas também não tem a proteção que ela desliga.
+      if (!/gateway_mode/i.test((err as Error).message)) throw err;
+      await this.docker.createNetwork(base);
+    }
+  }
+
+  async createContainer(plan: ContainerPlan): Promise<void> {
+    const container = await this.docker.createContainer({
+      name: plan.name,
+      Hostname: plan.hostname,
+      Image: plan.image,
+      Cmd: ["tail", "-f", "/dev/null"],
+      Labels: plan.labels,
+      Env: ["TERM=xterm-256color", "PS1=\\u@\\h:\\w\\$ "],
+      HostConfig: {
+        Init: true,
+        NetworkMode: plan.primary.network,
+        CapAdd: ["NET_ADMIN", "NET_RAW"],
+        Sysctls: plan.sysctls,
+        Tmpfs: plan.tmpfs,
+        Memory: 256 * 1024 * 1024,
+        PidsLimit: 256,
+      },
+      NetworkingConfig: {
+        EndpointsConfig: {
+          [plan.primary.network]: { IPAMConfig: { IPv4Address: plan.primary.ip } },
+        },
+      },
+    });
+    for (const att of plan.extra) {
+      await this.docker.getNetwork(att.network).connect({
+        Container: container.id,
+        EndpointConfig: { IPAMConfig: { IPv4Address: att.ip } },
+      });
+    }
+    await container.start();
+  }
+
+  async exec(container: string, script: string, opts: ExecOptions = {}): Promise<ExecResult> {
+    const c = this.docker.getContainer(container);
+    const exec = await c.exec({
+      Cmd: ["sh", "-c", script],
+      AttachStdout: !opts.detach,
+      AttachStderr: !opts.detach,
+      Tty: false,
+    });
+
+    if (opts.detach) {
+      await exec.start({ Detach: true });
+      return { exitCode: 0, stdout: "", stderr: "", timedOut: false };
+    }
+
+    const stream = await exec.start({ hijack: true, stdin: false });
+    const out = new PassThrough();
+    const err = new PassThrough();
+    let stdout = "";
+    let stderr = "";
+    out.on("data", (d: Buffer) => {
+      if (stdout.length < MAX_OUTPUT) stdout += d.toString("utf8");
+    });
+    err.on("data", (d: Buffer) => {
+      if (stderr.length < MAX_OUTPUT) stderr += d.toString("utf8");
+    });
+    this.docker.modem.demuxStream(stream, out, err);
+
+    const timeoutMs = opts.timeoutMs ?? 30_000;
+    const finished = await new Promise<boolean>((resolveDone) => {
+      const timer = setTimeout(() => {
+        stream.destroy();
+        resolveDone(false);
+      }, timeoutMs);
+      stream.on("end", () => {
+        clearTimeout(timer);
+        resolveDone(true);
+      });
+      stream.on("error", () => {
+        clearTimeout(timer);
+        resolveDone(true);
+      });
+    });
+
+    if (!finished) return { exitCode: -1, stdout, stderr, timedOut: true };
+    const info = await exec.inspect();
+    return { exitCode: info.ExitCode ?? -1, stdout, stderr, timedOut: false };
+  }
+
+  async openShell(container: string): Promise<ShellSession> {
+    const exec = await this.docker.getContainer(container).exec({
+      Cmd: ["sh", "-c", "if command -v bash >/dev/null 2>&1; then exec bash -l; else exec sh -l; fi"],
+      AttachStdin: true,
+      AttachStdout: true,
+      AttachStderr: true,
+      Tty: true,
+      Env: ["TERM=xterm-256color"],
+    });
+    const stream = (await exec.start({ hijack: true, stdin: true, Tty: true })) as Duplex;
+    return {
+      stream,
+      resize: async (cols, rows) => {
+        await exec.resize({ w: cols, h: rows });
+      },
+    };
+  }
+
+  async isRunning(container: string): Promise<boolean> {
+    try {
+      const info = await this.docker.getContainer(container).inspect();
+      return info.State.Running;
+    } catch {
+      return false;
+    }
+  }
+
+  async removeByLabel(label: string): Promise<void> {
+    const containers = await this.docker.listContainers({ all: true, filters: { label: [label] } });
+    await Promise.all(
+      containers.map((c) => this.docker.getContainer(c.Id).remove({ force: true }).catch(() => undefined)),
+    );
+    const networks = await this.docker.listNetworks({ filters: { label: [label] } });
+    for (const n of networks) {
+      await this.docker
+        .getNetwork(n.Id)
+        .remove()
+        .catch(() => undefined);
+    }
+  }
+}

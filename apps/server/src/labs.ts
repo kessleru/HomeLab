@@ -1,0 +1,169 @@
+import { randomBytes } from "node:crypto";
+import type { Case, CheckItemResult, CheckResult, LabState } from "@homelab/shared";
+import { LABEL_APP, LABEL_LAB, planLab, type LabPlan } from "./docker/planner.js";
+import type { Runtime } from "./docker/runtime.js";
+import { PRELUDE } from "./prelude.js";
+
+export class LabError extends Error {
+  constructor(
+    message: string,
+    public readonly status = 500,
+  ) {
+    super(message);
+    this.name = "LabError";
+  }
+}
+
+interface ActiveLab {
+  state: LabState;
+  plan: LabPlan;
+  caseDef: Case;
+}
+
+const SETUP_TIMEOUT_MS = 60_000;
+
+/**
+ * Sobe, verifica e derruba labs. Um lab por vez: as sub-redes dos casos se repetem,
+ * então dois labs ao mesmo tempo brigariam pelos mesmos endereços.
+ */
+export class LabManager {
+  private active: ActiveLab | undefined;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly runtime: Runtime,
+    private readonly cases: Map<string, Case>,
+    private readonly image: string,
+    private readonly newId: () => string = () => randomBytes(3).toString("hex"),
+  ) {}
+
+  /** Executa uma operação por vez (evita corrida com cliques repetidos). */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(fn, fn);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  current(): LabState | undefined {
+    return this.active?.state;
+  }
+
+  get(labId: string): ActiveLab {
+    if (!this.active || this.active.state.id !== labId) {
+      throw new LabError("Este lab não está mais ativo. Suba o caso de novo.", 404);
+    }
+    return this.active;
+  }
+
+  containerFor(labId: string, nodeId: string): string {
+    const lab = this.get(labId);
+    const c = lab.plan.containers.find((x) => x.nodeId === nodeId);
+    if (!c) throw new LabError(`Nó desconhecido: ${nodeId}`, 404);
+    return c.name;
+  }
+
+  start(caseId: string): Promise<LabState> {
+    return this.serial(async () => {
+      const caseDef = this.cases.get(caseId);
+      if (!caseDef) throw new LabError(`Caso não encontrado: ${caseId}`, 404);
+
+      if (!(await this.runtime.ping())) {
+        throw new LabError("Não consegui falar com o Docker. Ele está rodando? (sudo systemctl start docker)", 503);
+      }
+      const images = new Set(caseDef.nodes.map((n) => n.image ?? this.image));
+      for (const image of images) {
+        if (!(await this.runtime.imageExists(image))) {
+          throw new LabError(`A imagem ${image} não existe. Rode "npm run image" na pasta do projeto.`, 503);
+        }
+      }
+
+      if (this.active) await this.teardown(this.active.state.id);
+
+      const labId = this.newId();
+      const plan = planLab(caseDef, labId, this.image);
+      const state: LabState = {
+        id: labId,
+        caseId,
+        status: "subindo",
+        nodes: plan.containers.map((c) => ({ id: c.nodeId, container: c.name, running: false })),
+        startedAt: new Date().toISOString(),
+      };
+      this.active = { state, plan, caseDef };
+
+      try {
+        for (const net of plan.networks) await this.runtime.createNetwork(net);
+        for (const c of plan.containers) await this.runtime.createContainer(c);
+        for (const c of plan.containers) {
+          await this.mustRun(c.name, PRELUDE, `preparar o nó ${c.nodeId}`);
+        }
+        for (const [i, step] of caseDef.setup.entries()) {
+          const container = plan.containers.find((c) => c.nodeId === step.node)!.name;
+          if (step.detach) {
+            await this.runtime.exec(container, step.run, { detach: true });
+          } else {
+            await this.mustRun(container, step.run, `passo ${i + 1} do setup (nó ${step.node})`);
+          }
+        }
+        state.nodes = await Promise.all(
+          plan.containers.map(async (c) => ({
+            id: c.nodeId,
+            container: c.name,
+            running: await this.runtime.isRunning(c.name),
+          })),
+        );
+        state.status = "pronto";
+        return { ...state };
+      } catch (err) {
+        await this.runtime.removeByLabel(`${LABEL_LAB}=${labId}`).catch(() => undefined);
+        this.active = undefined;
+        if (err instanceof LabError) throw err;
+        throw new LabError(`Falha ao subir o lab: ${(err as Error).message}`);
+      }
+    });
+  }
+
+  private async mustRun(container: string, script: string, what: string): Promise<void> {
+    const r = await this.runtime.exec(container, script, { timeoutMs: SETUP_TIMEOUT_MS });
+    if (r.timedOut) throw new LabError(`Tempo esgotado ao ${what}.`);
+    if (r.exitCode !== 0) {
+      const detail = (r.stderr || r.stdout).trim().split("\n").slice(-3).join(" | ");
+      throw new LabError(`Falha ao ${what} (código ${r.exitCode}): ${detail}`);
+    }
+  }
+
+  destroy(labId: string): Promise<void> {
+    return this.serial(() => this.teardown(labId));
+  }
+
+  private async teardown(labId: string): Promise<void> {
+    await this.runtime.removeByLabel(`${LABEL_LAB}=${labId}`);
+    if (this.active?.state.id === labId) this.active = undefined;
+  }
+
+  /** Remove tudo que o app criou (inclusive restos de execuções que travaram). */
+  async cleanupAll(): Promise<void> {
+    await this.runtime.removeByLabel(`${LABEL_APP}=1`);
+    this.active = undefined;
+  }
+
+  async check(labId: string): Promise<CheckResult> {
+    const lab = this.get(labId);
+    const items: CheckItemResult[] = [];
+    for (const check of lab.caseDef.checks) {
+      const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
+      const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 });
+      const exitOk = !r.timedOut && r.exitCode === check.expect.exitCode;
+      const outOk = check.expect.stdoutIncludes ? r.stdout.includes(check.expect.stdoutIncludes) : true;
+      const passed = exitOk && outOk;
+      items.push({
+        id: check.id,
+        description: check.description,
+        passed,
+        ...(passed
+          ? {}
+          : { message: r.timedOut ? "A verificação demorou demais e foi interrompida." : (check.failHint ?? "Ainda não.") }),
+      });
+    }
+    return { passed: items.every((i) => i.passed), items, checkedAt: new Date().toISOString() };
+  }
+}
