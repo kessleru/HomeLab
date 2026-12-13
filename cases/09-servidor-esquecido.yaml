@@ -1,0 +1,235 @@
+id: servidor-esquecido
+title: Um servidor ficou na versão velha
+level: intermediario
+area: deploy
+minutes: 35
+illustration: servidores
+inspiredBy:
+  incident: Knight Capital, 1º de agosto de 2012
+  year: 2012
+  sources:
+    - title: SEC Charges Knight Capital With Violations of Market Access Rule (SEC, 2013)
+      url: https://www.sec.gov/newsroom/press-releases/2013-222
+story: |
+  Segunda, 9h12. A Rede Bom Preço publicou às 8h a versão 2 da loja online, com a tabela
+  de preços de 2026. O painel do deploy ficou verde. Desde então o SAC recebe pedido com
+  o preço do ano passado, mais ou menos um a cada quatro. São quatro servidores atrás do
+  balanceador, e cada um busca a versão nova sozinho no servidor de deploy (ops) a cada
+  3 segundos.
+objective: |
+  Fazer os quatro servidores entregarem a mesma versão que está publicada no ops, de um
+  jeito que o próximo deploy também chegue em todos. E deixar pronto no ops o script
+  /usr/local/bin/confere-versoes, para ninguém mais descobrir isso pelo SAC.
+predict: |
+  Um em cada quatro pedidos sai com preço velho e são quatro servidores. Antes de olhar
+  qualquer coisa: o defeito está no código novo ou em outro lugar? O que te faz pensar isso?
+toolbox:
+  - cmd: for s in web-1 web-2 web-3 web-4; do echo "$s $(wget -qO- -T 2 http://$s/versao.txt)"; done
+    what: Pergunta a versão para cada servidor, um por linha. O `for` repete o comando trocando `$s`. No wget, `-q` tira o falatório, `-O-` mostra na tela e `-T 2` desiste em 2 segundos.
+  - cmd: cat /srv/release/versao.txt
+    what: No ops, mostra a versão publicada, a que todos deveriam estar servindo.
+  - cmd: cat /etc/agente.conf
+    what: Num servidor web, mostra de onde o agente de deploy busca a versão nova.
+  - cmd: cat /usr/local/bin/agente-deploy
+    what: Mostra o script do agente. Repare no que ele faz quando não consegue baixar.
+  - cmd: wget -qO- -T 2 http://ops:8090/versao.txt
+    what: Testa se esta máquina consegue falar com o ops na porta do deploy. `-q` tira o falatório, `-O-` mostra a resposta, `-T 2` desiste em 2 segundos.
+  - cmd: getent hosts ops
+    what: Mostra o IP que o nome ops vira desta máquina.
+  - cmd: vi /usr/local/bin/confere-versoes
+    what: "Abre o script para editar. A ideia: para cada servidor em `$SERVIDORES`, baixar /versao.txt e comparar com a versão publicada; se algum for diferente, imprimir qual e sair com `exit 1`."
+  - cmd: SERVIDORES="web-1 ops:8099" confere-versoes; echo $?
+    what: Testa o seu script contra um servidor de propósito diferente (o ops:8099 serve a homologação, na versão 1). Tem que acusar e sair com código diferente de 0.
+concept:
+  title: Deploy só termina quando você confere todos
+  body: |
+    Num deploy com várias máquinas, "o comando terminou" e "todas as máquinas estão na
+    versão nova" são coisas diferentes. Uma máquina fora do ar, com configuração antiga
+    ou que falhou em silêncio continua servindo a versão velha, e o balanceador continua
+    mandando clientes para ela. Por isso todo deploy sério termina com uma conferência:
+    perguntar a cada máquina qual versão ela está rodando.
+  more: |
+    Ferramentas de deploy fazem isso com health checks que devolvem a versão, e só
+    consideram o deploy pronto quando todas respondem igual. No Kubernetes, um rollout
+    só avança quando os pods novos passam no readiness probe. Outro hábito que veio
+    desse tipo de incidente: apagar código morto. Na Knight, o código velho ainda guardava uma
+    função que não era usada desde 2003, e foi ela que disparou.
+  links:
+    - title: Comunicado da SEC sobre a Knight Capital
+      url: https://www.sec.gov/newsroom/press-releases/2013-222
+networks:
+  - id: rede
+    label: Rede da loja
+    subnet: 10.70.1.0/24
+nodes:
+  - id: ops
+    label: ops (deploy)
+    kind: servidor
+    position: { x: 0, y: 210 }
+    interfaces:
+      - { network: rede, ip: 10.70.1.5 }
+  - id: web-1
+    label: web-1
+    kind: servidor
+    position: { x: 640, y: 0 }
+    interfaces:
+      - { network: rede, ip: 10.70.1.11 }
+  - id: web-2
+    label: web-2
+    kind: servidor
+    position: { x: 640, y: 140 }
+    interfaces:
+      - { network: rede, ip: 10.70.1.12 }
+  - id: web-3
+    label: web-3
+    kind: servidor
+    position: { x: 640, y: 280 }
+    interfaces:
+      - { network: rede, ip: 10.70.1.13 }
+  - id: web-4
+    label: web-4
+    kind: servidor
+    position: { x: 640, y: 420 }
+    interfaces:
+      - { network: rede, ip: 10.70.1.14 }
+setup:
+  - node: ops
+    run: |
+      mkdir -p /srv/release /srv/homologacao
+      echo "versao=2 precos=tabela-2026" > /srv/release/versao.txt
+      echo "versao=1 precos=tabela-2025" > /srv/homologacao/versao.txt
+      cat > /usr/local/bin/confere-versoes <<'EOF'
+      #!/bin/sh
+      # Confere se todos os servidores estão na versão publicada.
+      # Uso: confere-versoes  (ou SERVIDORES="web-1 web-2" confere-versoes)
+      SERVIDORES=${SERVIDORES:-"web-1 web-2 web-3 web-4"}
+      # TODO: ninguém escreveu ainda.
+      echo "tudo certo"
+      EOF
+      chmod +x /usr/local/bin/confere-versoes
+  - node: ops
+    detach: true
+    run: mini-web 8090 /srv/release
+  - node: ops
+    detach: true
+    run: mini-web 8099 /srv/homologacao
+  - node: web-1
+    run: &agente |
+      mkdir -p /www
+      echo "versao=1 precos=tabela-2025" > /www/versao.txt
+      echo '<h1>Rede Bom Preço</h1>' > /www/index.html
+      echo "ORIGEM=http://ops:8090" > /etc/agente.conf
+      cat > /usr/local/bin/agente-deploy <<'EOF'
+      #!/bin/sh
+      # Busca a versão publicada no servidor de deploy e troca a local se mudou.
+      while true; do
+        . /etc/agente.conf
+        if wget -qO /tmp/release.txt -T 2 "$ORIGEM/versao.txt" 2>/dev/null; then
+          cmp -s /tmp/release.txt /www/versao.txt || cp /tmp/release.txt /www/versao.txt
+        fi
+        sleep 3
+      done
+      EOF
+      chmod +x /usr/local/bin/agente-deploy
+  - node: web-2
+    run: *agente
+  - node: web-3
+    run: *agente
+  - node: web-4
+    run: *agente
+  - node: web-3
+    run: |
+      cat > /etc/agente.conf <<'EOF'
+      # Servidor de deploy (configurado na instalação, em 2024)
+      ORIGEM=http://10.70.1.9:8090
+      EOF
+  - node: web-1
+    detach: true
+    run: mini-web 80 /www
+  - node: web-2
+    detach: true
+    run: mini-web 80 /www
+  - node: web-3
+    detach: true
+    run: mini-web 80 /www
+  - node: web-4
+    detach: true
+    run: mini-web 80 /www
+  - node: web-1
+    detach: true
+    run: agente-deploy
+  - node: web-2
+    detach: true
+    run: agente-deploy
+  - node: web-3
+    detach: true
+    run: agente-deploy
+  - node: web-4
+    detach: true
+    run: agente-deploy
+  - node: ops
+    run: sleep 5
+hints:
+  - layer: metodo
+    text: Primeiro meça, depois conserte. Pergunte a versão a cada servidor, um por um. Achou o diferente, compare com um que funciona.
+  - layer: onde
+    text: O web-3 está na versão 1. Compare o /etc/agente.conf dele com o do web-1 e veja para onde ele está tentando buscar.
+  - layer: comando
+    text: "No web-3: `echo 'ORIGEM=http://ops:8090' > /etc/agente.conf` (o agente relê o arquivo sozinho). No ops, escreva o confere-versoes com um `for s in $SERVIDORES` que compara `wget -qO- http://$s/versao.txt` com /srv/release/versao.txt."
+checks:
+  - id: todos-iguais
+    description: Os quatro servidores entregam a versão publicada no ops
+    node: ops
+    run: |
+      r=$(cat /srv/release/versao.txt)
+      for s in web-1 web-2 web-3 web-4; do
+        [ "$(wget -qO- -T 2 http://$s/versao.txt)" = "$r" ] || exit 1
+      done
+    failHint: Algum servidor ainda entrega uma versão diferente da publicada. Pergunte a cada um.
+  - id: proximo-deploy
+    description: Um deploy novo chega no web-3 sozinho
+    node: ops
+    timeoutSec: 20
+    run: |
+      cp /srv/release/versao.txt /tmp/release.bak
+      echo "versao=2.1 precos=tabela-2026 (teste do verificador)" > /srv/release/versao.txt
+      sleep 8
+      v=$(wget -qO- -T 2 http://web-3/versao.txt)
+      cp /tmp/release.bak /srv/release/versao.txt
+      sleep 4
+      echo "$v" | grep -q 'versao=2.1'
+    failHint: Publiquei uma versão de teste e o web-3 não buscou. Copiar o arquivo na mão resolve hoje, mas o agente dele continua sem chegar no ops.
+  - id: confere-acusa
+    description: confere-versoes acusa um servidor fora da versão
+    node: ops
+    run: if SERVIDORES="web-1 ops:8099" confere-versoes >/dev/null 2>&1; then exit 1; else exit 0; fi
+    failHint: Rodei com SERVIDORES="web-1 ops:8099" (a homologação está na versão 1) e o script saiu com sucesso. Ele precisa sair com código diferente de 0.
+  - id: confere-aprova
+    description: confere-versoes aprova quando todos estão iguais
+    node: ops
+    run: SERVIDORES="web-1 web-2 web-3 web-4" confere-versoes >/dev/null 2>&1
+    failHint: Com os quatro servidores na versão certa, o script deveria sair com 0.
+explanation:
+  - O deploy desta loja é por puxada. Cada servidor roda um agente que busca a versão em http://ops:8090 a cada 3 segundos. O ops publicou a versão 2 e três servidores pegaram.
+  - O web-3 foi instalado em 2024, quando o servidor de deploy tinha o IP 10.70.1.9. O ops mudou de IP e ninguém atualizou o /etc/agente.conf dele.
+  - O agente engolia a falha do wget sem escrever nada em lugar nenhum. O web-3 continuou servindo a versão 1, e o balanceador mandava um quarto dos clientes para ele.
+  - Apontar o agente para `ops` (pelo nome, não pelo IP) conserta este deploy e os próximos. O confere-versoes fecha o buraco que deixou o problema passar, porque o deploy agora só é dado como pronto quando todas as máquinas respondem a mesma versão.
+mistakes:
+  - attempt: Copiar o versao.txt novo para o web-3 na mão
+    why: O web-3 fica certo até o próximo deploy. O agente dele continua apontando para um IP que não existe.
+  - attempt: Desligar o web-3
+    why: Para de vender com preço errado, mas a loja perde um quarto da capacidade, e ninguém sabe por que ele estava errado.
+  - attempt: Um confere-versoes que só imprime as versões
+    why: Ajuda quem estiver olhando, mas um deploy automático não lê texto. Ele precisa de um código de saída diferente de 0 para parar e avisar.
+postmortem:
+  questions:
+    - Por que o painel de deploy ficou verde com um servidor na versão velha?
+    - O que o agente deveria fazer quando não consegue falar com o ops?
+    - Em que momento do deploy o confere-versoes deveria rodar, e o que acontece se ele falhar?
+  whatTheyDid: |
+    Em 1º de agosto de 2012, a Knight Capital instalou código novo no roteador de ordens,
+    mas um dos oito servidores ficou com o código antigo, que tinha uma função desativada
+    havia anos. Nos primeiros 45 minutos do pregão, esse servidor mandou mais de 4 milhões
+    de ordens tentando atender 212 pedidos de clientes. O prejuízo passou de 460 milhões de
+    dólares. A SEC apontou falta de controle de deploy e de teste, e que 97 e-mails
+    automáticos avisaram do erro antes da abertura sem que ninguém agisse.

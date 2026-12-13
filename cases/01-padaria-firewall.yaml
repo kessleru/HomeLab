@@ -6,12 +6,32 @@ minutes: 15
 classic: true
 illustration: padaria
 story: |
-  São 7h da manhã e a dona da Padaria Pão Quente liga nervosa: os clientes
-  não conseguem fazer pedidos pelo site. "Ontem à noite o rapaz da TI mexeu
-  em alguma coisa de segurança e hoje cedo parou." O servidor está ligado.
+  Sábado, 6h50. A dona Cida, da Padaria Pão Quente, liga: ninguém consegue fazer
+  encomenda de pão de queijo pelo site. Ontem à noite o rapaz da TI "fechou umas
+  portas por segurança" e foi embora. O servidor está ligado, a luz da rede pisca,
+  mas a página fica carregando até o navegador desistir.
 objective: |
   Fazer o site http://padaria.local abrir no computador do cliente,
   sem deixar o painel administrativo (porta 8080) aberto para a rede.
+predict: |
+  O site fica carregando e desiste, sem mensagem de erro nenhuma. Antes de abrir
+  o terminal: o problema está no nome padaria.local, no caminho até o servidor
+  ou no próprio servidor? O que te faz pensar isso?
+toolbox:
+  - cmd: ping -c 3 10.10.2.10
+    what: Manda 3 pacotes de teste (`-c 3` é a quantidade) e mostra se voltaram. Prova que a máquina é alcançável. Não prova que o site funciona.
+  - cmd: getent hosts padaria.local
+    what: Mostra para qual IP o nome vira, consultando o /etc/hosts e o DNS na mesma ordem que os programas usam.
+  - cmd: wget -qO- -T 3 http://padaria.local
+    what: Pede a página. `-q` tira as mensagens de progresso, `-O-` imprime a página na tela em vez de salvar, `-T 3` desiste depois de 3 segundos.
+  - cmd: nc -zv -w 2 10.10.2.10 80
+    what: Testa só se a porta 80 aceita conexão. `-z` não manda dados, `-v` conta o que aconteceu, `-w 2` espera no máximo 2 segundos.
+  - cmd: ss -ltn
+    what: No servidor, lista as portas esperando conexão. `-l` só as que escutam, `-t` só TCP, `-n` números em vez de nomes.
+  - cmd: iptables -L INPUT -n -v --line-numbers
+    what: Lista (`-L`) as regras da cadeia INPUT, que é o que chega ao servidor. `-n` mostra IPs e portas em número, `-v` mostra quantos pacotes cada regra já pegou, `--line-numbers` numera as regras.
+  - cmd: iptables -D INPUT 2
+    what: Apaga (`-D`, de delete) a regra número 2 da cadeia INPUT. Liste antes para conferir o número, porque eles mudam depois que você apaga uma.
 flow:
   label: Pedido HTTP para padaria.local (porta 80)
   from: cliente
@@ -27,6 +47,15 @@ concept:
     INPUT é o que chega ao servidor. Uma regra DROP descarta o pacote sem avisar,
     por isso o cliente fica esperando até dar timeout. Ping funcionando e site
     não funcionando é um sinal clássico de porta bloqueada.
+  more: |
+    Repare no contador de pacotes do `iptables -L -v`: ele sobe a cada tentativa do
+    cliente, então dá para provar qual regra está pegando o tráfego. Outra diferença
+    que aparece muito: DROP some com o pacote e o cliente espera até o timeout;
+    REJECT responde "recusado" na hora. Na internet, DROP entrega menos informação
+    para quem está varrendo portas. Na rede interna, REJECT poupa tempo de quem depura.
+  links:
+    - title: iptables(8), manual
+      url: https://man7.org/linux/man-pages/man8/iptables.8.html
 networks:
   - id: lan
     label: Rede da loja
@@ -93,11 +122,25 @@ checks:
     node: cliente
     run: if wget -q -T 2 -O /dev/null http://padaria.local:8080; then exit 1; else exit 0; fi
     failHint: O painel ficou exposto. Desligar o firewall inteiro resolve o site, mas abre o que devia ficar fechado.
+explanation:
+  - O nome padaria.local virava 10.10.2.10, o IP certo, e o ping ia e voltava. Nome e caminho estavam bons.
+  - No servidor web havia duas regras DROP na cadeia INPUT, uma para a porta 8080 e outra para a 80. A da 8080 era o que o técnico queria (esconder o painel). A da 80 entrou junto, com cara de copiar e colar.
+  - DROP descarta o pacote sem responder. Por isso o navegador não mostrava erro nenhum, só esperava uma resposta que nunca vinha.
+  - Apagar só a regra da porta 80 devolve o site. A regra da 8080 continua lá, e o contador dela sobe quando alguém tenta abrir o painel.
+mistakes:
+  - attempt: "`iptables -F`"
+    why: Apaga todas as regras de uma vez. O site volta, mas o painel administrativo fica aberto para qualquer um na rede.
+  - attempt: Reiniciar o servidor web
+    why: O programa estava funcionando o tempo todo. O pacote é descartado antes de chegar nele, pelo firewall do kernel.
+  - attempt: Procurar o problema no roteador
+    why: O ping atravessava o roteador sem problema. Quando o ping passa e a porta não, olhe primeiro o firewall do destino.
 postmortem:
   questions:
     - O que exatamente bloqueava o site?
     - Por que o ping funcionava se o site não abria?
     - Que cuidado teria evitado o problema na mudança de ontem à noite?
   whatTheyDid: |
-    Problema comum (não é um incidente famoso). A correção certa é remover só a regra errada
-    e revisar mudanças de firewall com alguém antes de aplicar, testando a porta depois.
+    Acontece toda semana em empresa pequena. O jeito certo é apagar só a regra errada e,
+    da próxima vez, testar a porta logo depois de mexer no firewall (um `nc -zv` basta)
+    e anotar o que mudou e quando. Dentro da rede interna, muita gente prefere REJECT
+    a DROP para o erro aparecer na hora.

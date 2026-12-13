@@ -6,10 +6,24 @@ minutes: 10
 classic: true
 illustration: placa
 story: |
-  A padaria trocou o servidor do site de lugar. Agora, no PC do caixa,
-  http://padaria.local fica carregando até desistir. Curiosamente, digitando
-  o IP do servidor novo (10.30.1.20) o site abre na hora.
+  Na segunda a padaria trocou o servidor do site por um novo. Agora, no PC do caixa,
+  http://padaria.local fica carregando até desistir. O estranho: digitando o IP do
+  servidor novo (10.30.1.20) a página abre na hora. Nos celulares dos clientes, tudo normal.
 objective: Fazer http://padaria.local abrir no PC do caixa.
+predict: |
+  Pelo IP abre, pelo nome não. E só o PC do caixa tem o problema. Onde você acha
+  que o caixa está guardando uma informação velha?
+toolbox:
+  - cmd: getent hosts padaria.local
+    what: Mostra o IP que os programas vão usar para esse nome, seguindo a mesma ordem de busca deles.
+  - cmd: ping -c 1 padaria.local
+    what: Manda um pacote só (`-c 1`). A primeira linha mostra o IP que o nome virou, o que já responde metade da pergunta.
+  - cmd: cat /etc/hosts
+    what: Mostra a lista de nomes fixos desta máquina. Cada linha é um IP seguido dos nomes que apontam para ele.
+  - cmd: cat /etc/nsswitch.conf
+    what: Diz em que ordem a máquina procura nomes. Na linha `hosts:`, "files" é o /etc/hosts e "dns" é o servidor DNS.
+  - cmd: vi /etc/hosts
+    what: Abre o arquivo para editar. Tecla i para escrever, Esc para parar, `:wq` e Enter para salvar e sair. Quem preferir pode usar o nano.
 flow:
   label: Pedido HTTP para padaria.local
   from: caixa
@@ -24,6 +38,17 @@ concept:
     ele procura primeiro no arquivo /etc/hosts e só depois pergunta ao DNS.
     Uma linha esquecida no /etc/hosts "ganha" do DNS e manda você para o
     endereço errado. O ping mostra qual IP o nome virou.
+  more: |
+    O /etc/hosts é o avô do DNS: nos anos 70 havia um arquivo HOSTS.TXT único para a
+    ARPANET inteira, baixado de tempos em tempos. Hoje ele serve para exceções, como
+    apontar um nome para um servidor de teste. O problema é que ninguém lembra que ele
+    existe. Do lado do DNS, cada resposta vem com um TTL, o tempo que ela pode ficar
+    guardada; por isso quem vai migrar um servidor baixa o TTL dias antes.
+  links:
+    - title: hosts(5), manual
+      url: https://man7.org/linux/man-pages/man5/hosts.5.html
+    - title: nsswitch.conf(5), manual
+      url: https://man7.org/linux/man-pages/man5/nsswitch.conf.5.html
 networks:
   - id: lan
     label: Rede da loja
@@ -63,11 +88,24 @@ checks:
     run: wget -qO- -T 3 http://padaria.local
     expect: { stdoutIncludes: Padaria Pão Quente }
     failHint: O nome ainda não leva ao servidor novo.
+explanation:
+  - No PC do caixa havia uma linha esquecida no /etc/hosts apontando padaria.local para 10.30.1.99, o servidor antigo.
+  - O Linux olha o /etc/hosts antes de perguntar ao DNS (a ordem está no /etc/nsswitch.conf). A linha velha ganhava sempre.
+  - O servidor antigo foi desligado, então ninguém responde em 10.30.1.99. O navegador espera até desistir.
+  - Os celulares não têm essa linha e perguntam direto ao DNS. Por isso só o caixa sofria.
+mistakes:
+  - attempt: Reiniciar o servidor web novo
+    why: Ele estava funcionando. O pedido do caixa nem chegava nele, ia para outro endereço.
+  - attempt: Adicionar uma segunda linha `10.30.1.20 padaria.local` no fim do arquivo
+    why: O Linux usa a primeira linha que encontra para o nome. A linha velha, mais acima, continua ganhando.
+  - attempt: Usar o IP no lugar do nome e seguir a vida
+    why: Funciona hoje e quebra na próxima troca de servidor. E o certificado HTTPS de um site de verdade é emitido para o nome, não para o IP.
 postmortem:
   questions:
     - Por que o IP funcionava e o nome não?
     - Em que ordem o Linux procura o IP de um nome?
     - Como evitar entradas esquecidas no /etc/hosts depois de uma migração?
   whatTheyDid: |
-    Problema comum. A prática recomendada é cadastrar nomes no DNS (não em arquivos
-    espalhados por cada máquina) e usar TTL baixo antes de migrar um servidor.
+    Comum em migração. O que ajuda: nome só no DNS, nunca em arquivo espalhado por máquina;
+    TTL baixo uns dias antes de migrar; e um `grep` no /etc/hosts das máquinas da loja
+    como item da lista de migração.

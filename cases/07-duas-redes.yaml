@@ -1,0 +1,148 @@
+id: duas-redes
+title: Ligue o escritório ao estoque por um roteador
+level: intermediario
+area: redes
+kind: construir
+minutes: 30
+classic: true
+illustration: roteador
+story: |
+  A distribuidora Café Serra Alta tem duas salas com redes separadas: o escritório
+  (10.90.1.0/24) e o estoque (10.90.2.0/24). O servidor de planilhas fica no estoque.
+  Compraram um roteador com uma placa em cada rede e o técnico instalou tudo no
+  rack, mas foi embora antes de configurar. Hoje a Marta, do escritório, não
+  consegue abrir a planilha de pedidos.
+objective: |
+  Fazer o PC da Marta abrir http://10.90.2.10 (o servidor de planilhas) e responder
+  ping, com o tráfego passando pelo roteador. Os dois PCs estão sem rota padrão de propósito:
+  configure só o que for preciso.
+predict: |
+  Você coloca no PC da Marta uma rota dizendo "para chegar em 10.90.2.0/24, entregue
+  ao roteador". O ping para o servidor já funciona depois disso? Por quê?
+toolbox:
+  - cmd: ip -br addr
+    what: Mostra as placas de rede e os IPs de cada uma. `-br` (brief) põe uma placa por linha.
+  - cmd: ip route
+    what: Mostra a tabela de rotas, a lista que diz para onde mandar cada destino. Sem linha `default`, a máquina só fala com as redes em que está ligada.
+  - cmd: ip route add 10.90.2.0/24 via 10.90.1.1
+    what: Ensina o caminho para uma rede. `add` acrescenta a rota, o destino é a rede inteira e `via` diz qual vizinho recebe os pacotes.
+  - cmd: ip route get 10.90.2.10
+    what: Pergunta à máquina por onde ela mandaria um pacote para esse IP, sem mandar nada. Bom para conferir a rota antes de testar.
+  - cmd: ping -c 2 10.90.2.10
+    what: Manda 2 pacotes de teste (`-c 2`). Só volta resposta se os dois sentidos funcionarem.
+  - cmd: traceroute -n -q 1 -w 1 10.90.2.10
+    what: Mostra cada salto até o destino. `-n` não tenta descobrir nomes, `-q 1` faz uma tentativa por salto e `-w 1` espera 1 segundo por resposta.
+  - cmd: tcpdump -ni eth0 icmp
+    what: No roteador ou no servidor, mostra os pacotes de ping passando ao vivo. `-n` mostra números, `-i eth0` escolhe a placa. Ctrl+C para. Precisa da imagem do projeto.
+  - cmd: cat /proc/sys/net/ipv4/ip_forward
+    what: No roteador, 1 quer dizer que ele repassa pacotes de uma rede para a outra. Num Linux recém-instalado costuma vir 0.
+concept:
+  title: Rotas, ida e volta
+  body: |
+    Cada máquina decide sozinha para onde mandar um pacote, olhando a própria tabela
+    de rotas. Ela conhece de graça as redes em que tem placa; para qualquer outra
+    precisa de uma rota que aponte um vizinho, o gateway. O roteador é só uma máquina
+    com placa nas duas redes que aceita repassar pacotes. E a resposta faz o caminho
+    contrário, decidido pela tabela de rotas do outro lado.
+  more: |
+    Em rede de empresa ninguém configura rota PC por PC: o DHCP entrega a rota padrão
+    junto com o IP, e o roteador é o gateway de todo mundo. Quando a empresa cresce,
+    os roteadores trocam rotas entre si com protocolos como OSPF e BGP. Na nuvem é a
+    mesma ideia com outro nome: a "route table" de uma VPC na AWS é esta tabela.
+  links:
+    - title: ip-route(8), manual
+      url: https://man7.org/linux/man-pages/man8/ip-route.8.html
+flow:
+  label: Ping do PC da Marta para o servidor de planilhas
+  from: marta
+  to: planilhas
+  stopsAt: marta
+  reason: O PC da Marta não tem rota para 10.90.2.0/24. O pacote nem sai da máquina e o ping responde "Network unreachable".
+  success: O pacote vai ao roteador, atravessa para o estoque, e a resposta volta pelo mesmo roteador.
+networks:
+  - id: escritorio
+    label: Escritório
+    subnet: 10.90.1.0/24
+  - id: estoque
+    label: Estoque
+    subnet: 10.90.2.0/24
+nodes:
+  - id: marta
+    label: PC da Marta
+    kind: pc
+    position: { x: 0, y: 140 }
+    interfaces:
+      - { network: escritorio, ip: 10.90.1.10 }
+  - id: roteador
+    label: Roteador
+    kind: roteador
+    forwarding: true
+    position: { x: 360, y: 140 }
+    interfaces:
+      - { network: escritorio, ip: 10.90.1.1 }
+      - { network: estoque, ip: 10.90.2.1 }
+  - id: planilhas
+    label: Servidor de planilhas
+    kind: servidor
+    position: { x: 720, y: 140 }
+    interfaces:
+      - { network: estoque, ip: 10.90.2.10 }
+setup:
+  - node: marta
+    run: ip route del default 2>/dev/null; true
+  - node: planilhas
+    run: |
+      ip route del default 2>/dev/null; true
+      mkdir -p /www
+      echo '<h1>Planilha de pedidos</h1><p>Café Serra Alta, 38 pedidos abertos</p>' > /www/index.html
+  - node: planilhas
+    detach: true
+    run: mini-web 80 /www
+  - node: roteador
+    run: ip route del default 2>/dev/null; true
+hints:
+  - layer: metodo
+    text: Pense nos dois sentidos. O pacote precisa saber ir do escritório para o estoque, e a resposta precisa saber voltar.
+  - layer: onde
+    text: "`ip route` no PC da Marta e no servidor de planilhas. Cada um só conhece a própria rede. O roteador já conhece as duas."
+  - layer: comando
+    text: "Na Marta: `ip route add 10.90.2.0/24 via 10.90.1.1`. No servidor: `ip route add 10.90.1.0/24 via 10.90.2.1`."
+checks:
+  - id: ping
+    description: O PC da Marta pinga o servidor de planilhas
+    node: marta
+    run: ping -c 2 -W 2 10.90.2.10
+    timeoutSec: 15
+    failHint: O ping não volta. A ida pode estar certa e a volta não; olhe a tabela de rotas do servidor também.
+  - id: planilha-abre
+    description: A planilha abre no PC da Marta
+    node: marta
+    run: wget -qO- -T 3 http://10.90.2.10/
+    expect: { stdoutIncludes: Planilha de pedidos }
+    failHint: A página não chega. Se o ping funciona e isso não, confira se o mini-web está rodando no servidor.
+  - id: pelo-roteador
+    description: O caminho passa pelo roteador (10.90.1.1)
+    node: marta
+    run: traceroute -n -q 1 -w 1 -m 4 10.90.2.10 2>/dev/null | grep -q ' 10\.90\.1\.1 '
+    timeoutSec: 15
+    failHint: O traceroute não mostra o roteador no caminho. As rotas precisam apontar para 10.90.1.1 e 10.90.2.1.
+explanation:
+  - Cada PC só conhecia a rede em que tinha placa. Sem rota padrão, um pacote para outra rede não tinha para onde ir e o ping respondia "Network unreachable" na hora.
+  - A rota na Marta manda tudo de 10.90.2.0/24 para 10.90.1.1. O roteador tem placa no estoque e entrega direto ao servidor.
+  - A resposta do servidor vai para 10.90.1.10, uma rede que ele não conhecia. Por isso ele também precisou de uma rota, apontando para o lado do roteador que fica no estoque (10.90.2.1).
+  - O roteador repassa porque o encaminhamento de pacotes está ligado nele (ip_forward = 1). Num Linux novo você ligaria com `sysctl -w net.ipv4.ip_forward=1`; aqui o lab já entrega ligado.
+mistakes:
+  - attempt: Rota só no PC da Marta
+    why: O pedido chega ao servidor, mas a resposta não sabe voltar. No tcpdump do servidor você vê o ping chegando e nada saindo.
+  - attempt: "`ip route add 10.90.2.0/24 via 10.90.2.1` na Marta"
+    why: O vizinho do `via` precisa estar numa rede que a Marta alcança direto. 10.90.2.1 está do outro lado, então o comando é recusado (no iproute2 a mensagem é "Nexthop has invalid gateway").
+  - attempt: Colocar a Marta com um IP da rede do estoque
+    why: Sem placa naquela rede, trocar o IP só tira a Marta do escritório. Rede é fio (ou VLAN), não número.
+postmortem:
+  questions:
+    - Por que o servidor de planilhas também precisou de rota, se quem queria acessar era a Marta?
+    - O que o roteador faz de diferente de um PC comum?
+    - Como uma empresa de verdade evita configurar rota em cada máquina?
+  whatTheyDid: |
+    Numa rede pequena de verdade, o roteador seria o gateway padrão das duas salas e o
+    DHCP entregaria essa informação junto com o IP. Ninguém mexeria em PC por PC.

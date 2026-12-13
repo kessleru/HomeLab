@@ -1,0 +1,140 @@
+id: permissao-negada
+title: Permission denied no upload de fotos
+level: iniciante
+area: linux
+minutes: 15
+classic: true
+illustration: cadeado
+story: |
+  Segunda, 9h. A Estampa Viva faz camiseta com foto que o cliente manda pelo site.
+  Desde a atualização de sábado, todo upload falha. O log do sistema diz
+  "Permission denied" e os pedidos estão parados na fila. O técnico do fim de semana
+  deixou um recado: "se der problema de permissão, é só dar chmod 777 que resolve".
+objective: |
+  Fazer os uploads voltarem a gravar em /srv/loja/uploads sem deixar a pasta
+  gravável por qualquer usuário da máquina.
+predict: |
+  O programa de upload roda como o usuário app e a pasta pertence ao root,
+  com permissão 755. Quem consegue escrever nessa pasta hoje? E o que muda
+  com o chmod 777 do recado?
+toolbox:
+  - cmd: tail -n 5 /var/log/loja/upload.log
+    what: Mostra as últimas 5 linhas (`-n 5`) do log de uploads.
+  - cmd: ps -o user,pid,args
+    what: Lista os processos com três colunas escolhidas por você (`-o`), o usuário dono, o número e o comando completo.
+  - cmd: id app
+    what: Mostra o número do usuário app e os grupos de que ele faz parte.
+  - cmd: ls -ld /srv/loja/uploads
+    what: Mostra dono, grupo e permissões da própria pasta. `-l` é o formato longo e `-d` mostra a pasta em vez do que tem dentro.
+  - cmd: stat -c '%U %G %a' /srv/loja/uploads
+    what: Mostra só dono, grupo e permissão em número. `-c` escolhe o formato, `%U` é o dono, `%G` o grupo e `%a` a permissão (755, 777...).
+  - cmd: chown app:app /srv/loja/uploads
+    what: Troca o dono e o grupo da pasta para app. Só o root pode fazer isso.
+  - cmd: chmod 750 /srv/loja/uploads
+    what: Muda as permissões. Cada dígito é dono, grupo e resto do mundo; 7 é ler, escrever e entrar, 5 é ler e entrar, 0 é nada.
+  - cmd: su -s /bin/sh app -c 'touch /srv/loja/uploads/teste'
+    what: Roda um comando como o usuário app para testar do jeito que o programa enxerga. `-s` escolhe o shell e `-c` passa o comando.
+concept:
+  title: Dono, grupo e o resto do mundo
+  body: |
+    Todo arquivo e pasta no Linux tem um dono, um grupo e três conjuntos de permissões:
+    para o dono, para quem está no grupo e para todo o resto. Em `rwxr-xr-x` (755),
+    só o dono escreve. Numa pasta, escrever significa criar e apagar arquivos dentro
+    dela. Um programa roda como algum usuário, e é com as permissões desse usuário
+    que ele esbarra.
+  more: |
+    O 777 resolve o sintoma dando escrita para todo usuário da máquina, inclusive um
+    processo invadido de outro serviço. Por isso ele é o primeiro item de quase toda
+    lista de auditoria. Se dois programas precisam escrever na mesma pasta, o caminho
+    é um grupo em comum e 770 (ou 2770, que faz os arquivos novos herdarem o grupo).
+    Em servidores com SELinux ou AppArmor existe ainda uma segunda camada de
+    permissão por cima desta; quando o `ls -l` parece certo e o erro continua, é lá que se olha.
+  links:
+    - title: chmod(1), manual
+      url: https://man7.org/linux/man-pages/man1/chmod.1.html
+    - title: chown(1), manual
+      url: https://man7.org/linux/man-pages/man1/chown.1.html
+networks:
+  - id: rede
+    label: Rede da loja
+    subnet: 10.60.1.0/24
+nodes:
+  - id: app
+    label: Servidor da loja
+    kind: servidor
+    position: { x: 200, y: 140 }
+    interfaces:
+      - { network: rede, ip: 10.60.1.10 }
+setup:
+  - node: app
+    run: |
+      adduser -D -H -s /bin/sh app
+      mkdir -p /srv/loja/uploads /var/log/loja
+      chown app:app /var/log/loja
+      chown root:root /srv/loja/uploads
+      chmod 755 /srv/loja/uploads
+      cat > /usr/local/bin/recebe-uploads <<'EOF'
+      #!/bin/sh
+      # Recebe as fotos dos clientes (aqui, uma a cada 2 segundos).
+      n=0
+      while true; do
+        n=$((n + 1))
+        if echo "foto do pedido $n" > "/srv/loja/uploads/pedido-$n.jpg" 2>/dev/null; then
+          echo "$(date '+%H:%M:%S') upload pedido-$n.jpg gravado" >> /var/log/loja/upload.log
+        else
+          echo "$(date '+%H:%M:%S') ERRO upload pedido-$n.jpg: Permission denied em /srv/loja/uploads" >> /var/log/loja/upload.log
+        fi
+        sleep 2
+      done
+      EOF
+      chmod +x /usr/local/bin/recebe-uploads
+  - node: app
+    detach: true
+    run: su -s /bin/sh app -c recebe-uploads
+  - node: app
+    run: sleep 1
+hints:
+  - layer: metodo
+    text: Descubra quem está tentando escrever e onde. Depois compare o usuário do programa com o dono e as permissões da pasta.
+  - layer: onde
+    text: O log em /var/log/loja mostra a pasta que falha. Veja com que usuário o recebe-uploads roda e quem é dono de /srv/loja/uploads.
+  - layer: comando
+    text: "`ls -ld /srv/loja/uploads` mostra root como dono. `chown app:app /srv/loja/uploads` entrega a pasta para o usuário do programa, sem abrir para os outros."
+checks:
+  - id: app-grava
+    description: O usuário app consegue gravar em /srv/loja/uploads
+    node: app
+    run: su -s /bin/sh app -c 'touch /srv/loja/uploads/.verificacao && rm /srv/loja/uploads/.verificacao'
+    failHint: O usuário app ainda não consegue criar arquivos na pasta.
+  - id: sem-escrita-para-todos
+    description: Outros usuários da máquina não podem gravar na pasta
+    node: app
+    run: p=$(stat -c %a /srv/loja/uploads); case "$p" in *[2367]) exit 1 ;; *) exit 0 ;; esac
+    failHint: A pasta ficou gravável para qualquer usuário (o último dígito da permissão tem escrita). Volte para 755 ou 750 e resolva pelo dono ou pelo grupo.
+  - id: uploads-chegando
+    description: Fotos novas estão chegando na pasta
+    node: app
+    run: sleep 3 && ls /srv/loja/uploads | grep -q '^pedido-'
+    failHint: Nenhuma foto nova apareceu. O recebe-uploads continua rodando? Veja o log.
+explanation:
+  - O recebe-uploads roda como o usuário app. Isso é bom, porque se alguém invadir o programa ganha só o que o app pode fazer.
+  - A atualização de sábado recriou /srv/loja/uploads como root com 755. Nesse modo só o dono (root) cria arquivos ali. O app caía no "resto do mundo", que só lê.
+  - Trocar o dono da pasta para app devolve a escrita só para quem precisa. As permissões continuam 755.
+  - O 777 do recado também faria os uploads voltarem, mas qualquer processo da máquina passaria a poder apagar ou trocar as fotos dos clientes.
+mistakes:
+  - attempt: "`chmod 777 /srv/loja/uploads`"
+    why: Funciona e abre a pasta para todo usuário da máquina. Um serviço invadido qualquer pode trocar as fotos ou encher o disco.
+  - attempt: Rodar o recebe-uploads como root
+    why: Some o erro e some a proteção. Qualquer falha no programa vira acesso de root à máquina inteira.
+  - attempt: "`chown app /srv/loja` (a pasta de cima)"
+    why: A permissão que vale para criar o arquivo é a da pasta onde ele vai ficar, /srv/loja/uploads. A de cima só precisa deixar entrar.
+postmortem:
+  questions:
+    - Com qual usuário o programa tentava escrever, e por que ele não podia?
+    - O que exatamente o 777 libera que o chown não libera?
+    - O que a atualização de sábado deveria ter conferido ao recriar a pasta?
+  whatTheyDid: |
+    Acontece em toda atualização que recria pasta como root. O jeito comum de evitar
+    é a própria ferramenta de deploy declarar dono e permissão da pasta (no Ansible,
+    `owner`, `group` e `mode`; no systemd, `StateDirectory=`), em vez de alguém
+    lembrar de rodar chown depois.

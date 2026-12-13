@@ -11,13 +11,36 @@ inspiredBy:
     - title: Cloudflare outage on November 18, 2025 (blog da Cloudflare)
       url: https://blog.cloudflare.com/18-november-2025-outage/
 story: |
-  A loja online está devolvendo erro para todo mundo. O proxy, que fica na frente
-  do site, lê um arquivo de "features" do sistema anti-robôs gerado a cada poucos
-  segundos a partir de um banco. Ontem, um colega mudou permissões nesse banco
-  "só para melhorar a segurança". Ninguém mexeu no proxy.
+  Quarta, 11h20, pico de vendas. Todo cliente que abre a loja recebe erro. Na frente
+  do site fica um proxy, e ele lê um arquivo de "features" do sistema anti-robôs. Um
+  gerador refaz esse arquivo a cada 5 segundos a partir de um banco de dados. Ontem à
+  tarde um colega mudou permissões nesse banco "só para melhorar a segurança". No
+  proxy ninguém mexeu. Para piorar, de vez em quando a loja parece voltar e cai de novo.
 objective: |
   Colocar a loja de volta no ar para o cliente e mantê-la de pé, com o gerador
   de features ainda rodando (ele precisa continuar atualizando o arquivo).
+predict: |
+  Existe uma cópia boa do arquivo de configuração. Se você colocar ela de volta,
+  o que acontece com a loja nos 10 segundos seguintes? Por quê?
+toolbox:
+  - cmd: tail -n 20 /var/log/proxy.log
+    what: Mostra as últimas 20 linhas (`-n 20`) do log do proxy. Comece por aqui, programa que para costuma escrever o motivo.
+  - cmd: wc -l /etc/proxy/features.conf
+    what: Conta as linhas do arquivo (`-l`, de lines).
+  - cmd: diff /etc/proxy/features.conf.ultima-boa /etc/proxy/features.conf
+    what: Mostra o que mudou entre dois arquivos. Linha com `<` só existe no primeiro, com `>` só no segundo.
+  - cmd: sort /etc/proxy/features.conf | uniq -d | head
+    what: Ordena as linhas e mostra só as repetidas (`-d`, de duplicated). O `head` corta nas 10 primeiras.
+  - cmd: cat /usr/local/bin/gerador-features
+    what: Mostra o script do gerador. Script de shell é texto, dá para ler e editar com vi ou nano.
+  - cmd: ls /var/lib/banco/
+    what: Lista as pastas do banco. Compare com o caminho que o gerador lê.
+  - cmd: "pkill -f '[g]erador-features'"
+    what: Termina o processo cujo comando completo (`-f`, de full) casa com o padrão. O `[g]` impede o pkill de achar a si mesmo.
+  - cmd: gerador-features > /dev/null 2>&1 &
+    what: Liga o gerador de novo em segundo plano (o `&` no fim). `> /dev/null 2>&1` joga fora a saída para não sujar o terminal.
+  - cmd: watch -n 2 wc -l /etc/proxy/features.conf
+    what: Repete o `wc -l` a cada 2 segundos (`-n 2`). Serve para ver se o arquivo volta a crescer. Ctrl+C sai.
 flow:
   label: Pedido HTTP para a loja
   from: cliente
@@ -32,6 +55,16 @@ concept:
     programa tem um limite fixo (aqui, 200 features) e o arquivo cresce além disso,
     ele quebra. Como o arquivo é regerado o tempo todo, só restaurar a versão boa
     não basta: é preciso achar o que fez o gerador produzir o arquivo errado.
+  more: |
+    Arquivo gerado por outro sistema é entrada, igual a um formulário que o usuário
+    preenche: pode vir errado. Depois dessa queda a Cloudflare passou a validar tamanho
+    e formato antes de publicar arquivos internos, e a preferir que o programa que lê
+    fique com a última versão boa em vez de parar. O relatório deles tem a linha do tempo
+    minuto a minuto; no começo o time suspeitou de um ataque DDoS, porque a falha ia e
+    voltava e, por coincidência, a página de status deles também caiu.
+  links:
+    - title: Relatório da Cloudflare sobre a queda de 18/11/2025
+      url: https://blog.cloudflare.com/18-november-2025-outage/
 networks:
   - id: rede
     label: Rede da loja
@@ -127,13 +160,26 @@ checks:
     run: wget -qO- -T 3 http://10.40.1.10
     expect: { stdoutIncludes: Loja Online }
     failHint: A loja voltou a cair.
+explanation:
+  - A mudança de permissão fez o gerador enxergar duas cópias do banco, `default` e `r0`. O `cat /var/lib/banco/*/features.txt` junta as duas.
+  - As 120 features viraram 240, cada uma repetida. O gerador publica o arquivo a cada 5 segundos sem conferir nada.
+  - O proxy tem um limite fixo de 200 features. Ao ler 240 ele entra em pânico e para de atender. Para o cliente, a loja caiu.
+  - Restaurar o arquivo bom aguenta no máximo 5 segundos, até o gerador escrever por cima. A correção é na origem, fazer o gerador ler só o banco `default`. Com o arquivo certo, o proxy volta sozinho.
+mistakes:
+  - attempt: Copiar features.conf.ultima-boa por cima do arquivo
+    why: A loja volta por alguns segundos e cai quando o gerador roda de novo. Na Cloudflare a queda também ia e voltava, por outro motivo (só parte do banco já gerava o arquivo ruim), e isso fez o time suspeitar de ataque.
+  - attempt: Parar o gerador
+    why: O arquivo para de quebrar, mas as regras do anti-robô congelam. A verificação exige o gerador rodando.
+  - attempt: Subir o limite do proxy para 300
+    why: Esconde o defeito. O arquivo continua com tudo duplicado, e na próxima vez que o banco crescer a loja cai de novo.
 postmortem:
   questions:
     - Qual foi a cadeia de causas, da mudança de permissão até o erro para o cliente?
     - Por que restaurar o arquivo bom não resolvia sozinho?
     - Que validação no proxy ou no gerador teria evitado a queda?
   whatTheyDid: |
-    A Cloudflare parou a propagação do arquivo, colocou de volta uma versão anterior e,
-    depois, passou a tratar arquivos internos como entrada não confiável: validar
-    tamanho e conteúdo antes de publicar, e ter chaves para desligar uma funcionalidade
+    A Cloudflare parou de gerar e propagar o arquivo, colocou à mão uma versão boa na fila
+    de distribuição e reiniciou o proxy.
+    Depois passou a tratar os próprios arquivos de configuração como entrada não confiável,
+    com validação antes de publicar, e a ter chaves para desligar uma funcionalidade inteira
     rapidamente.

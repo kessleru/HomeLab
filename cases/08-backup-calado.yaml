@@ -1,0 +1,187 @@
+id: backup-calado
+title: O backup que dizia "concluído" todo dia
+level: intermediario
+area: linux
+minutes: 30
+illustration: backup
+inspiredBy:
+  incident: GitLab, banco de dados apagado em 31 de janeiro de 2017
+  year: 2017
+  sources:
+    - title: Postmortem of database outage of January 31 (blog do GitLab)
+      url: https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/
+story: |
+  Quinta, 17h40. A contabilidade da Farmácia Boa Saúde pede para restaurar o backup de
+  ontem: alguém importou uma planilha errada por cima dos pedidos. O log de backup está
+  impecável, uma linha "backup concluído" a cada execução há três meses. Você abre a
+  pasta /backups e todos os arquivos têm 0 bytes. Os pedidos ainda estão no banco, por
+  sorte. A partir de agora o backup tem que funcionar e, quando falhar, tem que gritar.
+objective: |
+  No servidor db: fazer o backup-diario gerar uma cópia completa do banco e, quando
+  der errado (destino que não existe, programa de dump falhando), sair com erro e
+  escrever uma linha com ERRO em /var/log/backup.log. O agendador precisa continuar ligado.
+predict: |
+  O log diz "backup concluído" e o arquivo sai com 0 bytes. Que pedaço de um
+  script de shell consegue esconder um erro desse jeito?
+toolbox:
+  - cmd: ls -lh /backups
+    what: Lista os backups com detalhes (`-l`) e tamanho legível (`-h`). Olhe a coluna de tamanho.
+  - cmd: tail -n 5 /var/log/backup.log
+    what: Mostra as últimas 5 linhas (`-n 5`) do log de backup.
+  - cmd: cat /usr/local/bin/backup-diario
+    what: Mostra o script inteiro. Leia linha por linha procurando onde a saída de erro vai parar.
+  - cmd: sh -x /usr/local/bin/backup-diario
+    what: Roda o script mostrando cada linha antes de executar (`-x`). É o jeito mais rápido de ver por onde ele passa de verdade.
+  - cmd: dump-v9 > /dev/null; echo $?
+    what: Roda o dump jogando fora os dados e mostra o código de saída. `$?` guarda o código do último comando; 0 é sucesso, qualquer outro número é erro.
+  - cmd: ls /usr/local/bin/
+    what: Lista os programas instalados à mão nesta máquina. Repare que existe mais de um programa de dump.
+  - cmd: cmp /backups/arquivo.bkp /var/lib/banco/pedidos.db
+    what: Compara dois arquivos byte a byte. Sem saída nenhuma, são iguais.
+  - cmd: BACKUP_DIR=/nao/existe backup-diario; echo $?
+    what: Roda o backup com um destino que não existe, só para este comando. Serve para testar se uma falha aparece.
+concept:
+  title: Erro engolido não é erro tratado
+  body: |
+    Em shell, cada comando termina com um código de saída: 0 é sucesso. Três hábitos
+    comuns escondem falhas: mandar os erros para `2>/dev/null`, terminar com `|| true`
+    e escrever "concluído" sem conferir nada. Juntos, eles produzem um script que
+    nunca reclama.
+  more: |
+    `set -e` faz o script parar no primeiro comando que falhar, e `set -u` acusa variável
+    não definida. Mesmo assim, só um teste de restauração prova que o backup serve: copiar
+    o arquivo para outro lugar, restaurar e conferir. Muita empresa agenda isso todo mês.
+    E o aviso de falha precisa chegar em alguém. No GitLab, os e-mails de erro existiam,
+    mas eram rejeitados pelo servidor de destino.
+  links:
+    - title: Postmortem do GitLab (seção Broken recovery procedures)
+      url: https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/
+networks:
+  - id: rede
+    label: Rede da farmácia
+    subnet: 10.65.1.0/24
+nodes:
+  - id: db
+    label: Servidor do banco
+    kind: banco
+    position: { x: 200, y: 140 }
+    interfaces:
+      - { network: rede, ip: 10.65.1.10 }
+setup:
+  - node: db
+    run: |
+      mkdir -p /var/lib/banco /backups
+      echo 10 > /var/lib/banco/VERSAO
+      i=1
+      while [ $i -le 60 ]; do echo "pedido=$i cliente=$((1000 + i * 7)) total=$((i * 13)),90"; i=$((i + 1)); done > /var/lib/banco/pedidos.db
+      cat > /usr/local/bin/dump-v9 <<'EOF'
+      #!/bin/sh
+      # Ferramenta de dump do banco, versão 9.
+      v=$(cat /var/lib/banco/VERSAO)
+      if [ "$v" != 9 ]; then
+        echo "dump-v9: o servidor está na versão $v, este dump só lê a versão 9" >&2
+        exit 1
+      fi
+      cat /var/lib/banco/pedidos.db
+      EOF
+      cat > /usr/local/bin/dump-v10 <<'EOF'
+      #!/bin/sh
+      # Ferramenta de dump do banco, versão 10.
+      v=$(cat /var/lib/banco/VERSAO)
+      if [ "$v" != 10 ]; then
+        echo "dump-v10: o servidor está na versão $v, este dump só lê a versão 10" >&2
+        exit 1
+      fi
+      cat /var/lib/banco/pedidos.db
+      EOF
+      cat > /usr/local/bin/backup-diario <<'EOF'
+      #!/bin/sh
+      # Backup do banco de pedidos. Feito em 2024, quando o banco era versão 9.
+      DESTINO=${BACKUP_DIR:-/backups}
+      arquivo="$DESTINO/pedidos-$(date +%Y%m%d-%H%M%S).bkp"
+      dump-v9 > "$arquivo" 2>/dev/null || true
+      echo "$(date '+%d/%m %H:%M:%S') backup concluído: $arquivo" >> /var/log/backup.log
+      EOF
+      cat > /usr/local/bin/agendador-backup <<'EOF'
+      #!/bin/sh
+      # Faz o papel do cron. Na vida real roda às 3h; aqui, a cada 10 segundos.
+      while true; do
+        backup-diario
+        sleep 10
+      done
+      EOF
+      chmod +x /usr/local/bin/dump-v9 /usr/local/bin/dump-v10 /usr/local/bin/backup-diario /usr/local/bin/agendador-backup
+      for d in 09 10 11 12; do
+        touch -d "2026-12-$d 03:00" "/backups/pedidos-202612$d-030000.bkp"
+        echo "$d/12 03:00:01 backup concluído: /backups/pedidos-202612$d-030000.bkp" >> /var/log/backup.log
+      done
+  - node: db
+    detach: true
+    run: agendador-backup
+  - node: db
+    run: sleep 1
+hints:
+  - layer: metodo
+    text: Não confie no log. Confira o resultado (o arquivo), depois rode o script mostrando cada passo e veja qual comando falha sem ninguém saber.
+  - layer: onde
+    text: "No /usr/local/bin/backup-diario, a linha do dump manda os erros para /dev/null e termina com `|| true`. E qual versão de dump ela chama?"
+  - layer: comando
+    text: "Troque por `dump-v10`, tire o `2>/dev/null || true` e use `if ! dump-v10 > \"$arquivo\"; then echo \"$(date) ERRO ...\" >> /var/log/backup.log; exit 1; fi` antes da linha de concluído."
+checks:
+  - id: backup-completo
+    description: O backup mais recente é uma cópia exata do banco
+    node: db
+    run: |
+      ultimo=$(for f in $(ls -t /backups/*.bkp 2>/dev/null); do [ -s "$f" ] && echo "$f" && break; done)
+      [ -n "$ultimo" ] && cmp -s "$ultimo" /var/lib/banco/pedidos.db
+    failHint: O arquivo de backup mais novo não bate com o banco. Rode o backup-diario de novo depois de corrigir e confira com cmp.
+  - id: destino-ruim-falha
+    description: Com um destino que não existe, o backup sai com erro
+    node: db
+    run: if BACKUP_DIR=/nao/existe backup-diario >/dev/null 2>&1; then exit 1; else exit 0; fi
+    failHint: O backup-diario terminou com sucesso mesmo sem conseguir gravar. Quem chama o script (o cron) precisa receber um código diferente de 0.
+  - id: falha-no-log
+    description: Uma falha deixa uma linha com ERRO no log
+    node: db
+    run: BACKUP_DIR=/nao/existe backup-diario >/dev/null 2>&1; tail -n 3 /var/log/backup.log | grep -q ERRO
+    failHint: Depois de uma falha, as últimas linhas do log não falam em ERRO.
+  - id: dump-quebrado-falha
+    description: Se o programa de dump falhar, o backup também falha
+    node: db
+    run: |
+      cp /var/lib/banco/VERSAO /tmp/versao.bak
+      echo 11 > /var/lib/banco/VERSAO
+      backup-diario >/dev/null 2>&1
+      rc=$?
+      cp /tmp/versao.bak /var/lib/banco/VERSAO
+      [ "$rc" -ne 0 ]
+    failHint: Simulei o banco numa versão que o dump não lê e o backup-diario saiu com sucesso. O erro do dump ainda está sendo engolido.
+  - id: agendador-ativo
+    description: O agendador de backup continua rodando
+    node: db
+    run: pgrep -f '[a]gendador-backup' >/dev/null
+    failHint: O agendador parou. Ligue de novo com agendador-backup > /dev/null 2>&1 &
+explanation:
+  - O script foi escrito quando o banco era versão 9 e chamava o dump-v9. Quando o banco foi atualizado para a 10, o dump-v9 passou a recusar e sair com erro.
+  - A mensagem de erro ia para `2>/dev/null` e o código de saída era apagado pelo `|| true`. O `>` já tinha criado o arquivo vazio antes do dump rodar, por isso os backups tinham 0 bytes.
+  - A linha de "concluído" era escrita sempre, sem conferir nada. O log mostrava o que o script queria dizer, não o que aconteceu.
+  - A correção usa o dump certo e deixa a falha subir. Se o dump ou a gravação dão errado, o script escreve ERRO no log e sai com código 1, que é o que o cron e qualquer monitor sabem ler.
+mistakes:
+  - attempt: Trocar dump-v9 por dump-v10 e mais nada
+    why: Os backups voltam hoje. Na próxima atualização do banco a mesma falha silenciosa volta, porque o `2>/dev/null || true` continua lá.
+  - attempt: Copiar /var/lib/banco/pedidos.db para /backups na mão
+    why: Gera um backup bom agora e nenhum amanhã. O agendador continua produzindo arquivos vazios.
+  - attempt: Colocar `set -e` no começo e manter o `|| true`
+    why: O `|| true` transforma a falha em sucesso antes do `set -e` ver qualquer coisa. O script continua passando direto.
+postmortem:
+  questions:
+    - Que três coisas no script juntas esconderam a falha por meses?
+    - Por que o arquivo de backup existia com 0 bytes em vez de não existir?
+    - Como você descobriria, sem esperar um desastre, que o backup parou de funcionar?
+  whatTheyDid: |
+    No GitLab, um engenheiro apagou o diretório do banco principal achando que estava no
+    secundário. Ao procurar os backups, o bucket do S3 estava vazio: o pg_dump era da
+    versão 9.2 e o banco era 9.6, e os e-mails de erro do cron eram rejeitados. Restauraram
+    a partir de uma cópia de 6 horas antes que existia no ambiente de staging e perderam os
+    dados desse intervalo. Depois disso passaram a testar restauração e a tratar falha de
+    backup como alerta.

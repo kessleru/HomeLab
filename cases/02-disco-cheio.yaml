@@ -6,12 +6,33 @@ minutes: 15
 classic: true
 illustration: disco
 story: |
-  O sistema de pedidos parou de gravar os logs e o suporte recebeu um print com
-  "No space left on device". Alguém comenta: "acho que um relatório de debug
-  ficou ligado desde ontem". O time precisa do arquivo de log para investigar depois.
+  Terça, 14h. O suporte manda um print do sistema de pedidos: "No space left on device".
+  Os pedidos novos não gravam log e ninguém consegue investigar nada. No grupo, alguém
+  lembra: "acho que deixei um relatório de debug ligado ontem". O time vai precisar
+  daquele log depois, então nada de sair apagando.
 objective: |
   Liberar espaço em /var/log no servidor app, parar o que está enchendo o disco
   e manter o arquivo /var/log/app/debug.log (vazio serve).
+predict: |
+  Se você apagar o log gigante com rm agora, com tudo rodando, o espaço volta?
+  Escreva o que acha que acontece e por quê.
+toolbox:
+  - cmd: df -h
+    what: Mostra quanto cada disco montado está usando. `-h` escreve os tamanhos em K, M e G em vez de blocos.
+  - cmd: du -sh /var/log/*
+    what: Soma o tamanho de cada item dentro de /var/log. `-s` dá um total por item em vez de listar tudo, `-h` deixa legível.
+  - cmd: ls -lh /var/log/app
+    what: Lista os arquivos com detalhes (`-l`) e tamanho legível (`-h`).
+  - cmd: tail -f /var/log/app/debug.log
+    what: Mostra o fim do arquivo e continua mostrando o que chega (`-f`, de follow). Se a tela não para de rolar, alguém está escrevendo agora. Ctrl+C sai.
+  - cmd: ps aux
+    what: Lista os processos. `a` inclui os de todos os usuários, `u` mostra o dono, `x` inclui os que não têm terminal. No Alpine o ps ignora essas letras e já mostra tudo.
+  - cmd: kill 1234
+    what: Pede para o processo 1234 terminar (manda o sinal TERM). Troque 1234 pelo número da coluna PID.
+  - cmd: truncate -s 0 /var/log/app/debug.log
+    what: Corta o arquivo para tamanho zero (`-s 0`) sem apagar. Ele continua existindo e o espaço volta.
+  - cmd: ": > /var/log/app/debug.log"
+    what: O mesmo que o truncate usando só o shell. O `>` abre o arquivo zerando, e o `:` é um comando que não faz nada.
 concept:
   title: Arquivo apagado ainda ocupa espaço
   body: |
@@ -19,6 +40,16 @@ concept:
     estiver com o arquivo aberto, o espaço continua ocupado até o processo fechar.
     Por isso o caminho seguro é: achar quem escreve (ps, pgrep), parar o processo
     e esvaziar o arquivo com truncate ou ": > arquivo", em vez de apagar.
+  more: |
+    Dá para ver o arquivo fantasma: `ls -l /proc/<PID>/fd` lista os arquivos abertos
+    por um processo, e um arquivo apagado aparece com "(deleted)" no fim. Em servidor
+    de verdade quem cuida disso é o logrotate, que gira os logs todo dia, comprime os
+    antigos e apaga os velhos. O journald do systemd tem o próprio limite (SystemMaxUse).
+  links:
+    - title: df(1), manual
+      url: https://man7.org/linux/man-pages/man1/df.1.html
+    - title: logrotate(8), manual
+      url: https://man7.org/linux/man-pages/man8/logrotate.8.html
 networks:
   - id: rede
     label: Rede interna
@@ -72,11 +103,24 @@ checks:
     node: app
     run: df -P /var/log | awk 'NR==2 { gsub("%", "", $5); exit !($5 < 50) }'
     failHint: O disco continua cheio.
+explanation:
+  - O /var/log do servidor tem 16 MB. O relatorio-debug, esquecido ligado desde ontem, escrevia no debug.log uma linha atrás da outra, sem pausa.
+  - Com o disco em 100%, todo programa que tenta gravar ali recebe o erro ENOSPC, que aparece como "No space left on device". Foi por isso que os pedidos pararam de gravar log.
+  - Parar o processo vem antes de limpar. Se você esvazia o arquivo com o escritor ligado, ele enche de novo em segundos.
+  - Com o processo parado, esvaziar o arquivo devolve o espaço e deixa o log no lugar para o time.
+mistakes:
+  - attempt: "`rm /var/log/app/debug.log` com o processo rodando"
+    why: O nome some, mas o processo continua com o arquivo aberto e escrevendo nele. O df continua em 100% e agora você nem acha o arquivo para investigar.
+  - attempt: Apagar outros logs para abrir espaço
+    why: Ganha alguns minutos. O relatorio-debug continua escrevendo e o disco enche de novo.
+  - attempt: "`kill -9` no primeiro processo da lista"
+    why: Derruba o processo errado e não resolve nada. Confira o nome e o comando completo antes de matar qualquer coisa.
 postmortem:
   questions:
     - Qual processo enchia o disco e por que ele estava rodando?
     - Por que apagar o arquivo com rm poderia não liberar espaço?
     - Que limite ou alerta teria avisado antes de o disco encher?
   whatTheyDid: |
-    Problema comum. Times maduros usam rotação de logs (logrotate), limite de tamanho
-    e alerta de disco acima de 80%, além de desligar logs de debug em produção.
+    Acontece em todo lugar que tem servidor. O que evita: logrotate com limite de tamanho,
+    alerta quando o disco passa de 80% e log em nível INFO em produção. Debug só com
+    data para desligar, de preferência escrita no próprio comando que liga.
