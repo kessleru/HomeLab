@@ -6,9 +6,9 @@ Cada caso sobe uma rede real na sua máquina: as máquinas são containers Linux
 roteador encaminha pacotes de verdade. Você investiga pelo terminal dentro do navegador, como num plantão, e o
 app confere a solução item por item.
 
-## O que já funciona (MVP)
+## O que já funciona
 
-- Lista de casos com filtro por área e nível
+- Lista de casos com filtro por área, nível e tipo (consertar ou construir do zero)
 - Canvas com a topologia do caso (máquinas, interfaces, IPs e redes)
 - Botão **Subir lab**: cria redes e containers, prepara cada máquina e "quebra" o que o caso pede
 - Terminal real de cada máquina: clique nela e o terminal abre **no próprio canvas**, ligado à máquina por um
@@ -20,9 +20,25 @@ app confere a solução item por item.
 - Dicas em três camadas: como pensar → onde olhar → o comando
 - **Verificar solução** item por item, com mensagens que não entregam a resposta e travas contra "atalhos"
   (ex.: desligar o firewall inteiro não vale)
-- Postmortem no fim, com o que a empresa fez no caso real e o link da fonte
-- 4 casos: firewall da padaria, disco cheio, nome que não resolve e o arquivo de config que dobrou
-  (inspirado na queda da Cloudflare de 18/11/2025)
+- **Seu palpite** antes de mexer, que volta no fim para você comparar com o que aconteceu
+- **Caixa de ferramentas** em cada caso: os comandos úteis, com cada flag explicada em português simples
+- Depois de resolver: **o que estava acontecendo** passo a passo, **tentativas comuns que não resolvem** e o
+  postmortem com o que a empresa fez no caso real. Essa parte só sai do servidor depois que tudo passa, então
+  não dá para espiar a resposta pelo navegador
+- 10 casos:
+
+| Caso | Nível | Tipo | Inspirado em |
+| --- | --- | --- | --- |
+| O site da padaria saiu do ar (firewall) | iniciante | consertar | problema comum |
+| No space left on device | iniciante | consertar | problema comum |
+| Pelo IP abre, pelo nome não (/etc/hosts) | iniciante | consertar | problema comum |
+| Permission denied no upload de fotos | iniciante | consertar | problema comum |
+| Monte o site do brechó do zero | iniciante | construir | |
+| O arquivo de configuração que dobrou | intermediário | consertar | Cloudflare, 18/11/2025 |
+| Ligue o escritório ao estoque por um roteador | intermediário | construir | |
+| O backup que dizia "concluído" todo dia | intermediário | consertar | GitLab, 31/01/2017 |
+| Um servidor ficou na versão velha | intermediário | consertar | Knight Capital, 01/08/2012 |
+| A pré-visualização que entregou a chave da nuvem (SSRF) | avançado | consertar | Capital One, 2019 |
 
 ## Requisitos
 
@@ -97,7 +113,12 @@ images/node  Dockerfile das máquinas do lab
 Crie `cases/NN-nome.yaml`. O schema completo está em `packages/shared/src/schema.ts`; o mais simples para
 copiar é `cases/03-nome-errado.yaml`. Campos principais:
 
-- `story` (a dor), `objective`, `concept` (cartão de 5 linhas para o modo guiado)
+- `story` (a dor, com pessoa e hora), `objective`, `predict` (a pergunta do palpite)
+- `toolbox`: comandos com cada flag explicada (um teste confere que nenhuma flag ficou sem explicação)
+- `concept` (cartão curto para o modo guiado), com `more` e `links` para ir além
+- `explanation` e `mistakes`: o que estava por trás e as tentativas que não resolvem. Só chegam ao navegador
+  depois que a verificação passa
+- `kind: construir` para casos em que a pessoa monta algo do zero
 - `networks` e `nodes` (IPs dentro da sub-rede; o último IP utilizável, ex. `.254`, é do Docker)
 - `setup`: comandos que preparam e "quebram" o lab; `detach: true` para processos que ficam rodando
 - `hints`: exatamente três camadas, `metodo`, `onde`, `comando`
@@ -106,7 +127,13 @@ copiar é `cases/03-nome-errado.yaml`. Campos principais:
 - `inspiredBy` com a fonte, quando o caso vem de um incidente real
 
 Depois, acrescente o cenário de atalho e de solução em `apps/server/test/integration.test.ts`: o teste
-falha se existir caso sem cenário.
+falha se existir caso sem cenário. Use `shortcutFailsOn` para dizer qual verificação o atalho tem que derrubar.
+
+O texto segue as regras de "Como escrever os textos" no `CLAUDE.md` (nada de cara de texto gerado por IA).
+`packages/shared/test/estilo.test.ts` barra as muletas mais comuns.
+
+Em todo nó existe o `mini-web porta pasta`, um servidor HTTP pequeno feito com o `nc` do BusyBox. Ele entrega
+os arquivos da pasta, devolve 404 para o resto e anota cada pedido em `/var/log/mini-web.log`.
 
 ### Armadilhas conhecidas
 
@@ -122,5 +149,8 @@ falha se existir caso sem cenário.
 
 ## Próximos passos (do quadro do projeto)
 
-1. MVP (este) → 2. pacotes animados nos fios e modo "explica o que aconteceu" → 3. biblioteca de casos com
+Estamos entre a 2 e a 3: o pacote anda nos fios e o "explica o que aconteceu" existe; a biblioteca começou
+com 10 casos e o modo plantão ainda não existe.
+
+1. MVP → 2. pacotes animados nos fios e modo "explica o que aconteceu" → 3. biblioteca de casos com
    níveis e modo plantão → 4. nuvem local (AWS Emulator / LocalEmu) → 5. arquitetura (carga e falhas)
