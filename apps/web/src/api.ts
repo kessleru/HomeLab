@@ -1,0 +1,27 @@
+import type { CaseSummary, CheckResult, HealthInfo, LabState, PublicCase } from "@homelab/shared";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (res.status === 204) return undefined as T;
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `Erro ${res.status}`);
+  return body as T;
+}
+
+export const api = {
+  health: () => request<HealthInfo>("/api/health"),
+  cases: () => request<CaseSummary[]>("/api/cases"),
+  case: (id: string) => request<PublicCase>(`/api/cases/${encodeURIComponent(id)}`),
+  currentLab: () => request<LabState | undefined>("/api/labs/current"),
+  startLab: (caseId: string) => request<LabState>("/api/labs", { method: "POST", body: JSON.stringify({ caseId }) }),
+  stopLab: (labId: string) => request<void>(`/api/labs/${labId}`, { method: "DELETE" }),
+  check: (labId: string) => request<CheckResult>(`/api/labs/${labId}/check`, { method: "POST" }),
+};
+
+export function terminalUrl(labId: string, nodeId: string): string {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  return `${proto}://${location.host}/api/labs/${labId}/nodes/${nodeId}/terminal`;
+}

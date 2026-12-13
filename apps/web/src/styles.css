@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+@import "@xterm/xterm/css/xterm.css";
+
+/* Tokens do quadro (seção 10): neutro, limpo, arredondado; azul só no que importa. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-paper: #ffffff;
+  --color-bench: #f6f7f9;
+  --color-line: #e4e6eb;
+  --color-ink: #111318;
+  --color-muted: #6b7280;
+  --color-signal: #3b6ef5;
+  --color-ok: #16a34a;
+  --color-fail: #dc2626;
+
+  --radius-device: 14px;
+  --radius-panel: 18px;
+
+  --shadow-device: 0 1px 2px rgba(17, 19, 24, 0.06), 0 10px 28px -14px rgba(17, 19, 24, 0.22);
+  --shadow-card: 0 1px 2px rgba(17, 19, 24, 0.05), 0 4px 16px -8px rgba(17, 19, 24, 0.12);
+  --shadow-terminal: 0 24px 60px -24px rgba(17, 19, 24, 0.55);
+}
+
+/* Movimento só em resposta a uma ação: algo apareceu, algo mudou. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes pulse-ring {
+  from {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+/* Bancada: grade de pontos discreta onde as máquinas ficam. */
+.react-flow__background {
+  background: var(--color-bench);
+}
+.react-flow__attribution {
+  display: none;
+}
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.xterm {
+  padding: 10px 12px;
+  height: 100%;
+}
+.xterm-viewport::-webkit-scrollbar {
+  width: 8px;
+}
+.xterm-viewport::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
