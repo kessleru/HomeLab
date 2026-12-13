@@ -9,7 +9,7 @@ async function main(): Promise<void> {
   const runtime = new DockerRuntime();
   const labs = new LabManager(runtime, new Map(cases.map((c) => [c.id, c])), config.nodeImage);
 
-  if (await runtime.ping()) {
+  if ((await runtime.status()) === "ok") {
     // Restos de uma execução anterior que caiu sem limpar.
     await labs.cleanupAll();
   } else {
@@ -37,7 +37,18 @@ async function main(): Promise<void> {
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
-  await app.listen({ port: config.port, host: config.host });
+  try {
+    await app.listen({ port: config.port, host: config.host });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
+      console.error(
+        `A porta ${config.port} já está em uso. Feche o outro programa ou rode com outra porta: PORT=4301 npm start`,
+      );
+      await labs.cleanupAll().catch(() => undefined);
+      process.exit(1);
+    }
+    throw err;
+  }
   console.log(`\n  Homelab Sim rodando em http://${config.host}:${config.port}\n  ${cases.length} casos carregados.\n`);
 }
 

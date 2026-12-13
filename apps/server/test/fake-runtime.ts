@@ -10,7 +10,7 @@ export interface ExecCall {
 
 /** Runtime em memória: registra chamadas e responde exec conforme regras do teste. */
 export class FakeRuntime implements Runtime {
-  dockerUp = true;
+  dockerStatus: "ok" | "parado" | "permissao" = "ok";
   images = new Set<string>(["homelab-sim/node:1"]);
   networks: NetworkPlan[] = [];
   containers: ContainerPlan[] = [];
@@ -19,8 +19,8 @@ export class FakeRuntime implements Runtime {
   /** Decide o resultado de cada exec; padrão: sucesso. */
   onExec: (call: ExecCall) => Partial<ExecResult> = () => ({});
 
-  async ping() {
-    return this.dockerUp;
+  async status() {
+    return this.dockerStatus;
   }
   async imageExists(image: string) {
     return this.images.has(image);

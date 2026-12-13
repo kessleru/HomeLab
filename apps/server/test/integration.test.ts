@@ -24,11 +24,16 @@ interface Scenario {
   needsIptables?: boolean;
   /** Comandos que parecem resolver, mas não deveriam passar. */
   shortcut?: Array<{ node: string; run: string }>;
+  /** Verificação que o atalho precisa deixar falhando (prova que o "erro comum" do caso é real). */
+  shortcutFailsOn?: string;
+  /** O atalho estraga o lab de vez (ex.: apagou o log): a solução é testada num lab novo. */
+  shortcutBreaksLab?: boolean;
   solution: Array<{ node: string; run: string }>;
 }
 
 const scenarios: Record<string, Scenario> = {
   "padaria-firewall": {
+    shortcutFailsOn: "painel-fechado",
     needsIptables: true,
     shortcut: [{ node: "web", run: "iptables -F INPUT" }],
     solution: [
@@ -38,10 +43,15 @@ const scenarios: Record<string, Scenario> = {
     ],
   },
   "disco-cheio": {
+    shortcutFailsOn: "log-preservado",
     shortcut: [{ node: "app", run: "pkill -f '[r]elatorio-debug'; rm -f /var/log/app/debug.log" }],
+    shortcutBreaksLab: true,
     solution: [{ node: "app", run: "pkill -f '[r]elatorio-debug'; : > /var/log/app/debug.log" }],
   },
   "nome-errado": {
+    shortcutFailsOn: "nome-abre",
+    // Uma segunda linha no fim não ganha da linha velha, que vem antes.
+    shortcut: [{ node: "caixa", run: "echo '10.30.1.20 padaria.local' >> /etc/hosts" }],
     // /etc/hosts é montado pelo Docker: "sed -i" não consegue trocar o arquivo, então reescrevemos o conteúdo.
     solution: [
       {
@@ -51,6 +61,7 @@ const scenarios: Record<string, Scenario> = {
     ],
   },
   "config-dobrou": {
+    shortcutFailsOn: "gerador-ativo",
     shortcut: [
       { node: "proxy", run: "pkill -f '[g]erador-features'; cp /etc/proxy/features.conf.ultima-boa /etc/proxy/features.conf" },
     ],
@@ -64,6 +75,92 @@ const scenarios: Record<string, Scenario> = {
       { node: "proxy", run: "pkill -f '[g]erador-features'; true" },
       { node: "proxy", run: "cp /etc/proxy/features.conf.ultima-boa /etc/proxy/features.conf" },
       { node: "proxy", run: "(gerador-features > /dev/null 2>&1 &); sleep 3" },
+    ],
+  },
+  "permissao-negada": {
+    shortcutFailsOn: "sem-escrita-para-todos",
+    shortcut: [{ node: "app", run: "chmod 777 /srv/loja/uploads" }],
+    solution: [{ node: "app", run: "chmod 755 /srv/loja/uploads && chown app:app /srv/loja/uploads" }],
+  },
+  "loja-do-zero": {
+    shortcutFailsOn: "inicial",
+    // Página inicial e serviço no ar, mas sem o nome no PC da loja.
+    shortcut: [
+      { node: "servidor", run: "mkdir -p /srv/brecho && echo '<h1>Brechó da Vó Lurdes</h1>' > /srv/brecho/index.html" },
+      { node: "servidor", run: "mini-web 80 /srv/brecho > /dev/null 2>&1 &" },
+      { node: "servidor", run: "echo '10.80.1.10 brecho.local' >> /etc/hosts" },
+    ],
+    solution: [
+      {
+        node: "servidor",
+        run: [
+          "echo ok > /srv/brecho/saude",
+          "{ echo '<h1>Peças</h1><ul>'; while read -r p; do echo \"<li>$p</li>\"; done < /home/lurdes/pecas.txt; echo '</ul>'; } > /srv/brecho/pecas.html",
+        ].join(" && "),
+      },
+      { node: "loja", run: "echo '10.80.1.10 brecho.local' >> /etc/hosts" },
+    ],
+  },
+  "duas-redes": {
+    shortcutFailsOn: "ping",
+    shortcut: [{ node: "marta", run: "ip route add 10.90.2.0/24 via 10.90.1.1" }],
+    solution: [{ node: "planilhas", run: "ip route add 10.90.1.0/24 via 10.90.2.1" }],
+  },
+  "backup-calado": {
+    shortcutFailsOn: "destino-ruim-falha",
+    shortcut: [{ node: "db", run: "sed -i 's/dump-v9/dump-v10/' /usr/local/bin/backup-diario && backup-diario" }],
+    solution: [
+      {
+        node: "db",
+        run: [
+          "cat > /usr/local/bin/backup-diario <<'EOF'",
+          "#!/bin/sh",
+          "DESTINO=${BACKUP_DIR:-/backups}",
+          'arquivo="$DESTINO/pedidos-$(date +%Y%m%d-%H%M%S).bkp"',
+          'if ! dump-v10 > "$arquivo"; then',
+          '  echo "$(date) ERRO backup falhou: $arquivo" >> /var/log/backup.log',
+          '  rm -f "$arquivo"',
+          "  exit 1",
+          "fi",
+          'echo "$(date) backup concluído: $arquivo" >> /var/log/backup.log',
+          "EOF",
+          "backup-diario",
+        ].join("\n"),
+      },
+    ],
+  },
+  "servidor-esquecido": {
+    shortcutFailsOn: "proximo-deploy",
+    shortcut: [{ node: "web-3", run: "cp /www/versao.txt /tmp/x; echo 'versao=2 precos=tabela-2026' > /www/versao.txt" }],
+    solution: [
+      { node: "web-3", run: "echo 'ORIGEM=http://ops:8090' > /etc/agente.conf" },
+      {
+        node: "ops",
+        run: [
+          "cat > /usr/local/bin/confere-versoes <<'EOF'",
+          "#!/bin/sh",
+          'SERVIDORES=${SERVIDORES:-"web-1 web-2 web-3 web-4"}',
+          "esperada=$(cat /srv/release/versao.txt)",
+          "erro=0",
+          "for s in $SERVIDORES; do",
+          '  v=$(wget -qO- -T 2 "http://$s/versao.txt")',
+          '  if [ "$v" != "$esperada" ]; then echo "DIFERENTE $s: $v"; erro=1; fi',
+          "done",
+          "exit $erro",
+          "EOF",
+          "sleep 4",
+        ].join("\n"),
+      },
+    ],
+  },
+  "ssrf-metadados": {
+    shortcutFailsOn: "metadados-com-token",
+    // Desligar o serviço de metadados fecha o vazamento e quebra quem usa token.
+    shortcut: [{ node: "metadados", run: "pkill -f '[m]etadados-handler'; true" }],
+    shortcutBreaksLab: true,
+    solution: [
+      { node: "app", run: "echo cdn.loja.local >> /etc/preview/permitidos && sed -i 's/^CHECAR_DESTINO=nao/CHECAR_DESTINO=sim/' /etc/preview/app.conf" },
+      { node: "metadados", run: "sed -i 's/^MODO=v1/MODO=v2/' /etc/metadados.conf" },
     ],
   },
 };
@@ -106,8 +203,11 @@ describe.runIf(enabled)("casos com Docker de verdade", () => {
           await run(sc.shortcut);
           const afterShortcut = await labs.check(lab.id);
           expect(afterShortcut.passed, "o atalho não deveria passar").toBe(false);
-          if (caseId !== "padaria-firewall" && caseId !== "config-dobrou") {
-            // O atalho estraga o caso de vez (ex.: apagou o log): sobe de novo para testar a solução.
+          if (sc.shortcutFailsOn) {
+            const item = afterShortcut.items.find((i) => i.id === sc.shortcutFailsOn);
+            expect(item?.passed, `depois do atalho, ${sc.shortcutFailsOn} deveria falhar`).toBe(false);
+          }
+          if (sc.shortcutBreaksLab) {
             await labs.destroy(lab.id);
             return void (await solveFresh(caseId, sc));
           }

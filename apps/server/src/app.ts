@@ -33,12 +33,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.get("/api/health", async (): Promise<HealthInfo> => {
-    const docker = await deps.runtime.ping();
+    const status = await deps.runtime.status();
+    const docker = status === "ok";
     const imageAvailable = docker ? await deps.runtime.imageExists(deps.image) : false;
     let message: string | undefined;
-    if (!docker) message = "O Docker não está respondendo. Inicie com: sudo systemctl start docker";
-    else if (!imageAvailable) message = `Falta a imagem dos nós. Rode na pasta do projeto: npm run image`;
-    return { ok: docker && imageAvailable, docker, image: deps.image, imageAvailable, ...(message ? { message } : {}) };
+    if (status === "permissao") message = "Seu usuário não tem permissão para usar o Docker: sudo usermod -aG docker $USER";
+    else if (status === "parado") message = "O Docker não está rodando. Inicie com: sudo systemctl start docker";
+    else if (!imageAvailable) message = "Falta a imagem dos nós. Rode na pasta do projeto: npm run image";
+    return {
+      ok: docker && imageAvailable,
+      docker,
+      ...(status === "ok" ? {} : { dockerProblem: status }),
+      image: deps.image,
+      imageAvailable,
+      ...(message ? { message } : {}),
+    };
   });
 
   app.get("/api/cases", async () => deps.cases.map(toSummary));

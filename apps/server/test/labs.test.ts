@@ -71,11 +71,31 @@ describe("LabManager", () => {
   });
 
   it("avisa quando o Docker está parado ou falta a imagem", async () => {
-    runtime.dockerUp = false;
-    await expect(labs.start("disco-cheio")).rejects.toThrow(/Docker/);
-    runtime.dockerUp = true;
+    runtime.dockerStatus = "parado";
+    await expect(labs.start("disco-cheio")).rejects.toThrow(/systemctl start docker/);
+    runtime.dockerStatus = "permissao";
+    await expect(labs.start("disco-cheio")).rejects.toThrow(/usermod -aG docker/);
+    runtime.dockerStatus = "ok";
     runtime.images.clear();
     await expect(labs.start("disco-cheio")).rejects.toThrow(/npm run image/);
+  });
+
+  it("traduz sub-rede em uso num aviso com o que fazer", async () => {
+    runtime.createNetwork = async () => {
+      throw new Error("(HTTP code 403) Pool overlaps with other one on this address space");
+    };
+    await expect(labs.start("nome-errado")).rejects.toThrow(/já está em uso.*docker network ls/);
+    expect(labs.current()).toBeUndefined();
+  });
+
+  it("só revela explicação e erros comuns quando tudo passa", async () => {
+    const lab = await labs.start("nome-errado");
+    runtime.onExec = () => ({ stdout: "nada" });
+    expect((await labs.check(lab.id)).debrief).toBeUndefined();
+    runtime.onExec = () => ({ stdout: "Padaria Pão Quente" });
+    const ok = await labs.check(lab.id);
+    expect(ok.debrief?.explanation.length).toBeGreaterThan(1);
+    expect(ok.debrief?.flowReason).toBeTruthy();
   });
 
   it("verificação item a item: mensagem amigável e sem vazar o comando", async () => {

@@ -20,9 +20,12 @@ export interface ShellSession {
   resize(cols: number, rows: number): Promise<void>;
 }
 
+export type DockerStatus = "ok" | "parado" | "permissao";
+
 /** Tudo o que o app precisa do Docker. Os testes usam uma versão falsa desta interface. */
 export interface Runtime {
-  ping(): Promise<boolean>;
+  /** ok, parado (sem daemon) ou permissao (o usuário não está no grupo docker). */
+  status(): Promise<DockerStatus>;
   imageExists(image: string): Promise<boolean>;
   createNetwork(plan: NetworkPlan): Promise<void>;
   createContainer(plan: ContainerPlan): Promise<void>;
@@ -38,12 +41,13 @@ const MAX_OUTPUT = 64 * 1024;
 export class DockerRuntime implements Runtime {
   constructor(private readonly docker = new Docker()) {}
 
-  async ping(): Promise<boolean> {
+  async status(): Promise<DockerStatus> {
     try {
       await this.docker.ping();
-      return true;
-    } catch {
-      return false;
+      return "ok";
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      return code === "EACCES" || code === "EPERM" ? "permissao" : "parado";
     }
   }
 
@@ -98,14 +102,15 @@ export class DockerRuntime implements Runtime {
       },
       NetworkingConfig: {
         EndpointsConfig: {
-          [plan.primary.network]: { IPAMConfig: { IPv4Address: plan.primary.ip } },
+          // Alias: as outras máquinas acham esta pelo nome do nó (ex.: ping web-1).
+          [plan.primary.network]: { IPAMConfig: { IPv4Address: plan.primary.ip }, Aliases: [plan.hostname] },
         },
       },
     });
     for (const att of plan.extra) {
       await this.docker.getNetwork(att.network).connect({
         Container: container.id,
-        EndpointConfig: { IPAMConfig: { IPv4Address: att.ip } },
+        EndpointConfig: { IPAMConfig: { IPv4Address: att.ip }, Aliases: [plan.hostname] },
       });
     }
     await container.start();

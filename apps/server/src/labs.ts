@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Case, CheckItemResult, CheckResult, LabState } from "@homelab/shared";
+import { toDebrief, type Case, type CheckItemResult, type CheckResult, type LabState } from "@homelab/shared";
 import { LABEL_APP, LABEL_LAB, planLab, type LabPlan } from "./docker/planner.js";
 import type { Runtime } from "./docker/runtime.js";
 import { PRELUDE } from "./prelude.js";
@@ -67,8 +67,15 @@ export class LabManager {
       const caseDef = this.cases.get(caseId);
       if (!caseDef) throw new LabError(`Caso não encontrado: ${caseId}`, 404);
 
-      if (!(await this.runtime.ping())) {
-        throw new LabError("Não consegui falar com o Docker. Ele está rodando? (sudo systemctl start docker)", 503);
+      const docker = await this.runtime.status();
+      if (docker === "permissao") {
+        throw new LabError(
+          "Seu usuário não tem permissão para usar o Docker. Rode: sudo usermod -aG docker $USER e depois saia e entre de novo na sessão.",
+          503,
+        );
+      }
+      if (docker === "parado") {
+        throw new LabError("O Docker não está rodando. Inicie com: sudo systemctl start docker", 503);
       }
       const images = new Set(caseDef.nodes.map((n) => n.image ?? this.image));
       for (const image of images) {
@@ -117,7 +124,7 @@ export class LabManager {
         await this.runtime.removeByLabel(`${LABEL_LAB}=${labId}`).catch(() => undefined);
         this.active = undefined;
         if (err instanceof LabError) throw err;
-        throw new LabError(`Falha ao subir o lab: ${(err as Error).message}`);
+        throw friendlyDockerError(err as Error, caseDef);
       }
     });
   }
@@ -164,6 +171,35 @@ export class LabManager {
           : { message: r.timedOut ? "A verificação demorou demais e foi interrompida." : (check.failHint ?? "Ainda não.") }),
       });
     }
-    return { passed: items.every((i) => i.passed), items, checkedAt: new Date().toISOString() };
+    const passed = items.every((i) => i.passed);
+    return {
+      passed,
+      items,
+      checkedAt: new Date().toISOString(),
+      ...(passed ? { debrief: toDebrief(lab.caseDef) } : {}),
+    };
   }
+}
+
+/** Traduz erros comuns do Docker numa instrução do que fazer. */
+export function friendlyDockerError(err: Error, caseDef: Case): LabError {
+  const msg = err.message;
+  if (/overlap/i.test(msg)) {
+    const subnets = caseDef.networks.map((n) => n.subnet).join(", ");
+    return new LabError(
+      `Alguma sub-rede do caso (${subnets}) já está em uso na sua máquina: uma VPN, a rede de casa ou outra rede Docker. ` +
+        "Veja as redes do Docker com: docker network ls. Se for de um lab antigo, reinicie o Homelab Sim (ele limpa ao iniciar).",
+      409,
+    );
+  }
+  if (/sysctl/i.test(msg) && /(not allowed|permission denied|operation not permitted)/i.test(msg)) {
+    return new LabError(
+      "O Docker recusou ligar o encaminhamento de pacotes do roteador. Isso acontece no Docker sem root (rootless); use o Docker normal do sistema.",
+      500,
+    );
+  }
+  if (/no such image|pull access denied/i.test(msg)) {
+    return new LabError('A imagem das máquinas não existe. Rode "npm run image" na pasta do projeto.', 503);
+  }
+  return new LabError(`Falha ao subir o lab: ${msg}`);
 }
