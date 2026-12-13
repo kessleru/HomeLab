@@ -1,0 +1,36 @@
+{
+  "name": "homelab-sim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Homelab simulada para aprender redes, Linux, nuvem e arquitetura com casos reais.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run build -w @homelab/shared && concurrently -n server,web -c blue,green \"npm run dev -w @homelab/server\" \"npm run dev -w @homelab/web\"",
+    "build": "npm run build -w @homelab/shared && npm run build -w @homelab/server && npm run build -w @homelab/web",
+    "start": "npm run start -w @homelab/server",
+    "image": "docker build -t homelab-sim/node:1 images/node",
+    "typecheck": "npm run build -w @homelab/shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run build -w @homelab/shared && vitest run",
+    "test:docker": "npm run build -w @homelab/shared && DOCKER_IT=1 vitest run apps/server/test/integration.test.ts",
+    "check": "npm run typecheck && npm run lint && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "concurrently": "^9.1.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vitest": "^3.0.5"
+  }
+}
