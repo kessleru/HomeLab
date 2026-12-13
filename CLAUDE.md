@@ -19,8 +19,11 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
   e implementação com dockerode), `labs.ts` (sobe/verifica/derruba, um lab por vez, operações em fila),
   `terminal.ts` (WebSocket ↔ `docker exec` com TTY), `app.ts` (rotas Fastify), `prelude.ts` (instala
   `mini-web` em todo nó: servidor HTTP com `nc` do BusyBox).
-- `apps/web`: `pages/CaseList`, `pages/CaseView`, `components/Topology` (React Flow),
-  `components/TerminalPanel` (xterm.js), `components/CasePanel` (história, dicas, verificação, postmortem).
+- `apps/web`: `pages/CaseList`, `pages/CaseView` (canvas, modo mosaico, barra de ferramentas),
+  `components/Topology` (React Flow: máquinas, redes, janelas de terminal ligadas por fio, pacote animado),
+  `components/XTerm` (xterm.js ↔ WebSocket), `components/CasePanel` (história, dicas, verificação,
+  postmortem), `components/ui` (Segmented, Tag), `lib/useFlowPlayback` (animação do fluxo),
+  `illustrations/` (desenhos SVG próprios por caso, campo `illustration` no YAML).
 - `cases/*.yaml`: um caso por arquivo. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`.
 
 ## Regras do projeto
