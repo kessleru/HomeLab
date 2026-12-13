@@ -12,6 +12,9 @@ const MUTED = "#9AA3B2";
 
 type Props = SVGProps<SVGSVGElement> & { title?: string };
 
+const ARROW_COLORS = { ink: INK, signal: SIGNAL, muted: MUTED } as const;
+type ArrowColor = keyof typeof ARROW_COLORS;
+
 function Frame({ children, title, ...rest }: Props & { children: React.ReactNode }) {
   return (
     <svg
@@ -26,9 +29,38 @@ function Frame({ children, title, ...rest }: Props & { children: React.ReactNode
       {...rest}
     >
       {title && <title>{title}</title>}
+      <defs>
+        {(Object.keys(ARROW_COLORS) as ArrowColor[]).map((k) => (
+          <marker
+            key={k}
+            id={`hls-seta-${k}`}
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="4.5"
+            markerHeight="4.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M1.5 1.5L8 5l-6.5 3.5" fill="none" stroke={ARROW_COLORS[k]} strokeWidth="1.8" strokeDasharray="none" />
+          </marker>
+        ))}
+      </defs>
       <rect x="0" y="0" width="320" height="200" rx="20" fill={BENCH} stroke="none" />
       {children}
     </svg>
+  );
+}
+
+/** Linha com ponta de seta no fim. A ponta é um marcador, então acompanha qualquer curva. */
+function Arrow({ d, color = "ink", dashed = false, width = 2.2 }: { d: string; color?: ArrowColor; dashed?: boolean; width?: number }) {
+  return (
+    <path
+      d={d}
+      stroke={ARROW_COLORS[color]}
+      strokeWidth={width}
+      strokeDasharray={dashed ? "5 5" : undefined}
+      markerEnd={`url(#hls-seta-${color})`}
+    />
   );
 }
 
@@ -37,7 +69,8 @@ export function Padaria(p: Props) {
   const scallops = Array.from({ length: 8 }, (_, i) => 62 + i * 22);
   return (
     <Frame {...p}>
-      <path d="M40 176h240" stroke={LINE} strokeWidth={6} />
+      <path d="M28 176h264" stroke={LINE} strokeWidth={6} />
+      <g transform="translate(-22 0)">
       {/* prédio */}
       <rect x="52" y="58" width="176" height="118" rx="6" fill="#fff" />
       <rect x="70" y="30" width="140" height="28" rx="8" fill="#fff" />
@@ -47,9 +80,9 @@ export function Padaria(p: Props) {
       {/* toldo listrado */}
       <path d="M46 62h188l-6 22H52z" fill="#fff" />
       {scallops.map((x, i) => (
-        <path key={x} d={`M${x - 11} 84a11 9 0 0 0 22 0`} fill={i % 2 ? BENCH : "#fff"} />
+        <path key={x} d={`M${x - 11} 84a11 9 0 0 0 22 0`} fill={i % 2 ? LINE : "#fff"} />
       ))}
-      {scallops.map((x, i) => (i % 2 ? <path key={`s${x}`} d={`M${x - 11} 62l-2 22h22l2-22z`} fill={BENCH} stroke="none" /> : null))}
+      {scallops.map((x, i) => (i % 2 ? <path key={`s${x}`} d={`M${x - 11} 62l-2 22h22l2-22z`} fill={LINE} stroke="none" /> : null))}
       <path d="M46 62h188l-6 22H52z" />
       {/* vitrine com pães */}
       <rect x="66" y="104" width="92" height="56" rx="6" fill={BENCH} />
@@ -63,15 +96,16 @@ export function Padaria(p: Props) {
       {/* porta */}
       <rect x="174" y="100" width="38" height="76" rx="5" fill="#fff" />
       <circle cx="204" cy="140" r="2.5" fill={INK} stroke="none" />
+      </g>
       {/* janela do navegador carregando */}
-      <g transform="translate(196 92)">
-        <rect x="0" y="0" width="104" height="72" rx="10" fill="#fff" />
-        <path d="M0 18h104" />
+      <g transform="translate(212 74)">
+        <rect x="0" y="0" width="96" height="72" rx="10" fill="#fff" />
+        <path d="M0 18h96" />
         <circle cx="12" cy="9" r="2.5" fill={LINE} stroke="none" />
         <circle cx="21" cy="9" r="2.5" fill={LINE} stroke="none" />
-        <circle cx="52" cy="45" r="13" stroke={LINE} strokeWidth={4} />
-        <path d="M52 32a13 13 0 0 1 13 13" stroke={SIGNAL} strokeWidth={4}>
-          <animateTransform attributeName="transform" type="rotate" from="0 52 45" to="360 52 45" dur="1.4s" repeatCount="indefinite" />
+        <circle cx="48" cy="45" r="13" stroke={LINE} strokeWidth={4} />
+        <path d="M48 32a13 13 0 0 1 13 13" stroke={SIGNAL} strokeWidth={4}>
+          <animateTransform attributeName="transform" type="rotate" from="0 48 45" to="360 48 45" dur="1.4s" repeatCount="indefinite" />
         </path>
       </g>
     </Frame>
@@ -107,7 +141,6 @@ export function Disco(p: Props) {
           <path d={`M${x! + 7} ${y! + 12}h18M${x! + 7} ${y! + 20}h18M${x! + 7} ${y! + 28}h11`} stroke={MUTED} strokeWidth={1.6} />
         </g>
       ))}
-      <path d="M222 44l8-8M232 52l10-6" stroke={MUTED} />
     </Frame>
   );
 }
@@ -119,7 +152,7 @@ export function Placa(p: Props) {
       <path d="M60 176h200" stroke={LINE} strokeWidth={6} />
       <rect x="154" y="44" width="12" height="132" rx="4" fill="#fff" />
       {/* placa antiga (ainda no /etc/hosts) */}
-      <path d="M56 58h100l18 16-18 16H56z" fill="#fff" strokeDasharray="5 5" />
+      <path d="M56 58h100l18 16-18 16H56z" fill={BENCH} stroke={MUTED} />
       <path d="M74 74h58" stroke={MUTED} strokeWidth={5} />
       {/* placa nova */}
       <path d="M264 100H164l-18 16 18 16h100z" fill="#fff" />
@@ -143,7 +176,7 @@ export function Config(p: Props) {
       <path d="M104 84v14h14" />
       {lines(62, 110, 6)}
       {/* seta */}
-      <path d="M134 128h30M156 120l8 8-8 8" />
+      <Arrow d="M132 128h30" />
       {/* arquivo dobrado */}
       <path d="M180 28h52l14 14v130h-66z" fill="#fff" />
       <path d="M232 28v14h14" />
@@ -156,22 +189,22 @@ export function Config(p: Props) {
   );
 }
 
-/** Pasta trancada: as fotos dos clientes batem no cadeado e voltam. */
+/** Pasta trancada: as fotos dos clientes tentam entrar e esbarram no cadeado. */
 export function Cadeado(p: Props) {
   return (
     <Frame {...p}>
       {/* pasta */}
-      <path d="M120 62h34l10 12h68a8 8 0 0 1 8 8v80a8 8 0 0 1-8 8H120a8 8 0 0 1-8-8V70a8 8 0 0 1 8-8z" fill="#fff" />
-      <path d="M112 90h128" stroke={LINE} />
+      <path d="M134 54h36l10 12h80a8 8 0 0 1 8 8v88a8 8 0 0 1-8 8H134a8 8 0 0 1-8-8V62a8 8 0 0 1 8-8z" fill="#fff" />
+      <path d="M126 82h142" />
       {/* cadeado */}
-      <rect x="160" y="112" width="40" height="34" rx="7" fill={SIGNAL} stroke={INK} />
-      <path d="M168 112v-10a12 12 0 0 1 24 0v10" />
-      <circle cx="180" cy="127" r="3.5" fill="#fff" stroke="none" />
-      <path d="M180 130v7" stroke="#fff" strokeWidth={2.6} />
-      {/* fotos voltando */}
+      <path d="M185 116v-10a12 12 0 0 1 24 0v10" />
+      <rect x="177" y="116" width="40" height="34" rx="7" fill={SIGNAL} stroke={INK} />
+      <circle cx="197" cy="131" r="3.5" fill="#fff" stroke="none" />
+      <path d="M197 134v6" stroke="#fff" strokeWidth={2.6} />
+      {/* fotos tentando entrar */}
       {[
-        [40, 60, -10],
-        [52, 118, 6],
+        [26, 52, -8],
+        [32, 120, 6],
       ].map(([x, y, r], i) => (
         <g key={i} transform={`rotate(${r} ${x! + 22} ${y! + 18})`}>
           <rect x={x} y={y} width="44" height="36" rx="5" fill="#fff" />
@@ -179,8 +212,8 @@ export function Cadeado(p: Props) {
           <circle cx={x! + 32} cy={y! + 11} r="3.5" fill={MUTED} stroke="none" />
         </g>
       ))}
-      <path d="M100 82l-6-4M104 136l-7 3" stroke={MUTED} />
-      <path d="M94 100c6 0 10 4 10 10" stroke={MUTED} strokeDasharray="3 4" />
+      <Arrow d="M80 74h36" color="muted" />
+      <Arrow d="M86 138h30" color="muted" />
     </Frame>
   );
 }
@@ -201,8 +234,8 @@ export function Vitrine(p: Props) {
         <rect key={i} x={66 + i * 66} y="92" width="56" height="62" rx="8" fill={BENCH} stroke={MUTED} strokeDasharray="5 5" />
       ))}
       {/* cabide com jaqueta no primeiro bloco */}
-      <path d="M94 102a4 4 0 1 1 4 4v4l-18 10h36l-18-10" fill="none" />
-      <path d="M82 122h32l-4 24H86z" fill={SIGNAL} stroke={INK} />
+      <path d="M94 101a4 4 0 1 1 4 4v3M84 114l14-6 14 6" />
+      <path d="M86 114l8-3c1 4 7 4 8 0l8 3 9 10-6 5-4-4v22H87v-22l-4 4-6-5z" fill={SIGNAL} stroke={INK} />
       {/* botão de adicionar */}
       <circle cx="226" cy="123" r="10" fill="#fff" stroke={MUTED} />
       <path d="M226 118v10M221 123h10" stroke={MUTED} />
@@ -232,10 +265,10 @@ export function Roteador(p: Props) {
       <circle cx="148" cy="105" r="2.5" fill={SIGNAL} stroke="none" />
       <circle cx="158" cy="105" r="2.5" fill={SIGNAL} stroke="none" />
       {/* ida e volta */}
-      <path d="M92 92h42M186 92h42" stroke={SIGNAL} strokeWidth={2.6} />
-      <path d="M126 86l8 6-8 6M220 86l8 6-8 6" stroke={SIGNAL} strokeWidth={2.6} />
-      <path d="M228 120h-42M134 120H92" stroke={MUTED} strokeDasharray="5 5" />
-      <path d="M100 114l-8 6 8 6M194 114l-8 6 8 6" stroke={MUTED} />
+      <Arrow d="M96 92h34" color="signal" width={2.6} />
+      <Arrow d="M190 92h34" color="signal" width={2.6} />
+      <Arrow d="M224 122h-34" color="muted" dashed />
+      <Arrow d="M130 122H96" color="muted" dashed />
     </Frame>
   );
 }
@@ -249,7 +282,7 @@ export function Backup(p: Props) {
       <ellipse cx="84" cy="64" rx="40" ry="16" fill="#fff" />
       <path d="M44 100c0 9 18 16 40 16s40-7 40-16" />
       {/* seta */}
-      <path d="M136 108h34M162 100l8 8-8 8" />
+      <Arrow d="M136 108h32" />
       {/* arquivos de backup vazios */}
       {[0, 1, 2].map((i) => (
         <g key={i} transform={`translate(${190 + i * 10} ${46 + i * 14})`}>
@@ -257,38 +290,41 @@ export function Backup(p: Props) {
           <path d="M50 0v14h14" />
         </g>
       ))}
-      <text x="230" y="140" textAnchor="middle" fontSize="30" fontWeight="600" fill={MUTED} stroke="none" fontFamily="Inter Variable, sans-serif">
+      <text x="242" y="134" textAnchor="middle" fontSize="20" fontWeight="600" fill={MUTED} stroke="none" fontFamily="Inter Variable, sans-serif">
         0 B
       </text>
       {/* "concluído" */}
-      <circle cx="268" cy="54" r="14" fill={SIGNAL} stroke="none" />
-      <path d="M261 54l5 5 9-10" stroke="#fff" strokeWidth={2.8} />
+      <circle cx="274" cy="168" r="13" fill={SIGNAL} stroke={BENCH} strokeWidth={3} />
+      <path d="M268 168l4.5 4.5 8-9" stroke="#fff" strokeWidth={2.8} />
     </Frame>
   );
 }
 
-/** Quatro servidores; o terceiro ficou para trás na versão velha. */
+/** Quatro servidores; a versão nova chega em três e o terceiro fica na versão velha. */
 export function Servidores(p: Props) {
   return (
     <Frame {...p}>
       {/* servidor de deploy */}
-      <rect x="34" y="78" width="64" height="44" rx="8" fill="#fff" />
-      <path d="M48 94h36M48 106h22" stroke={MUTED} />
+      <rect x="30" y="78" width="64" height="44" rx="8" fill="#fff" />
+      <path d="M44 94h36M44 106h22" stroke={MUTED} />
       {[0, 1, 2, 3].map((i) => {
         const y = 22 + i * 40;
         const old = i === 2;
         return (
           <g key={i}>
-            <path
-              d={`M98 100C140 100 150 ${y + 15} 196 ${y + 15}`}
-              stroke={old ? MUTED : SIGNAL}
-              strokeDasharray={old ? "5 6" : undefined}
-            />
-            <rect x="196" y={y} width="92" height="30" rx="6" fill={old ? BENCH : "#fff"} stroke={old ? MUTED : INK} />
+            {old ? (
+              <>
+                <path d={`M94 100C128 100 134 ${y + 15} 150 ${y + 15}`} stroke={MUTED} strokeDasharray="5 5" />
+                <path d={`M156 ${y + 9}l12 12M168 ${y + 9}l-12 12`} stroke={MUTED} strokeWidth={2.4} />
+              </>
+            ) : (
+              <Arrow d={`M94 100C140 100 150 ${y + 15} 190 ${y + 15}`} color="signal" />
+            )}
+            <rect x="196" y={y} width="94" height="30" rx="6" fill={old ? BENCH : "#fff"} stroke={old ? MUTED : INK} />
             <circle cx="210" cy={y + 15} r="3.5" fill={old ? MUTED : SIGNAL} stroke="none" />
             <path d={`M222 ${y + 15}h${old ? 26 : 40}`} stroke={MUTED} />
             {old && (
-              <text x="270" y={y + 20} textAnchor="middle" fontSize="13" fontWeight="600" fill={INK} stroke="none" fontFamily="Inter Variable, sans-serif">
+              <text x="272" y={y + 20} textAnchor="middle" fontSize="13" fontWeight="600" fill={INK} stroke="none" fontFamily="Inter Variable, sans-serif">
                 v1
               </text>
             )}
@@ -299,28 +335,29 @@ export function Servidores(p: Props) {
   );
 }
 
-/** Um pedido de fora que atravessa o servidor e sai com a chave da nuvem. */
+/** Um pedido de fora atravessa o servidor, chega na nuvem e volta com a chave. */
 export function Metadados(p: Props) {
   return (
     <Frame {...p}>
-      {/* nuvem */}
-      <path d="M196 150h76a28 28 0 0 0 0-56 40 40 0 0 0-76-8 32 32 0 0 0 0 64z" fill="#fff" />
-      {/* chave */}
-      <circle cx="222" cy="114" r="11" fill={SIGNAL} stroke={INK} />
-      <circle cx="222" cy="114" r="3.5" fill="#fff" stroke="none" />
-      <path d="M233 114h28M253 114v8M245 114v6" />
-      {/* servidor */}
-      <rect x="112" y="60" width="52" height="80" rx="8" fill="#fff" />
-      <path d="M122 78h32M122 92h32M122 106h20" stroke={MUTED} />
       {/* navegador de fora */}
-      <rect x="22" y="70" width="58" height="42" rx="7" fill="#fff" />
-      <path d="M22 82h58" />
-      {/* pedido atravessando */}
-      <path d="M80 92c20 0 24-8 32-8M164 100c16 0 22 10 34 12" stroke={SIGNAL} strokeWidth={2.6} strokeDasharray="6 5" />
-      <path d="M190 104l8 8-10 4" stroke={SIGNAL} strokeWidth={2.6} />
-      {/* chave voltando */}
-      <path d="M200 140c-40 24-100 24-130-22" stroke={MUTED} strokeDasharray="4 5" />
-      <path d="M66 126l4-10 8 7" stroke={MUTED} />
+      <rect x="20" y="70" width="60" height="44" rx="7" fill="#fff" />
+      <path d="M20 82h60" />
+      <circle cx="29" cy="76" r="1.8" fill={MUTED} stroke="none" />
+      <circle cx="36" cy="76" r="1.8" fill={MUTED} stroke="none" />
+      {/* servidor */}
+      <rect x="114" y="56" width="48" height="84" rx="8" fill="#fff" />
+      <path d="M124 74h28M124 88h28M124 102h18" stroke={MUTED} />
+      {/* nuvem */}
+      <path d="M212 152h66a26 26 0 0 0 0-52 36 36 0 0 0-68-8 30 30 0 0 0 2 60z" fill="#fff" />
+      {/* chave */}
+      <circle cx="232" cy="122" r="10" fill={SIGNAL} stroke={INK} />
+      <circle cx="232" cy="122" r="3.2" fill="#fff" stroke="none" />
+      <path d="M242 122h26M262 122v7M254 122v5" />
+      {/* pedido de ida */}
+      <Arrow d="M84 92h26" color="signal" dashed />
+      <Arrow d="M166 112h52" color="signal" dashed />
+      {/* chave voltando para fora */}
+      <Arrow d="M226 156C210 182 76 184 52 120" color="muted" dashed />
     </Frame>
   );
 }
