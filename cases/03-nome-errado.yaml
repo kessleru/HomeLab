@@ -1,0 +1,73 @@
+id: nome-errado
+title: Pelo IP abre, pelo nome não
+level: iniciante
+area: redes
+minutes: 10
+classic: true
+illustration: placa
+story: |
+  A padaria trocou o servidor do site de lugar. Agora, no PC do caixa,
+  http://padaria.local fica carregando até desistir. Curiosamente, digitando
+  o IP do servidor novo (10.30.1.20) o site abre na hora.
+objective: Fazer http://padaria.local abrir no PC do caixa.
+flow:
+  label: Pedido HTTP para padaria.local
+  from: caixa
+  to: web
+  stopsAt: lan
+  reason: O /etc/hosts do caixa transforma padaria.local em 10.30.1.99, o servidor antigo. Ninguém responde nesse endereço.
+  success: padaria.local vira 10.30.1.20 e a página chega.
+concept:
+  title: Como um nome vira um IP
+  body: |
+    Antes de conversar com um servidor, o computador precisa do IP dele. No Linux,
+    ele procura primeiro no arquivo /etc/hosts e só depois pergunta ao DNS.
+    Uma linha esquecida no /etc/hosts "ganha" do DNS e manda você para o
+    endereço errado. O ping mostra qual IP o nome virou.
+networks:
+  - id: lan
+    label: Rede da loja
+    subnet: 10.30.1.0/24
+nodes:
+  - id: caixa
+    label: PC do caixa
+    kind: pc
+    position: { x: 0, y: 140 }
+    interfaces:
+      - { network: lan, ip: 10.30.1.10 }
+  - id: web
+    label: Servidor web novo
+    kind: servidor
+    position: { x: 420, y: 140 }
+    interfaces:
+      - { network: lan, ip: 10.30.1.20 }
+setup:
+  - node: web
+    run: mkdir -p /www && echo '<h1>Padaria Pão Quente</h1><p>Pedidos online</p>' > /www/index.html
+  - node: web
+    detach: true
+    run: mini-web 80 /www
+  - node: caixa
+    run: 'echo "10.30.1.99 padaria.local   # servidor antigo" >> /etc/hosts'
+hints:
+  - layer: metodo
+    text: Compare os dois caminhos. Se pelo IP funciona e pelo nome não, o problema está em transformar o nome em IP.
+  - layer: onde
+    text: Veja qual IP o nome padaria.local está virando no PC do caixa e de onde vem essa resposta.
+  - layer: comando
+    text: "`ping -c 1 padaria.local` mostra o IP usado. `cat /etc/hosts` mostra as entradas locais; corrija a linha com `vi /etc/hosts`."
+checks:
+  - id: nome-abre
+    description: http://padaria.local abre no PC do caixa
+    node: caixa
+    run: wget -qO- -T 3 http://padaria.local
+    expect: { stdoutIncludes: Padaria Pão Quente }
+    failHint: O nome ainda não leva ao servidor novo.
+postmortem:
+  questions:
+    - Por que o IP funcionava e o nome não?
+    - Em que ordem o Linux procura o IP de um nome?
+    - Como evitar entradas esquecidas no /etc/hosts depois de uma migração?
+  whatTheyDid: |
+    Problema comum. A prática recomendada é cadastrar nomes no DNS (não em arquivos
+    espalhados por cada máquina) e usar TTL baixo antes de migrar um servidor.

@@ -1,0 +1,103 @@
+id: padaria-firewall
+title: O site da padaria saiu do ar
+level: iniciante
+area: redes
+minutes: 15
+classic: true
+illustration: padaria
+story: |
+  São 7h da manhã e a dona da Padaria Pão Quente liga nervosa: os clientes
+  não conseguem fazer pedidos pelo site. "Ontem à noite o rapaz da TI mexeu
+  em alguma coisa de segurança e hoje cedo parou." O servidor está ligado.
+objective: |
+  Fazer o site http://padaria.local abrir no computador do cliente,
+  sem deixar o painel administrativo (porta 8080) aberto para a rede.
+flow:
+  label: Pedido HTTP para padaria.local (porta 80)
+  from: cliente
+  to: web
+  stopsAt: web
+  reason: O firewall do servidor descarta tudo que chega na porta 80 (regra DROP), sem responder.
+  success: 200 OK, a página da padaria chega ao cliente.
+concept:
+  title: "Firewall: o porteiro do servidor"
+  body: |
+    Um firewall decide quais pacotes entram ou saem de uma máquina, regra por regra,
+    de cima para baixo. No Linux, o iptables guarda essas regras em "cadeias":
+    INPUT é o que chega ao servidor. Uma regra DROP descarta o pacote sem avisar,
+    por isso o cliente fica esperando até dar timeout. Ping funcionando e site
+    não funcionando é um sinal clássico de porta bloqueada.
+networks:
+  - id: lan
+    label: Rede da loja
+    subnet: 10.10.1.0/24
+  - id: dmz
+    label: Rede dos servidores
+    subnet: 10.10.2.0/24
+nodes:
+  - id: cliente
+    label: PC do cliente
+    kind: pc
+    position: { x: 0, y: 140 }
+    interfaces:
+      - { network: lan, ip: 10.10.1.10 }
+  - id: roteador
+    label: Roteador
+    kind: roteador
+    forwarding: true
+    position: { x: 340, y: 140 }
+    interfaces:
+      - { network: lan, ip: 10.10.1.1 }
+      - { network: dmz, ip: 10.10.2.1 }
+  - id: web
+    label: Servidor web
+    kind: servidor
+    position: { x: 680, y: 140 }
+    interfaces:
+      - { network: dmz, ip: 10.10.2.10 }
+setup:
+  - node: cliente
+    run: ip route replace default via 10.10.1.1 && echo "10.10.2.10 padaria.local" >> /etc/hosts
+  - node: web
+    run: |
+      ip route replace default via 10.10.2.1
+      mkdir -p /www /admin
+      echo '<h1>Padaria Pão Quente</h1><p>Faça seu pedido!</p>' > /www/index.html
+      echo '<h1>Painel administrativo</h1>' > /admin/index.html
+  - node: web
+    detach: true
+    run: mini-web 80 /www
+  - node: web
+    detach: true
+    run: mini-web 8080 /admin
+  - node: web
+    run: |
+      iptables -A INPUT -p tcp --dport 8080 -j DROP
+      iptables -A INPUT -p tcp --dport 80 -j DROP
+hints:
+  - layer: metodo
+    text: Siga o pacote salto por salto. O nome resolve? A rede chega (ping)? A porta responde? Onde a resposta muda, está o problema.
+  - layer: onde
+    text: O ping do cliente até 10.10.2.10 funciona, mas a porta 80 não responde. Olhe as regras de firewall do próprio servidor web.
+  - layer: comando
+    text: "No servidor web: `iptables -L INPUT -n --line-numbers` lista as regras numeradas. `iptables -D INPUT 2` apaga a regra número 2."
+checks:
+  - id: site-abre
+    description: O site abre no PC do cliente
+    node: cliente
+    run: wget -qO- -T 3 http://padaria.local
+    expect: { stdoutIncludes: Padaria Pão Quente }
+    failHint: O cliente ainda não recebe a página da padaria.
+  - id: painel-fechado
+    description: O painel administrativo (porta 8080) continua fechado para a rede
+    node: cliente
+    run: if wget -q -T 2 -O /dev/null http://padaria.local:8080; then exit 1; else exit 0; fi
+    failHint: O painel ficou exposto. Desligar o firewall inteiro resolve o site, mas abre o que devia ficar fechado.
+postmortem:
+  questions:
+    - O que exatamente bloqueava o site?
+    - Por que o ping funcionava se o site não abria?
+    - Que cuidado teria evitado o problema na mudança de ontem à noite?
+  whatTheyDid: |
+    Problema comum (não é um incidente famoso). A correção certa é remover só a regra errada
+    e revisar mudanças de firewall com alguém antes de aplicar, testando a porta depois.

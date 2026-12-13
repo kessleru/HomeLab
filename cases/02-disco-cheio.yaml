@@ -1,0 +1,82 @@
+id: disco-cheio
+title: "No space left on device"
+level: iniciante
+area: linux
+minutes: 15
+classic: true
+illustration: disco
+story: |
+  O sistema de pedidos parou de gravar os logs e o suporte recebeu um print com
+  "No space left on device". Alguém comenta: "acho que um relatório de debug
+  ficou ligado desde ontem". O time precisa do arquivo de log para investigar depois.
+objective: |
+  Liberar espaço em /var/log no servidor app, parar o que está enchendo o disco
+  e manter o arquivo /var/log/app/debug.log (vazio serve).
+concept:
+  title: Arquivo apagado ainda ocupa espaço
+  body: |
+    No Linux, apagar um arquivo (rm) só remove o nome dele. Se algum processo ainda
+    estiver com o arquivo aberto, o espaço continua ocupado até o processo fechar.
+    Por isso o caminho seguro é: achar quem escreve (ps, pgrep), parar o processo
+    e esvaziar o arquivo com truncate ou ": > arquivo", em vez de apagar.
+networks:
+  - id: rede
+    label: Rede interna
+    subnet: 10.20.1.0/24
+nodes:
+  - id: app
+    label: Servidor app
+    kind: servidor
+    position: { x: 200, y: 140 }
+    tmpfs: { /var/log: 16m }
+    interfaces:
+      - { network: rede, ip: 10.20.1.10 }
+setup:
+  - node: app
+    run: |
+      mkdir -p /var/log/app
+      cat > /usr/local/bin/relatorio-debug <<'EOF'
+      #!/bin/sh
+      while true; do
+        echo "$(date) DEBUG pedido=$RANDOM estado=processando detalhe=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      done >> /var/log/app/debug.log 2>/dev/null
+      EOF
+      chmod +x /usr/local/bin/relatorio-debug
+      # Um dia inteiro de log de debug já acumulado.
+      yes "$(date) DEBUG pedido=4242 estado=processando detalhe=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" | head -c 15800000 > /var/log/app/debug.log
+  - node: app
+    detach: true
+    run: relatorio-debug
+  - node: app
+    run: sleep 2
+hints:
+  - layer: metodo
+    text: Primeiro confirme o sintoma, depois ache o culpado. Quem está cheio? O que está crescendo? Quem está escrevendo?
+  - layer: onde
+    text: "`df -h` mostra os discos cheios e `du -sh /var/log/*` mostra o que pesa. Depois descubra qual processo escreve no arquivo grande."
+  - layer: comando
+    text: "`ps aux | grep relatorio` acha o processo; `kill <PID>` para ele; `: > /var/log/app/debug.log` esvazia o arquivo sem apagá-lo."
+checks:
+  - id: escritor-parado
+    description: Nenhum processo continua enchendo o log
+    node: app
+    run: if pgrep -f '[r]elatorio-debug' >/dev/null; then exit 1; else exit 0; fi
+    failHint: Ainda tem um processo escrevendo sem parar.
+  - id: log-preservado
+    description: O arquivo /var/log/app/debug.log ainda existe
+    node: app
+    run: test -f /var/log/app/debug.log
+    failHint: O arquivo de log sumiu. O time precisava dele para investigar.
+  - id: espaco-livre
+    description: /var/log está com menos de 50% de uso
+    node: app
+    run: df -P /var/log | awk 'NR==2 { gsub("%", "", $5); exit !($5 < 50) }'
+    failHint: O disco continua cheio.
+postmortem:
+  questions:
+    - Qual processo enchia o disco e por que ele estava rodando?
+    - Por que apagar o arquivo com rm poderia não liberar espaço?
+    - Que limite ou alerta teria avisado antes de o disco encher?
+  whatTheyDid: |
+    Problema comum. Times maduros usam rotação de logs (logrotate), limite de tamanho
+    e alerta de disco acima de 80%, além de desligar logs de debug em produção.

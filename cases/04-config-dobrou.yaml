@@ -1,0 +1,139 @@
+id: config-dobrou
+title: O arquivo de configuração que dobrou de tamanho
+level: intermediario
+area: web
+minutes: 30
+illustration: config
+inspiredBy:
+  incident: Cloudflare, queda global de 18 de novembro de 2025
+  year: 2025
+  sources:
+    - title: Cloudflare outage on November 18, 2025 (blog da Cloudflare)
+      url: https://blog.cloudflare.com/18-november-2025-outage/
+story: |
+  A loja online está devolvendo erro para todo mundo. O proxy, que fica na frente
+  do site, lê um arquivo de "features" do sistema anti-robôs gerado a cada poucos
+  segundos a partir de um banco. Ontem, um colega mudou permissões nesse banco
+  "só para melhorar a segurança". Ninguém mexeu no proxy.
+objective: |
+  Colocar a loja de volta no ar para o cliente e mantê-la de pé, com o gerador
+  de features ainda rodando (ele precisa continuar atualizando o arquivo).
+flow:
+  label: Pedido HTTP para a loja
+  from: cliente
+  to: proxy
+  stopsAt: proxy
+  reason: O proxy parou de aceitar conexões porque o arquivo de features passou de 200 linhas (240).
+  success: O proxy volta a responder com a loja.
+concept:
+  title: Limites fixos e configuração propagada
+  body: |
+    Muitos sistemas leem um arquivo de configuração gerado automaticamente. Se o
+    programa tem um limite fixo (aqui, 200 features) e o arquivo cresce além disso,
+    ele quebra. Como o arquivo é regerado o tempo todo, só restaurar a versão boa
+    não basta: é preciso achar o que fez o gerador produzir o arquivo errado.
+networks:
+  - id: rede
+    label: Rede da loja
+    subnet: 10.40.1.0/24
+nodes:
+  - id: cliente
+    label: Cliente
+    kind: pc
+    position: { x: 0, y: 140 }
+    interfaces:
+      - { network: rede, ip: 10.40.1.20 }
+  - id: proxy
+    label: Proxy da loja
+    kind: servidor
+    position: { x: 420, y: 140 }
+    interfaces:
+      - { network: rede, ip: 10.40.1.10 }
+setup:
+  - node: proxy
+    run: |
+      mkdir -p /etc/proxy /var/lib/banco/default /var/lib/banco/r0 /www
+      echo '<h1>Loja Online</h1>' > /www/index.html
+      i=1
+      while [ $i -le 120 ]; do echo "feature_$i=0.$((i % 10))"; i=$((i + 1)); done > /var/lib/banco/default/features.txt
+      cp /var/lib/banco/default/features.txt /var/lib/banco/r0/features.txt
+      cp /var/lib/banco/default/features.txt /etc/proxy/features.conf
+      cp /etc/proxy/features.conf /etc/proxy/features.conf.ultima-boa
+      cat > /usr/local/bin/gerador-features <<'EOF'
+      #!/bin/sh
+      # Gera o arquivo de features a partir do banco, a cada 5 segundos.
+      # Desde a mudança de permissões de ontem, a consulta enxerga mais de um banco.
+      while true; do
+        cat /var/lib/banco/*/features.txt > /etc/proxy/features.conf.novo
+        mv /etc/proxy/features.conf.novo /etc/proxy/features.conf
+        echo "$(date) gerador: features.conf atualizado ($(grep -c . /etc/proxy/features.conf) linhas)" >> /var/log/gerador.log
+        sleep 5
+      done
+      EOF
+      cat > /usr/local/bin/proxy-loja <<'EOF'
+      #!/bin/sh
+      # Proxy da loja: só aceita até 200 features.
+      while true; do
+        n=$(grep -c . /etc/proxy/features.conf 2>/dev/null || echo 0)
+        if [ "$n" -gt 200 ]; then
+          if pgrep -f "nc -lk -p 80" >/dev/null; then
+            pkill -f "nc -lk -p 80"
+            echo "$(date) PANIC: features.conf tem $n features (limite 200). Proxy parou." >> /var/log/proxy.log
+          fi
+        elif ! pgrep -f "nc -lk -p 80" >/dev/null; then
+          mini-web 80 /www &
+          echo "$(date) proxy: servindo com $n features" >> /var/log/proxy.log
+        fi
+        sleep 2
+      done
+      EOF
+      chmod +x /usr/local/bin/gerador-features /usr/local/bin/proxy-loja
+  - node: proxy
+    detach: true
+    run: proxy-loja
+  - node: proxy
+    detach: true
+    run: gerador-features
+  - node: proxy
+    run: sleep 3
+hints:
+  - layer: metodo
+    text: Comece pelo sintoma e vá para trás. O que o proxy diz nos logs? O que mudou no arquivo que ele lê? Quem gera esse arquivo?
+  - layer: onde
+    text: "Leia /var/log/proxy.log e compare /etc/proxy/features.conf com features.conf.ultima-boa. Depois leia o script do gerador."
+  - layer: comando
+    text: "`wc -l /etc/proxy/features.conf` mostra o tamanho. Corrija o caminho do `cat` em /usr/local/bin/gerador-features para ler só o banco default, reinicie o gerador (`pkill -f gerador-features; gerador-features &`) e restaure a versão boa."
+checks:
+  - id: loja-responde
+    description: A loja responde para o cliente
+    node: cliente
+    run: wget -qO- -T 3 http://10.40.1.10
+    expect: { stdoutIncludes: Loja Online }
+    failHint: O cliente ainda recebe erro ou nada.
+  - id: arquivo-estavel
+    description: Depois de 7 segundos o arquivo continua dentro do limite
+    node: proxy
+    run: sleep 7 && test "$(grep -c . /etc/proxy/features.conf)" -le 200
+    timeoutSec: 15
+    failHint: O arquivo voltou a passar do limite. O gerador continua produzindo o arquivo errado.
+  - id: gerador-ativo
+    description: O gerador de features continua rodando
+    node: proxy
+    run: pgrep -f '[g]erador-features' >/dev/null
+    failHint: O gerador parou. Ele precisa continuar atualizando o arquivo; o problema está no que ele lê.
+  - id: loja-de-pe
+    description: A loja continua no ar depois da espera
+    node: cliente
+    run: wget -qO- -T 3 http://10.40.1.10
+    expect: { stdoutIncludes: Loja Online }
+    failHint: A loja voltou a cair.
+postmortem:
+  questions:
+    - Qual foi a cadeia de causas, da mudança de permissão até o erro para o cliente?
+    - Por que restaurar o arquivo bom não resolvia sozinho?
+    - Que validação no proxy ou no gerador teria evitado a queda?
+  whatTheyDid: |
+    A Cloudflare parou a propagação do arquivo, colocou de volta uma versão anterior e,
+    depois, passou a tratar arquivos internos como entrada não confiável: validar
+    tamanho e conteúdo antes de publicar, e ter chaves para desligar uma funcionalidade
+    rapidamente.
