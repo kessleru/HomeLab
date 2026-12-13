@@ -37,7 +37,13 @@ export function HealthBanner() {
   if (!health || health.ok) return null;
   return (
     <Banner>
-      {!health.docker ? (
+      {health.dockerProblem === "permissao" ? (
+        <>
+          Seu usuário não pode usar o Docker. Rode <Code>sudo usermod -aG docker $USER</Code> (põe você no grupo docker;{" "}
+          <Code>-a</Code> acrescenta sem tirar dos outros grupos, <Code>-G</Code> diz qual grupo), depois saia e entre de novo na
+          sessão.
+        </>
+      ) : !health.docker ? (
         <>
           O Docker não está rodando. Inicie com <Code>sudo systemctl start docker</Code>.
         </>

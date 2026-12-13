@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import type { CheckResult, PublicCase } from "@homelab/shared";
-import { BookOpen, CircleCheck, CircleX, ExternalLink, Lightbulb, LoaderCircle, Route } from "lucide-react";
-import { prose } from "../lib/labels";
+import type { CheckResult, Debrief, PublicCase } from "@homelab/shared";
+import {
+  BookOpen,
+  ChevronDown,
+  CircleCheck,
+  CircleX,
+  ExternalLink,
+  Lightbulb,
+  LoaderCircle,
+  NotebookPen,
+  Route,
+  Wrench,
+} from "lucide-react";
+import { kindName, prefs, prose } from "../lib/labels";
 import { CaseIllustration } from "../illustrations";
 import { Tag } from "./ui";
 
@@ -16,15 +27,17 @@ interface Props {
   labReady: boolean;
   checking: boolean;
   result: CheckResult | null;
-  solved: boolean;
+  /** Só chega depois que todas as verificações passam. */
+  debrief: Debrief | null;
   onCheck: () => void;
   onPlayFlow?: () => void;
 }
 
-export function CasePanel({ caseDef, mode, labReady, checking, result, solved, onCheck, onPlayFlow }: Props) {
+export function CasePanel({ caseDef, mode, labReady, checking, result, debrief, onCheck, onPlayFlow }: Props) {
   const [revealed, setRevealed] = useState(0);
-  const [showConcept, setShowConcept] = useState(mode === "guiado");
+  const [guess, setGuess] = useSavedText(`palpite:${caseDef.id}`);
   const score = mode === "desafio" ? Math.max(0, 100 - revealed * HINT_COST) : null;
+  const building = caseDef.kind === "construir";
 
   return (
     <div className="flex flex-col gap-6 px-6 pb-10 pt-5">
@@ -34,10 +47,15 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, solved, o
 
       <section aria-labelledby="dor">
         <div className="flex flex-wrap items-center gap-1.5">
-          {caseDef.inspiredBy ? <Tag tone="signal">Inspirado em {caseDef.inspiredBy.incident}</Tag> : <Tag>Problema comum</Tag>}
+          <Tag>{kindName[caseDef.kind]}</Tag>
+          {caseDef.inspiredBy ? (
+            <Tag tone="signal">Inspirado em {caseDef.inspiredBy.incident}</Tag>
+          ) : (
+            !building && <Tag>Problema comum</Tag>
+          )}
         </div>
         <h2 id="dor" className="mt-3 text-[13px] font-medium text-muted">
-          O incidente
+          {building ? "O pedido" : "O incidente"}
         </h2>
         <p className="mt-1.5 text-[15px] leading-relaxed">{prose(caseDef.story)}</p>
       </section>
@@ -49,23 +67,65 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, solved, o
         <p className="mt-1.5 text-[14.5px] leading-relaxed">{prose(caseDef.objective)}</p>
       </section>
 
-      <section aria-labelledby="conceito">
-        <button
-          type="button"
-          onClick={() => setShowConcept((v) => !v)}
-          aria-expanded={showConcept}
-          className="flex w-full items-center gap-2 rounded-lg text-left"
-        >
-          <BookOpen className="size-4 text-muted" aria-hidden="true" />
-          <h2 id="conceito" className="text-[14px] font-medium">
-            {caseDef.concept.title}
+      <section aria-labelledby="palpite">
+        <div className="flex items-center gap-2">
+          <NotebookPen className="size-4 text-muted" aria-hidden="true" />
+          <h2 id="palpite" className="text-[14px] font-medium">
+            Antes de mexer, seu palpite
           </h2>
-          <span className="ml-auto text-[13px] text-muted">{showConcept ? "Esconder" : "Ver conceito"}</span>
-        </button>
-        {showConcept && (
-          <p className="mt-2 animate-[rise_180ms_ease-out] text-[14px] leading-relaxed text-ink/85">{prose(caseDef.concept.body)}</p>
-        )}
+        </div>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-ink/85">{prose(caseDef.predict)}</p>
+        <textarea
+          rows={2}
+          value={guess}
+          onChange={(e) => setGuess(e.target.value)}
+          placeholder="Uma ou duas frases. Pode errar, você vai comparar no final."
+          className="mt-2 w-full resize-y rounded-xl bg-paper px-3 py-2 text-[14px] ring-1 ring-line placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-signal"
+        />
       </section>
+
+      <Collapsible
+        id="conceito"
+        icon={<BookOpen className="size-4 text-muted" aria-hidden="true" />}
+        title={caseDef.concept.title}
+        openLabel="Ver conceito"
+        defaultOpen={mode === "guiado"}
+      >
+        <p className="text-[14px] leading-relaxed text-ink/85">
+          <InlineCode text={prose(caseDef.concept.body)} />
+        </p>
+        {(caseDef.concept.more || caseDef.concept.links.length > 0) && (
+          <div className="mt-3 rounded-xl bg-bench px-3.5 py-3 ring-1 ring-line">
+            <h3 className="text-[13px] font-medium text-muted">Para ir além</h3>
+            {caseDef.concept.more && (
+              <p className="mt-1 text-[14px] leading-relaxed">
+                <InlineCode text={prose(caseDef.concept.more)} />
+              </p>
+            )}
+            <SourceLinks sources={caseDef.concept.links} />
+          </div>
+        )}
+      </Collapsible>
+
+      <Collapsible
+        id="ferramentas"
+        icon={<Wrench className="size-4 text-muted" aria-hidden="true" />}
+        title="Caixa de ferramentas"
+        openLabel={`Ver ${caseDef.toolbox.length} comandos`}
+        defaultOpen={mode === "guiado"}
+      >
+        <p className="text-[13px] text-muted">Comandos que servem neste caso. Nem todos são necessários.</p>
+        <ul className="mt-2 divide-y divide-line rounded-xl ring-1 ring-line">
+          {caseDef.toolbox.map((t) => (
+            <li key={t.cmd} className="px-3.5 py-2.5">
+              <code className="font-mono text-[12.5px] text-ink">{t.cmd}</code>
+              <p className="mt-0.5 text-[13.5px] leading-snug text-ink/80">
+                <InlineCode text={prose(t.what)} />
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Collapsible>
 
       <section aria-labelledby="dicas">
         <div className="flex items-center gap-2">
@@ -151,27 +211,45 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, solved, o
         {!labReady && <p className="mt-2 text-[13px] text-muted">Suba o lab para verificar.</p>}
       </section>
 
-      {solved && <Postmortem caseDef={caseDef} onPlayFlow={onPlayFlow} />}
+      {debrief && <Postmortem caseDef={caseDef} debrief={debrief} guess={guess} onPlayFlow={onPlayFlow} />}
     </div>
   );
 }
 
-function Postmortem({ caseDef, onPlayFlow }: { caseDef: PublicCase; onPlayFlow?: () => void }) {
+interface PostmortemProps {
+  caseDef: PublicCase;
+  debrief: Debrief;
+  guess: string;
+  onPlayFlow?: () => void;
+}
+
+function Postmortem({ caseDef, debrief, guess, onPlayFlow }: PostmortemProps) {
   const ref = useRef<HTMLElement>(null);
+  const building = caseDef.kind === "construir";
   useEffect(() => {
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
   return (
-    <section ref={ref} aria-labelledby="postmortem" className="animate-[rise_260ms_ease-out] rounded-2xl bg-paper px-4 py-4 shadow-card ring-2 ring-ok/40">
+    <section
+      ref={ref}
+      aria-labelledby="postmortem"
+      className="animate-[rise_260ms_ease-out] rounded-2xl bg-paper px-4 py-4 shadow-card ring-2 ring-ok/40"
+    >
       <div className="flex items-center gap-2">
         <CircleCheck className="size-5 text-ok" aria-hidden="true" />
         <h2 id="postmortem" className="text-[15px] font-semibold">
-          Resolvido. Agora o postmortem.
+          {building ? "Funcionou. Agora a revisão." : "Resolvido. Agora o postmortem."}
         </h2>
       </div>
-      <p className="mt-1 text-[13.5px] text-muted">
-        Responder com suas palavras é o que fixa o aprendizado. As respostas ficam só nesta tela.
-      </p>
+
+      {guess.trim() && (
+        <div className="mt-3 rounded-xl bg-bench px-3.5 py-3 ring-1 ring-line">
+          <h3 className="text-[13px] font-medium text-muted">Seu palpite no começo</h3>
+          <p className="mt-1 whitespace-pre-line text-[14px] italic leading-relaxed">{guess.trim()}</p>
+          <p className="mt-1.5 text-[13px] text-muted">Compare com o que aconteceu de verdade, logo abaixo.</p>
+        </div>
+      )}
+
       {onPlayFlow && (
         <button
           type="button"
@@ -182,7 +260,42 @@ function Postmortem({ caseDef, onPlayFlow }: { caseDef: PublicCase; onPlayFlow?:
           Ver o antes e depois no canvas
         </button>
       )}
-      <div className="mt-3 space-y-3">
+
+      <h3 className="mt-4 text-[14px] font-medium">{building ? "Como as peças se encaixam" : "O que estava acontecendo"}</h3>
+      <ol className="mt-2 space-y-2">
+        {debrief.explanation.map((step, i) => (
+          <li key={i} className="flex gap-2.5 text-[14px] leading-relaxed">
+            <span className="mt-[3px] grid size-5 shrink-0 place-items-center rounded-full bg-bench text-[11.5px] font-medium tabular-nums text-muted ring-1 ring-line">
+              {i + 1}
+            </span>
+            <span>
+              <InlineCode text={prose(step)} />
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {debrief.mistakes.length > 0 && (
+        <>
+          <h3 className="mt-5 text-[14px] font-medium">{building ? "Atalhos que parecem funcionar" : "Tentativas comuns que não resolvem"}</h3>
+          <ul className="mt-2 space-y-2">
+            {debrief.mistakes.map((m) => (
+              <li key={m.attempt} className="rounded-xl px-3.5 py-2.5 ring-1 ring-line">
+                <p className="text-[13.5px] font-medium">
+                  <InlineCode text={m.attempt} />
+                </p>
+                <p className="mt-0.5 text-[13.5px] leading-snug text-ink/80">
+                  <InlineCode text={prose(m.why)} />
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h3 className="mt-5 text-[14px] font-medium">Com suas palavras</h3>
+      <p className="mt-0.5 text-[13px] text-muted">Escrever a resposta fixa mais do que reler. Fica só nesta tela.</p>
+      <div className="mt-2 space-y-3">
         {caseDef.postmortem.questions.map((q, i) => (
           <label key={i} className="block">
             <span className="text-[14px]">{q}</span>
@@ -193,26 +306,90 @@ function Postmortem({ caseDef, onPlayFlow }: { caseDef: PublicCase; onPlayFlow?:
           </label>
         ))}
       </div>
-      {caseDef.postmortem.whatTheyDid && (
+
+      {debrief.whatTheyDid && (
         <div className="mt-4 rounded-xl bg-bench px-3.5 py-3 ring-1 ring-line">
-          <h3 className="text-[13px] font-medium text-muted">O que fizeram no caso real</h3>
-          <p className="mt-1 text-[14px] leading-relaxed">{prose(caseDef.postmortem.whatTheyDid)}</p>
+          <h3 className="text-[13px] font-medium text-muted">{caseDef.inspiredBy ? "O que fizeram no caso real" : "Na vida real"}</h3>
+          <p className="mt-1 text-[14px] leading-relaxed">
+            <InlineCode text={prose(debrief.whatTheyDid)} />
+          </p>
         </div>
       )}
-      {caseDef.inspiredBy?.sources.map((s) => (
-        <a
-          key={s.url}
-          href={s.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] text-signal hover:underline"
-        >
-          {s.title}
-          <ExternalLink className="size-3.5" aria-hidden="true" />
-        </a>
-      ))}
+      <SourceLinks sources={caseDef.inspiredBy?.sources ?? []} />
     </section>
   );
+}
+
+function SourceLinks({ sources }: { sources: { title: string; url: string }[] }) {
+  if (sources.length === 0) return null;
+  return (
+    <ul className="mt-2 space-y-1">
+      {sources.map((s) => (
+        <li key={s.url}>
+          <a
+            href={s.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-[13.5px] text-signal hover:underline"
+          >
+            {s.title}
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface CollapsibleProps {
+  id: string;
+  icon: React.ReactNode;
+  title: string;
+  openLabel: string;
+  defaultOpen: boolean;
+  children: React.ReactNode;
+}
+
+function Collapsible({ id, icon, title, openLabel, defaultOpen, children }: CollapsibleProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section aria-labelledby={id}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={`${id}-corpo`}
+        className="flex w-full items-center gap-2 rounded-lg text-left"
+      >
+        {icon}
+        <h2 id={id} className="text-[14px] font-medium">
+          {title}
+        </h2>
+        <span className="ml-auto inline-flex items-center gap-1 text-[13px] text-muted">
+          {open ? "Esconder" : openLabel}
+          <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        </span>
+      </button>
+      {open && (
+        <div id={`${id}-corpo`} className="mt-2 animate-[rise_180ms_ease-out]">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Texto que sobrevive a recarregar a página (fica só neste navegador). */
+function useSavedText(key: string): [string, (v: string) => void] {
+  const [value, setValue] = useState(() => prefs.get(key) ?? "");
+  useEffect(() => {
+    setValue(prefs.get(key) ?? "");
+  }, [key]);
+  const update = (v: string) => {
+    setValue(v);
+    prefs.set(key, v);
+  };
+  return [value, update];
 }
 
 /** Mostra trechos entre crases como código, sem interpretar HTML. */

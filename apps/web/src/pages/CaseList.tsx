@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AREAS, LEVELS, type Area, type CaseSummary, type Level } from "@homelab/shared";
+import { AREAS, LEVELS, type Area, type CaseSummary, type Kind, type Level } from "@homelab/shared";
 import { Clock } from "lucide-react";
 import { api } from "../api";
 import { areaName, levelName, prose } from "../lib/labels";
@@ -11,14 +11,19 @@ export function CaseList() {
   const [error, setError] = useState<string | null>(null);
   const [area, setArea] = useState<Area | "todas">("todas");
   const [level, setLevel] = useState<Level | "todos">("todos");
+  const [kind, setKind] = useState<Kind | "todos">("todos");
 
   useEffect(() => {
     api.cases().then(setCases).catch((e: Error) => setError(e.message));
   }, []);
 
   const visible = useMemo(
-    () => (cases ?? []).filter((c) => (area === "todas" || c.area === area) && (level === "todos" || c.level === level)),
-    [cases, area, level],
+    () => (cases ?? []).filter((c) =>
+        (area === "todas" || c.area === area) &&
+        (level === "todos" || c.level === level) &&
+        (kind === "todos" || c.kind === kind),
+    ),
+    [cases, area, level, kind],
   );
   const areasInUse = AREAS.filter((a) => cases?.some((c) => c.area === a));
 
@@ -54,6 +59,17 @@ export function CaseList() {
             options={[["todos", "Todos"], ...LEVELS.map((l): [string, string] => [l, levelName[l]])]}
             onChange={(v) => setLevel(v as Level | "todos")}
           />
+          <Segmented
+            label="Tipo"
+            showLabel
+            value={kind}
+            options={[
+              ["todos", "Todos"],
+              ["consertar", "Consertar"],
+              ["construir", "Construir do zero"],
+            ]}
+            onChange={(v) => setKind(v as Kind | "todos")}
+          />
         </div>
 
         {error && <p className="mt-8 text-sm text-fail">Não consegui carregar os casos: {error}</p>}
@@ -81,7 +97,12 @@ export function CaseList() {
                   <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
                     <Tag>{levelName[c.level]}</Tag>
                     <Tag>{areaName[c.area]}</Tag>
-                    {c.inspiredBy ? <Tag tone="signal">Inspirado em {c.inspiredBy.incident}</Tag> : <Tag>Problema comum</Tag>}
+                    {c.kind === "construir" && <Tag>Construir do zero</Tag>}
+                    {c.inspiredBy ? (
+                      <Tag tone="signal">Inspirado em {c.inspiredBy.incident}</Tag>
+                    ) : (
+                      c.kind === "consertar" && <Tag>Problema comum</Tag>
+                    )}
                   </div>
                 </div>
               </a>

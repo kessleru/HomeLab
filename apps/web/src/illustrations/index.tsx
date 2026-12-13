@@ -53,10 +53,13 @@ export function Padaria(p: Props) {
       <path d="M46 62h188l-6 22H52z" />
       {/* vitrine com pães */}
       <rect x="66" y="104" width="92" height="56" rx="6" fill={BENCH} />
-      <path d="M78 146c6-10 30-14 46-8" strokeWidth={6} stroke="#C9A27E" />
-      <path d="M78 146c6-10 30-14 46-8" />
-      <ellipse cx="138" cy="140" rx="12" ry="9" fill="#E8C9A6" />
-      <path d="M132 136l4 3M138 134l4 3" />
+      {/* baguete e pão redondo */}
+      <g transform="rotate(-10 100 138)">
+        <rect x="74" y="131" width="54" height="14" rx="7" fill="#E8C9A6" />
+        <path d="M87 134l4 8M98 134l4 8M109 134l4 8" stroke="#B8875A" strokeWidth={1.8} />
+      </g>
+      <path d="M126 152a14 12 0 0 1 28 0z" fill="#E8C9A6" />
+      <path d="M134 144l4 3M141 142l4 3" stroke="#B8875A" strokeWidth={1.8} />
       {/* porta */}
       <rect x="174" y="100" width="38" height="76" rx="5" fill="#fff" />
       <circle cx="204" cy="140" r="2.5" fill={INK} stroke="none" />
@@ -153,6 +156,175 @@ export function Config(p: Props) {
   );
 }
 
+/** Pasta trancada: as fotos dos clientes batem no cadeado e voltam. */
+export function Cadeado(p: Props) {
+  return (
+    <Frame {...p}>
+      {/* pasta */}
+      <path d="M120 62h34l10 12h68a8 8 0 0 1 8 8v80a8 8 0 0 1-8 8H120a8 8 0 0 1-8-8V70a8 8 0 0 1 8-8z" fill="#fff" />
+      <path d="M112 90h128" stroke={LINE} />
+      {/* cadeado */}
+      <rect x="160" y="112" width="40" height="34" rx="7" fill={SIGNAL} stroke={INK} />
+      <path d="M168 112v-10a12 12 0 0 1 24 0v10" />
+      <circle cx="180" cy="127" r="3.5" fill="#fff" stroke="none" />
+      <path d="M180 130v7" stroke="#fff" strokeWidth={2.6} />
+      {/* fotos voltando */}
+      {[
+        [40, 60, -10],
+        [52, 118, 6],
+      ].map(([x, y, r], i) => (
+        <g key={i} transform={`rotate(${r} ${x! + 22} ${y! + 18})`}>
+          <rect x={x} y={y} width="44" height="36" rx="5" fill="#fff" />
+          <path d={`M${x! + 6} ${y! + 29}l10-11 8 8 6-5 8 8`} stroke={MUTED} strokeWidth={1.8} />
+          <circle cx={x! + 32} cy={y! + 11} r="3.5" fill={MUTED} stroke="none" />
+        </g>
+      ))}
+      <path d="M100 82l-6-4M104 136l-7 3" stroke={MUTED} />
+      <path d="M94 100c6 0 10 4 10 10" stroke={MUTED} strokeDasharray="3 4" />
+    </Frame>
+  );
+}
+
+/** Vitrine ainda vazia: o site do brechó esperando ser montado. */
+export function Vitrine(p: Props) {
+  return (
+    <Frame {...p}>
+      {/* janela do navegador */}
+      <rect x="46" y="32" width="228" height="140" rx="12" fill="#fff" />
+      <path d="M46 54h228" />
+      <circle cx="60" cy="43" r="3" fill={LINE} stroke="none" />
+      <circle cx="71" cy="43" r="3" fill={LINE} stroke="none" />
+      <rect x="92" y="38" width="120" height="10" rx="5" fill={BENCH} stroke="none" />
+      {/* título e blocos ainda por fazer */}
+      <path d="M66 74h86" strokeWidth={5} />
+      {[0, 1, 2].map((i) => (
+        <rect key={i} x={66 + i * 66} y="92" width="56" height="62" rx="8" fill={BENCH} stroke={MUTED} strokeDasharray="5 5" />
+      ))}
+      {/* cabide com jaqueta no primeiro bloco */}
+      <path d="M94 102a4 4 0 1 1 4 4v4l-18 10h36l-18-10" fill="none" />
+      <path d="M82 122h32l-4 24H86z" fill={SIGNAL} stroke={INK} />
+      {/* botão de adicionar */}
+      <circle cx="226" cy="123" r="10" fill="#fff" stroke={MUTED} />
+      <path d="M226 118v10M221 123h10" stroke={MUTED} />
+    </Frame>
+  );
+}
+
+/** Duas salas e um roteador no meio, com o caminho de ida e o de volta. */
+export function Roteador(p: Props) {
+  const pc = (x: number, y: number) => (
+    <g>
+      <rect x={x} y={y} width="44" height="30" rx="5" fill="#fff" />
+      <path d={`M${x + 14} ${y + 38}h16M${x + 22} ${y + 30}v8`} />
+    </g>
+  );
+  return (
+    <Frame {...p}>
+      <rect x="22" y="40" width="96" height="124" rx="14" fill="#fff" stroke={LINE} />
+      <rect x="202" y="40" width="96" height="124" rx="14" fill="#fff" stroke={LINE} />
+      {pc(48, 78)}
+      {/* servidor no estoque */}
+      <rect x="228" y="66" width="44" height="60" rx="6" fill="#fff" />
+      <path d="M236 82h20M236 96h20M236 110h20" stroke={MUTED} />
+      {/* roteador */}
+      <rect x="134" y="92" width="52" height="26" rx="7" fill="#fff" />
+      <path d="M146 92l-6-16M174 92l6-16" />
+      <circle cx="148" cy="105" r="2.5" fill={SIGNAL} stroke="none" />
+      <circle cx="158" cy="105" r="2.5" fill={SIGNAL} stroke="none" />
+      {/* ida e volta */}
+      <path d="M92 92h42M186 92h42" stroke={SIGNAL} strokeWidth={2.6} />
+      <path d="M126 86l8 6-8 6M220 86l8 6-8 6" stroke={SIGNAL} strokeWidth={2.6} />
+      <path d="M228 120h-42M134 120H92" stroke={MUTED} strokeDasharray="5 5" />
+      <path d="M100 114l-8 6 8 6M194 114l-8 6 8 6" stroke={MUTED} />
+    </Frame>
+  );
+}
+
+/** Banco de dados, uma seta e uma pilha de backups vazios com cara de certo. */
+export function Backup(p: Props) {
+  return (
+    <Frame {...p}>
+      {/* banco */}
+      <path d="M44 64v76c0 9 18 16 40 16s40-7 40-16V64" fill="#fff" />
+      <ellipse cx="84" cy="64" rx="40" ry="16" fill="#fff" />
+      <path d="M44 100c0 9 18 16 40 16s40-7 40-16" />
+      {/* seta */}
+      <path d="M136 108h34M162 100l8 8-8 8" />
+      {/* arquivos de backup vazios */}
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(${190 + i * 10} ${46 + i * 14})`}>
+          <path d="M0 0h50l14 14v84H0z" fill="#fff" />
+          <path d="M50 0v14h14" />
+        </g>
+      ))}
+      <text x="230" y="140" textAnchor="middle" fontSize="30" fontWeight="600" fill={MUTED} stroke="none" fontFamily="Inter Variable, sans-serif">
+        0 B
+      </text>
+      {/* "concluído" */}
+      <circle cx="268" cy="54" r="14" fill={SIGNAL} stroke="none" />
+      <path d="M261 54l5 5 9-10" stroke="#fff" strokeWidth={2.8} />
+    </Frame>
+  );
+}
+
+/** Quatro servidores; o terceiro ficou para trás na versão velha. */
+export function Servidores(p: Props) {
+  return (
+    <Frame {...p}>
+      {/* servidor de deploy */}
+      <rect x="34" y="78" width="64" height="44" rx="8" fill="#fff" />
+      <path d="M48 94h36M48 106h22" stroke={MUTED} />
+      {[0, 1, 2, 3].map((i) => {
+        const y = 22 + i * 40;
+        const old = i === 2;
+        return (
+          <g key={i}>
+            <path
+              d={`M98 100C140 100 150 ${y + 15} 196 ${y + 15}`}
+              stroke={old ? MUTED : SIGNAL}
+              strokeDasharray={old ? "5 6" : undefined}
+            />
+            <rect x="196" y={y} width="92" height="30" rx="6" fill={old ? BENCH : "#fff"} stroke={old ? MUTED : INK} />
+            <circle cx="210" cy={y + 15} r="3.5" fill={old ? MUTED : SIGNAL} stroke="none" />
+            <path d={`M222 ${y + 15}h${old ? 26 : 40}`} stroke={MUTED} />
+            {old && (
+              <text x="270" y={y + 20} textAnchor="middle" fontSize="13" fontWeight="600" fill={INK} stroke="none" fontFamily="Inter Variable, sans-serif">
+                v1
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </Frame>
+  );
+}
+
+/** Um pedido de fora que atravessa o servidor e sai com a chave da nuvem. */
+export function Metadados(p: Props) {
+  return (
+    <Frame {...p}>
+      {/* nuvem */}
+      <path d="M196 150h76a28 28 0 0 0 0-56 40 40 0 0 0-76-8 32 32 0 0 0 0 64z" fill="#fff" />
+      {/* chave */}
+      <circle cx="222" cy="114" r="11" fill={SIGNAL} stroke={INK} />
+      <circle cx="222" cy="114" r="3.5" fill="#fff" stroke="none" />
+      <path d="M233 114h28M253 114v8M245 114v6" />
+      {/* servidor */}
+      <rect x="112" y="60" width="52" height="80" rx="8" fill="#fff" />
+      <path d="M122 78h32M122 92h32M122 106h20" stroke={MUTED} />
+      {/* navegador de fora */}
+      <rect x="22" y="70" width="58" height="42" rx="7" fill="#fff" />
+      <path d="M22 82h58" />
+      {/* pedido atravessando */}
+      <path d="M80 92c20 0 24-8 32-8M164 100c16 0 22 10 34 12" stroke={SIGNAL} strokeWidth={2.6} strokeDasharray="6 5" />
+      <path d="M190 104l8 8-10 4" stroke={SIGNAL} strokeWidth={2.6} />
+      {/* chave voltando */}
+      <path d="M200 140c-40 24-100 24-130-22" stroke={MUTED} strokeDasharray="4 5" />
+      <path d="M66 126l4-10 8 7" stroke={MUTED} />
+    </Frame>
+  );
+}
+
 /** Desenho genérico: duas máquinas e um cabo. */
 export function Generico(p: Props) {
   return (
@@ -170,7 +342,17 @@ const byId: Record<string, (p: Props) => ReactElement> = {
   disco: Disco,
   placa: Placa,
   config: Config,
+  cadeado: Cadeado,
+  vitrine: Vitrine,
+  roteador: Roteador,
+  backup: Backup,
+  servidores: Servidores,
+  metadados: Metadados,
 };
+
+export function hasIllustration(id: string): boolean {
+  return id in byId;
+}
 
 export function CaseIllustration({ id, ...rest }: Props & { id?: string }) {
   const Comp = (id && byId[id]) || Generico;

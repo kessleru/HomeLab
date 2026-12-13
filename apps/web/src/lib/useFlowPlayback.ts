@@ -43,7 +43,7 @@ export function useFlowPlayback(caseDef: PublicCase | null) {
   }, []);
 
   const playOnce = useCallback(
-    async (kind: "antes" | "depois", revealReason: boolean, token: number) => {
+    async (kind: "antes" | "depois", reason: string | undefined, token: number) => {
       const flow = caseDef!.flow!;
       const isNetwork = caseDef!.networks.some((n) => n.id === flow.stopsAt);
       const stop = isNetwork ? `net:${flow.stopsAt}` : flow.stopsAt;
@@ -69,8 +69,8 @@ export function useFlowPlayback(caseDef: PublicCase | null) {
       if (!alive()) return;
       setPacket(null);
       if (kind === "antes") {
-        const message = revealReason ? flow.reason : "O pedido para aqui. Por quê? Investigue no terminal.";
-        setMarks({ [stop]: { state: "parou", message: revealReason ? "O pedido parou aqui" : "Parou aqui. Por quê?" } });
+        const message = reason ?? "O pedido para aqui. Por quê? Investigue no terminal.";
+        setMarks({ [stop]: { state: "parou", message: reason ? "O pedido parou aqui" : "Parou aqui. Por quê?" } });
         push({ text: message, tone: "parou" });
       } else {
         setMarks({ [flow.to]: { state: "chegou", message: "Chegou" } });
@@ -80,19 +80,23 @@ export function useFlowPlayback(caseDef: PublicCase | null) {
     [caseDef, nameOf],
   );
 
-  /** Antes de resolver: só mostra onde para. Depois: mostra o porquê e o caminho consertado. */
+  /**
+   * Sem `reason` (antes de resolver): só mostra onde o pedido para.
+   * Com `reason` (vem do servidor depois que tudo passa): mostra o porquê e o caminho consertado.
+   */
   const play = useCallback(
-    async (solved: boolean) => {
+    async (reason?: string) => {
       if (!caseDef?.flow) return;
       reset();
       const token = run.current;
       setRunning(true);
-      await playOnce("antes", solved, token);
+      const solved = reason !== undefined;
+      await playOnce("antes", reason, token);
       if (solved && run.current === token) {
         await sleep(1400);
         if (run.current === token) {
           setLog((l) => [...l, { id: `${token}-sep`, text: "", tone: "neutro" }]);
-          await playOnce("depois", true, token);
+          await playOnce("depois", reason, token);
         }
       }
       if (run.current === token) setRunning(false);

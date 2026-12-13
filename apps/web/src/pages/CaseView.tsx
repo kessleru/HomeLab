@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CheckResult, LabState, PublicCase } from "@homelab/shared";
+import type { CheckResult, Debrief, LabState, PublicCase } from "@homelab/shared";
 import {
   ArrowLeft,
   CircleCheck,
@@ -38,8 +38,12 @@ export function CaseView({ caseId }: { caseId: string }) {
   const [focusTerminal, setFocusTerminal] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
-  const [solved, setSolved] = useState(false);
+  const [debrief, setDebrief] = useState<Debrief | null>(null);
+  const solved = debrief !== null;
+  const flowReason = debrief?.flowReason;
   const flow = useFlowPlayback(caseDef);
+  /** Título do caso de outro lab que ainda está rodando (só um lab por vez). */
+  const [otherLab, setOtherLab] = useState<string | null>(null);
 
   useEffect(() => {
     api.case(caseId).then(setCaseDef).catch((e: Error) => setLoadError(e.message));
@@ -48,6 +52,12 @@ export function CaseView({ caseId }: { caseId: string }) {
       .currentLab()
       .then((current) => {
         if (current?.caseId === caseId && current.status === "pronto") setLab(current);
+        else if (current && current.status === "pronto") {
+          api
+            .case(current.caseId)
+            .then((c) => setOtherLab(c.title))
+            .catch(() => setOtherLab(current.caseId));
+        }
       })
       .catch(() => undefined);
   }, [caseId]);
@@ -56,7 +66,7 @@ export function CaseView({ caseId }: { caseId: string }) {
     setTerminals([]);
     setFocusTerminal(null);
     setResult(null);
-    setSolved(false);
+    setDebrief(null);
     flow.reset();
   }, [flow]);
 
@@ -66,6 +76,7 @@ export function CaseView({ caseId }: { caseId: string }) {
     clearSession();
     try {
       setLab(await api.startLab(caseId));
+      setOtherLab(null);
     } catch (e) {
       setLab(null);
       setLabError((e as Error).message);
@@ -90,7 +101,7 @@ export function CaseView({ caseId }: { caseId: string }) {
     try {
       const r = await api.check(lab.id);
       setResult(r);
-      if (r.passed) setSolved(true);
+      if (r.debrief) setDebrief(r.debrief);
     } catch (e) {
       setLabError((e as Error).message);
     } finally {
@@ -129,7 +140,7 @@ export function CaseView({ caseId }: { caseId: string }) {
           {caseDef.flow && (
             <ToolButton
               icon={Route}
-              onClick={() => void flow.play(solved)}
+              onClick={() => void flow.play(solved ? (flowReason ?? "") : undefined)}
               disabled={!flowAvailable || flow.running}
               title={
                 flowAvailable
@@ -163,7 +174,7 @@ export function CaseView({ caseId }: { caseId: string }) {
         </div>
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [caseDef, flowAvailable, flow.running, flow.play, solved, ready, view],
+    [caseDef, flowAvailable, flow.running, flow.play, solved, flowReason, ready, view],
   );
 
   if (loadError) {
@@ -227,6 +238,12 @@ export function CaseView({ caseId }: { caseId: string }) {
             )}
           </div>
         </header>
+
+        {otherLab && !ready && !labError && (
+          <p className="mx-1 rounded-xl bg-bench px-4 py-2.5 text-[13.5px] text-ink/80 ring-1 ring-line">
+            O lab de "{otherLab}" ainda está rodando. Só um lab sobe por vez, então subir este encerra aquele.
+          </p>
+        )}
 
         {labError && (
           <p role="alert" className="mx-1 animate-[rise_200ms_ease-out] rounded-xl bg-red-50 px-4 py-2.5 text-[13.5px] text-red-900 ring-1 ring-red-200">
@@ -312,9 +329,9 @@ export function CaseView({ caseId }: { caseId: string }) {
           labReady={ready}
           checking={checking}
           result={result}
-          solved={solved}
+          debrief={debrief}
           onCheck={check}
-          onPlayFlow={caseDef.flow && solved ? () => void flow.play(true) : undefined}
+          onPlayFlow={caseDef.flow && solved ? () => void flow.play(flowReason ?? "") : undefined}
         />
       </aside>
     </div>
