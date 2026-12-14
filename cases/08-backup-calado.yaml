@@ -3,6 +3,7 @@ title: O backup que dizia "concluído" todo dia
 level: intermediario
 area: linux
 minutes: 30
+learn: [saida-e-erros]
 illustration: backup
 inspiredBy:
   incident: GitLab, banco de dados apagado em 31 de janeiro de 2017

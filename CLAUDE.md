@@ -26,6 +26,9 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
   `components/XTerm` (xterm.js ↔ WebSocket), `components/CasePanel` (história, dicas, verificação,
   postmortem), `components/ui` (Segmented, Tag), `lib/useFlowPlayback` (animação do fluxo),
   `illustrations/` (desenhos SVG próprios por caso, campo `illustration` no YAML).
+- `lessons/*.yaml`: lições (páginas de blocos: text, note, scene, terminal, table, widget, try). A prática
+  (`practice`) sobe máquinas de verdade; cada `try` tem solução testada em `integration.test.ts`
+  (`lessonSolutions`). Motor de cenas: `docs/motor-de-cenas.md` e exemplos em `docs/cenas/`.
 - `cases/*.yaml`: um caso por arquivo. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
   (com `shortcutFailsOn`) e de desenho em `illustrations/` (há teste para os dois).
 
@@ -39,6 +42,9 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 - Mensagens de erro dizem o que fazer (o comando exato), sem pedir desculpas.
 
 ## Como escrever os textos
+
+**Leia `docs/guia-de-escrita.md` antes de escrever qualquer texto para quem aprende** (lição, caso, dica,
+erro). Ele tem a voz, a estrutura de página, a pesquisa por trás e a checklist. Resumo abaixo.
 
 O texto não pode ter cara de IA. Fontes: guia "Signs of AI writing" da Wikipedia, guia de estilo da Dynatrace,
 levantamento da Sounday com textos em pt-BR (nov/2026), Anti-Slop Writing Guide (louisfb01) e o guia de

@@ -1,0 +1,123 @@
+id: config-gerada
+title: Configuração gerada por outro sistema
+area: deploy
+level: intermediario
+minutes: 15
+summary: Entender por que um arquivo gerado automaticamente pode derrubar quem o lê, e como validar antes de publicar e manter a última versão boa.
+requires: [processos]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.48.1.0/24 }
+  nodes:
+    - id: servidor
+      label: Servidor de vitrine
+      kind: servidor
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.48.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /etc/vitrine
+        printf 'banner-natal\nfrete-gratis\ncupom-10\n' > /etc/vitrine/destaques.conf
+        printf 'banner-natal\nfrete-gratis\ncupom-10\nbanner-natal\nfrete-gratis\ncupom-10\nbanner-natal\n' > /tmp/destaques-novo.conf
+pages:
+  - title: Um arquivo que ninguém escreve à mão
+    blocks:
+      - type: text
+        md: |
+          Muita configuração não é escrita por gente. Um programa gera o arquivo a partir de um banco, de uma planilha
+          ou de outro serviço, e outro programa lê. A lista de IPs bloqueados de um firewall, as regras de um
+          anti-robô, a lista de produtos em destaque de uma loja.
+
+          Quando funciona, ninguém lembra que esse arquivo existe. Quando o gerador produz algo errado, o programa que
+          lê quebra, e quem investiga olha primeiro para o programa que quebrou, que não mudou nada.
+      - type: scene
+        caption: A cadeia de quem depende de quem
+        scene:
+          width: 680
+          height: 260
+          nodes:
+            - { id: banco, kind: banco, label: Banco, x: 100, y: 130, w: 120 }
+            - { id: gerador, kind: processo, label: gerador, sub: a cada 5 min, x: 290, y: 130, w: 150 }
+            - { id: arq, kind: arquivo, label: features.conf, x: 470, y: 130, w: 160 }
+            - { id: proxy, kind: servidor, label: proxy, sub: lê no início, x: 600, y: 230, w: 140 }
+          links:
+            - { from: banco, to: gerador }
+            - { from: gerador, to: arq }
+            - { from: arq, to: proxy }
+          steps:
+            - say: O gerador lê o banco e escreve o arquivo. O proxy lê o arquivo.
+              packet: { path: [banco, gerador, arq, proxy] }
+            - say: Alguém muda uma permissão no banco. A consulta passa a devolver cada linha duas vezes.
+              set: [{ id: banco, tone: azul }]
+              marks: [{ on: banco, text: mudou, tone: info }]
+            - say: O gerador publica o arquivo com o dobro de linhas, sem conferir nada.
+              packet: { path: [gerador, arq], label: 240 linhas }
+              set: [{ id: arq, sub: 240 linhas, tone: erro }]
+            - say: O proxy tem um limite de 200. Ele lê o arquivo novo e para. Quem olha de fora vê o proxy caído.
+              packet: { path: [arq, proxy], fail: true }
+              set: [{ id: proxy, tone: erro }]
+      - type: text
+        md: |
+          Foi exatamente essa cadeia que derrubou boa parte da Cloudflare em 18 de novembro de 2025, com um detalhe
+          que confundiu todo mundo: o arquivo era refeito a cada poucos minutos, e só parte do banco gerava a versão
+          errada. A falha ia e voltava, e o time chegou a suspeitar de ataque.
+
+  - title: Tratar o arquivo como entrada de usuário
+    blocks:
+      - type: text
+        md: |
+          A lição dessa história é tratar arquivo gerado do mesmo jeito que se trata um formulário que o usuário
+          preencheu: ele pode vir errado, e quem publica precisa conferir. Duas defesas, uma em cada ponta:
+
+          - **Quem gera valida antes de publicar.** Tamanho dentro do esperado, sem linha repetida, formato certo. Se
+            falhar, não publica e avisa.
+          - **Quem lê guarda a última versão boa.** Se o arquivo novo é inválido, o programa continua com o anterior e
+            registra o erro, em vez de parar.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: wc -l /etc/vitrine/destaques.conf /tmp/destaques-novo.conf
+          - out: |
+              3 /etc/vitrine/destaques.conf
+              7 /tmp/destaques-novo.conf
+              10 total
+          - cmd: sort /tmp/destaques-novo.conf | uniq -d
+          - out: |
+              banner-natal
+              cupom-10
+              frete-gratis
+      - type: text
+        md: |
+          O `wc -l` conta linhas. O `sort | uniq -d` ordena e mostra só as linhas que aparecem mais de uma vez: um jeito
+          rápido de achar dado duplicado. O arquivo novo tem 7 linhas, mas só 3 destaques diferentes.
+      - type: try
+        id: publicar-com-validacao
+        task: |
+          Escreva um publicador que só troca o arquivo se o novo não tiver linha repetida. Crie
+          `/usr/local/bin/publica-destaques` com estas linhas e dê permissão de execução com `chmod +x`:
+
+          ```
+          #!/bin/sh
+          novo="$1"
+          if [ -n "$(sort "$novo" | uniq -d)" ]; then
+            echo "ERRO: $novo tem linhas repetidas, mantendo a versão atual"
+            exit 1
+          fi
+          cp "$novo" /etc/vitrine/destaques.conf
+          ```
+
+          Teste com o arquivo ruim: `publica-destaques /tmp/destaques-novo.conf; echo $?`.
+        node: servidor
+        run: |
+          cp /etc/vitrine/destaques.conf /tmp/antes.conf
+          if publica-destaques /tmp/destaques-novo.conf > /dev/null 2>&1; then exit 1; fi
+          cmp -s /tmp/antes.conf /etc/vitrine/destaques.conf || exit 1
+          printf 'banner-natal\nfrete-gratis\ncupom-10\nqueima-estoque\n' > /tmp/bom.conf
+          publica-destaques /tmp/bom.conf > /dev/null 2>&1 && grep -q queima-estoque /etc/vitrine/destaques.conf
+          rc=$?
+          cp /tmp/antes.conf /etc/vitrine/destaques.conf
+          exit $rc
+        expect: {}
+        failHint: "O publicador aceitou o arquivo com linhas repetidas, ou recusou um arquivo bom. Confira o `if` e o `exit 1`."
+        done: Arquivo ruim recusado com erro, arquivo bom publicado. A vitrine nunca chega a ler a versão quebrada.

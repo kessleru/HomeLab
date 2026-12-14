@@ -1,0 +1,184 @@
+id: saida-e-erros
+title: Saída, erros e código de saída
+area: linux
+level: intermediario
+minutes: 20
+summary: Entender as duas saídas de um comando, o código de saída e os vícios de script que escondem erro, e fazer um backup que avisa quando falha.
+requires: [terminal-e-arquivos, processos]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.47.1.0/24 }
+  nodes:
+    - id: servidor
+      label: Servidor da clínica
+      kind: servidor
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.47.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /dados /copias
+        printf 'paciente=Ana horario=09:00\npaciente=Bruno horario=09:30\n' > /dados/agenda.txt
+        cat > /usr/local/bin/copia-agenda <<'EOF'
+        #!/bin/sh
+        # Copia a agenda para a pasta de cópias. Escrito com pressa.
+        cp /dados/agenda.txt "${DESTINO:-/copias}/agenda-$(date +%H%M%S).txt" 2>/dev/null || true
+        echo "cópia feita"
+        EOF
+        chmod +x /usr/local/bin/copia-agenda
+pages:
+  - title: Duas saídas e um número
+    blocks:
+      - type: text
+        md: |
+          Todo comando no Linux tem duas saídas de texto e devolve um número quando termina. Parece detalhe, mas é
+          isso que decide se um script percebe que algo deu errado.
+
+          - A **saída padrão** (stdout, número 1) é o resultado: a lista do `ls`, a página do `wget`.
+          - A **saída de erro** (stderr, número 2) é onde vão as reclamações: "No such file or directory".
+          - O **código de saída** é um número de 0 a 255. **0 quer dizer que deu certo**; qualquer outro é erro. Ele
+            não aparece na tela: fica guardado em `$?` até o próximo comando.
+
+          Na tela as duas saídas aparecem misturadas, e é por isso que quase ninguém repara que são duas. A diferença
+          aparece quando você manda uma delas para um arquivo e a outra continua na tela.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: ls /dados /nao-existe
+          - out: |
+              ls: /nao-existe: No such file or directory
+              /dados:
+              agenda.txt
+          - cmd: echo $?
+          - out: "1"
+          - cmd: ls /dados > lista.txt
+          - cmd: echo $?
+          - out: "0"
+      - type: scene
+        caption: Para onde vai cada saída
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: cmd, kind: processo, label: comando, x: 120, y: 150, w: 140 }
+            - { id: out, kind: arquivo, label: stdout (1), sub: o resultado, x: 400, y: 70, w: 176 }
+            - { id: err, kind: arquivo, label: stderr (2), sub: os erros, x: 400, y: 230, w: 176 }
+            - { id: cod, kind: caixa, label: "$?", sub: "0 = deu certo", x: 600, y: 150, w: 140 }
+          links:
+            - { from: cmd, to: out }
+            - { from: cmd, to: err }
+            - { from: cmd, to: cod, style: tracejado }
+          steps:
+            - say: O resultado sai pela saída 1.
+              packet: { path: [cmd, out], label: agenda.txt }
+            - say: A reclamação sai pela saída 2.
+              packet: { path: [cmd, err], label: No such file }
+            - say: "E quando o comando termina, deixa um número em `$?`. Este `ls` achou uma pasta e não achou a outra, então termina com 1."
+              packet: { path: [cmd, cod], label: "1" }
+              set: [{ id: cod, sub: "1 = algo deu errado", tone: erro }]
+
+  - title: Redirecionar sem perder o erro
+    blocks:
+      - type: table
+        head: [Você escreve, Acontece]
+        rows:
+          - ["`comando > arquivo`", "A saída 1 vai para o arquivo (apagando o que tinha). Os erros continuam na tela."]
+          - ["`comando >> arquivo`", "A saída 1 vai para o fim do arquivo, sem apagar."]
+          - ["`comando 2> erros.txt`", "Só a saída 2 vai para o arquivo."]
+          - ["`comando > tudo.txt 2>&1`", "As duas vão para o mesmo arquivo. O `2>&1` quer dizer \"mande a 2 para onde a 1 está indo\"."]
+          - ["`comando 2>/dev/null`", "Joga os erros fora. `/dev/null` é um ralo: tudo que entra some."]
+          - ["`a | b`", "A saída 1 de `a` vira a entrada de `b`. Os erros de `a` não passam pelo cano."]
+      - type: text
+        md: |
+          O `2>/dev/null` tem uso legítimo: silenciar um aviso que você já sabe que é inofensivo. O perigo é usar por
+          hábito, num comando importante, porque aí o erro que importa também vai para o ralo e ninguém fica sabendo.
+      - type: text
+        md: |
+          Dá para encadear comandos olhando o código de saída:
+
+          - `a && b` roda o `b` só se o `a` deu certo (código 0).
+          - `a || b` roda o `b` só se o `a` falhou.
+          - `a || true` faz a linha inteira "dar certo" sempre, porque o `true` não faz nada e termina com 0.
+      - type: note
+        tone: cuidado
+        md: |
+          `comando 2>/dev/null || true` é a combinação que mais esconde problema em script de produção: o erro some da
+          tela **e** o código de saída vira 0. Quem chamou o script (o cron, o pipeline de deploy) recebe "deu certo".
+
+  - title: Script que avisa quando falha
+    blocks:
+      - type: text
+        md: |
+          Um script de shell não para sozinho quando um comando falha: ele segue para a próxima linha. Por isso um
+          backup pode "terminar com sucesso" com o arquivo vazio. Três ferramentas resolvem quase todos os casos:
+
+          - `set -e` no começo faz o script parar no primeiro comando que falhar (com algumas exceções, como comandos
+            dentro de `if` e antes de `||`).
+          - `if ! comando; then ... fi` trata a falha naquele ponto: escreve no log, apaga o arquivo pela metade e sai
+            com `exit 1`.
+          - `exit 1` no fim de um caminho de erro devolve o código para quem chamou o script.
+      - type: text
+        md: |
+          Repare no script de cópia da agenda da clínica. Ele tem os dois vícios da página anterior na mesma linha:
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: cat /usr/local/bin/copia-agenda
+          - out: |
+              #!/bin/sh
+              # Copia a agenda para a pasta de cópias. Escrito com pressa.
+              cp /dados/agenda.txt "${DESTINO:-/copias}/agenda-$(date +%H%M%S).txt" 2>/dev/null || true
+              echo "cópia feita"
+          - cmd: 'DESTINO=/pasta-que-nao-existe copia-agenda; echo "código: $?"'
+          - out: |
+              cópia feita
+              código: 0
+      - type: text
+        md: |
+          Não existe pasta nenhuma, a cópia não aconteceu, e o script diz "cópia feita" com código 0. O `DESTINO=...`
+          antes do comando muda essa variável só para aquela execução; é um jeito barato de testar o caminho de erro
+          sem quebrar nada de verdade. Teste o caminho de erro de todo script que importa: é o caminho que ninguém
+          testa e é o que vai rodar no dia ruim.
+      - type: try
+        id: script-que-avisa
+        task: |
+          Conserte o `/usr/local/bin/copia-agenda` com `vi` ou `nano`: tire o `2>/dev/null || true` e faça a linha do
+          `cp` ficar dentro de um `if !`, que escreve `ERRO` na tela e sai com `exit 1` quando a cópia falha. Teste com
+          `DESTINO=/pasta-que-nao-existe copia-agenda; echo $?`, que deve mostrar 1.
+        node: servidor
+        run: |
+          if DESTINO=/pasta-que-nao-existe copia-agenda > /tmp/saida.txt 2>&1; then exit 1; fi
+          grep -q ERRO /tmp/saida.txt && copia-agenda > /dev/null 2>&1 && ls /copias | grep -q agenda
+        expect: {}
+        failHint: "Com um destino que não existe, o script ainda sai com 0 ou não escreve ERRO. Ou, com o destino certo, a cópia não acontece."
+        done: Agora a falha aparece na tela e no código de saída. O cron, um monitor ou um pipeline conseguem perceber.
+
+  - title: Backup que dá para restaurar
+    blocks:
+      - type: text
+        md: |
+          Backup tem uma pergunta só: **dá para restaurar?** Log dizendo "concluído" não responde, arquivo existindo
+          não responde. O que responde é pegar a cópia, colocar num lugar separado e conferir que os dados estão lá.
+
+          Três hábitos que times que já perderam dados adotam:
+
+          1. Conferir o resultado, não o processo: tamanho maior que zero, `cmp` com o original, contagem de linhas.
+          2. Fazer a falha chegar em alguém: código de saída, linha de ERRO num log que alguém monitora, alerta.
+          3. Ensaiar a restauração de tempos em tempos, com relógio na mão, para saber quanto tempo leva.
+      - type: try
+        id: conferir-copia
+        task: |
+          Faça uma cópia com o script consertado (`copia-agenda`) e confira byte a byte com o original:
+          `cmp /dados/agenda.txt /copias/agenda-*.txt` (sem nenhuma saída quer dizer iguais). Depois guarde a prova:
+          `ls -l /copias > /tmp/copias.txt`.
+        node: servidor
+        run: grep -q agenda- /tmp/copias.txt && for f in /copias/agenda-*.txt; do cmp -s "$f" /dados/agenda.txt || exit 1; done
+        expect: {}
+        failHint: Não achei /tmp/copias.txt, ou alguma cópia em /copias está diferente do original.
+        done: Uma cópia que você conferiu vale mais que cem com "concluído" no log.
+      - type: note
+        tone: na-pratica
+        md: |
+          Em 2017 o GitLab descobriu, no meio de uma emergência, que os backups do banco estavam vazios havia meses: o
+          programa de dump era de outra versão e falhava, e os e-mails de erro eram rejeitados. O caso "O backup que
+          dizia concluído todo dia" reproduz esse cenário.

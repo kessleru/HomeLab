@@ -3,6 +3,7 @@ title: O site da padaria saiu do ar
 level: iniciante
 area: redes
 minutes: 15
+learn: [ip-e-rede, portas-e-servicos, firewall]
 classic: true
 illustration: padaria
 story: |

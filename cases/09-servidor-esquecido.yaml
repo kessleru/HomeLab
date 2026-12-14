@@ -3,6 +3,7 @@ title: Um servidor ficou na versão velha
 level: intermediario
 area: deploy
 minutes: 35
+learn: [deploy-varias-maquinas]
 illustration: servidores
 inspiredBy:
   incident: Knight Capital, 1º de agosto de 2012

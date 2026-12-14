@@ -3,6 +3,7 @@ title: O arquivo de configuração que dobrou de tamanho
 level: intermediario
 area: web
 minutes: 30
+learn: [processos, config-gerada]
 illustration: config
 inspiredBy:
   incident: Cloudflare, queda global de 18 de novembro de 2025

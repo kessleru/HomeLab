@@ -1,0 +1,130 @@
+id: disco
+title: Disco cheio e arquivos abertos
+area: linux
+level: iniciante
+minutes: 15
+summary: Medir espaço com df e du, achar o que está enchendo o disco e entender por que apagar um arquivo aberto não devolve espaço.
+requires: [terminal-e-arquivos, processos]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.46.1.0/24 }
+  nodes:
+    - id: servidor
+      label: Servidor de fotos
+      kind: servidor
+      position: { x: 0, y: 0 }
+      tmpfs: { /dados: 16m }
+      interfaces: [{ network: rede, ip: 10.46.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /dados/fotos /dados/cache /dados/tmp
+        head -c 3000000 /dev/zero > /dados/fotos/album-casamento.zip
+        head -c 9000000 /dev/zero > /dados/cache/miniaturas-antigas.bin
+        head -c 500000 /dev/zero > /dados/tmp/upload-123.part
+pages:
+  - title: Quanto espaço tem
+    blocks:
+      - type: text
+        md: |
+          O Linux junta vários discos e partições numa árvore só. Cada pedaço é **montado** numa pasta: o disco
+          principal em `/`, um disco de dados em `/dados`, e assim por diante. O `df -h` mostra cada pedaço montado,
+          quanto tem e quanto sobra (`-h` escreve em K, M e G).
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: df -h /dados
+          - out: |
+              Filesystem                Size      Used Available Use% Mounted on
+              tmpfs                    16.0M     12.0M      4.0M  75% /dados
+      - type: text
+        md: |
+          `df` responde **quanto** está usado em cada disco. Para saber **o quê** está ocupando, o comando é outro:
+          `du` soma o tamanho das pastas. `du -sh /dados/*` mostra uma linha por item (`-s` soma em vez de listar tudo
+          dentro, `-h` deixa legível). Rodando de pasta em pasta, você acha o culpado em poucos passos.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: du -sh /dados/*
+          - out: |
+              8.6M	/dados/cache
+              2.9M	/dados/fotos
+              488.0K	/dados/tmp
+          - cmd: du -sh /dados/cache/*
+          - out: "8.6M	/dados/cache/miniaturas-antigas.bin"
+      - type: note
+        tone: na-pratica
+        md: |
+          Disco cheio derruba coisas de jeitos estranhos: banco de dados que para de aceitar escrita, login que falha,
+          log que some. Quase todo time tem um alerta para disco acima de 80%, justamente para agir antes do
+          "No space left on device".
+
+  - title: Apagar nem sempre devolve espaço
+    blocks:
+      - type: text
+        md: |
+          Um arquivo no disco tem duas partes: o **nome** (a entrada na pasta) e os **dados**. O `rm` apaga o nome. Os
+          dados só são liberados quando ninguém mais está usando o arquivo, e um processo que abriu o arquivo para
+          escrever continua usando mesmo depois que o nome sumiu.
+
+          É por isso que apagar o log gigante de um programa que ainda está rodando não resolve: o `ls` não mostra mais
+          o arquivo, o `df` continua em 100%, e o programa segue escrevendo num arquivo que você nem consegue achar.
+      - type: scene
+        caption: O arquivo some da pasta e continua ocupando o disco
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: proc, kind: processo, label: app, sub: escrevendo, x: 110, y: 150, w: 130 }
+            - { id: nome, kind: pasta, label: /var/log/app, sub: debug.log, x: 340, y: 80, w: 170 }
+            - { id: dados, kind: disco, label: Dados do arquivo, sub: 14 MB, x: 340, y: 220, w: 176 }
+            - { id: df, kind: caixa, label: df, sub: 100%, x: 570, y: 220, w: 110 }
+          links:
+            - { from: proc, to: dados }
+            - { from: nome, to: dados }
+            - { from: dados, to: df }
+          steps:
+            - say: O nome na pasta e o processo apontam para os mesmos dados no disco.
+              packet: { path: [proc, dados], label: escreve }
+            - say: "`rm debug.log` apaga o nome. A pasta fica vazia."
+              hide: [nome]
+            - say: Mas o processo continua com o arquivo aberto e escrevendo. Os dados continuam lá, e o df continua em 100%.
+              packet: { path: [proc, dados], label: escreve }
+              marks: [{ on: df, text: ainda 100%, tone: erro }]
+            - say: Só quando o processo fecha o arquivo (ou termina) o espaço é devolvido.
+              hide: [proc]
+              set: [{ id: dados, sub: liberado, tone: ok }, { id: df, sub: 12% }]
+      - type: text
+        md: |
+          Dá para ver esses arquivos fantasmas: `ls -l /proc/PID/fd` lista os arquivos abertos por um processo, e os
+          apagados aparecem com `(deleted)` no fim. Em máquinas com o `lsof` instalado, `lsof +L1` lista todos de uma vez.
+
+          O jeito seguro de esvaziar um log em uso é cortar o arquivo para tamanho zero em vez de apagar:
+          `truncate -s 0 arquivo` (ou `: > arquivo`). O nome continua, o processo continua escrevendo no mesmo arquivo,
+          e o espaço volta na hora.
+
+  - title: Libere espaço no servidor de fotos
+    blocks:
+      - type: text
+        md: |
+          O disco `/dados` da máquina de treino tem 16 MB e está em 75%. As fotos dos clientes ficam, o resto pode sair.
+      - type: try
+        id: achar-culpado
+        task: |
+          Descubra qual pasta ocupa mais espaço em `/dados` e salve a resposta para a conferência:
+          `du -sh /dados/* > /tmp/tamanhos.txt`. Abra o arquivo e veja qual é a maior.
+        node: servidor
+        run: grep -q '/dados/cache' /tmp/tamanhos.txt && grep -q '/dados/fotos' /tmp/tamanhos.txt
+        expect: {}
+        failHint: Não achei /tmp/tamanhos.txt com as pastas de /dados.
+        done: O cache de miniaturas antigas ocupa quase três vezes as fotos. Cache se recria; foto de cliente não.
+      - type: try
+        id: limpar-cache
+        task: |
+          Apague o cache antigo e o upload incompleto, deixando as fotos: `rm /dados/cache/miniaturas-antigas.bin /dados/tmp/upload-123.part`.
+          Confira com `df -h /dados`.
+        node: servidor
+        run: test -f /dados/fotos/album-casamento.zip && test "$(df /dados | awk 'NR==2 {print $5}' | tr -d %)" -lt 30
+        expect: {}
+        failHint: O /dados ainda está acima de 30%, ou as fotos sumiram. As fotos precisam ficar.
+        done: De 75% para perto de 20%, sem tocar nas fotos. Nenhum processo estava com esses arquivos abertos, então o rm bastou.

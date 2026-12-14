@@ -85,4 +85,28 @@ describe("estilo dos textos", () => {
     }
     expect(repeated, repeated.join("\n")).toEqual([]);
   });
+
+  it("lições têm frases de tamanho legível (média até 22 palavras, nenhuma acima de 45)", async () => {
+    const { loadLessons } = await import("../src/loader.js");
+    const lessons = await loadLessons(join(ROOT, "lessons"));
+    const problems: string[] = [];
+    for (const l of lessons) {
+      const text = l.pages
+        .flatMap((p) => p.blocks.flatMap((b) => (b.type === "text" || b.type === "note" ? [b.md] : [])))
+        .join("\n")
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/`[^`]*`/g, "X");
+      const sentences = text
+        .split(/(?<=[.!?:])\s+|\n\s*\n|\n\s*[-\d]+[.)]?\s/)
+        .map((s) => s.trim())
+        .filter((s) => s.split(/\s+/).length >= 3);
+      const counts = sentences.map((s) => s.split(/\s+/).length);
+      const mean = counts.reduce((a, b) => a + b, 0) / Math.max(1, counts.length);
+      if (mean > 22) problems.push(`${l.id}: média de ${mean.toFixed(1)} palavras por frase`);
+      sentences.forEach((s, i) => {
+        if (counts[i]! > 45) problems.push(`${l.id}: frase com ${counts[i]} palavras: "${s.slice(0, 70)}..."`);
+      });
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
 });

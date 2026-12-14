@@ -3,6 +3,7 @@ title: "No space left on device"
 level: iniciante
 area: linux
 minutes: 15
+learn: [terminal-e-arquivos, processos, disco]
 classic: true
 illustration: disco
 story: |

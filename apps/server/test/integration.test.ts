@@ -211,6 +211,70 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
     "erros-do-banco": [{ node: "servidor", run: "grep 'ERRO banco' /var/log/loja/app.log > /tmp/erros-banco.txt" }],
     "pasta-release": [{ node: "servidor", run: "mkdir -p /srv/loja/releases/2026-12-13" }],
   },
+  processos: {
+    "achar-pid": [{ node: "servidor", run: "pgrep -f '[g]era-miniaturas' > /tmp/pid.txt" }],
+    "parar-processo": [{ node: "servidor", run: "kill $(cat /tmp/pid.txt); sleep 1" }],
+    "fila-em-segundo-plano": [{ node: "servidor", run: "fila-impressao > /dev/null 2>&1 &" }, { node: "servidor", run: "sleep 2" }],
+  },
+  disco: {
+    "achar-culpado": [{ node: "servidor", run: "du -sh /dados/* > /tmp/tamanhos.txt" }],
+    "limpar-cache": [{ node: "servidor", run: "rm /dados/cache/miniaturas-antigas.bin /dados/tmp/upload-123.part" }],
+  },
+  "saida-e-erros": {
+    "script-que-avisa": [
+      {
+        node: "servidor",
+        run: [
+          "cat > /usr/local/bin/copia-agenda <<'EOF'",
+          "#!/bin/sh",
+          'if ! cp /dados/agenda.txt "${DESTINO:-/copias}/agenda-$(date +%H%M%S).txt"; then',
+          '  echo "ERRO: a cópia falhou"',
+          "  exit 1",
+          "fi",
+          'echo "cópia feita"',
+          "EOF",
+        ].join("\n"),
+      },
+    ],
+    "conferir-copia": [{ node: "servidor", run: "copia-agenda && ls -l /copias > /tmp/copias.txt" }],
+  },
+  "config-gerada": {
+    "publicar-com-validacao": [
+      {
+        node: "servidor",
+        run: [
+          "cat > /usr/local/bin/publica-destaques <<'EOF'",
+          "#!/bin/sh",
+          'novo="$1"',
+          'if [ -n "$(sort "$novo" | uniq -d)" ]; then',
+          '  echo "ERRO: $novo tem linhas repetidas, mantendo a versão atual"',
+          "  exit 1",
+          "fi",
+          'cp "$novo" /etc/vitrine/destaques.conf',
+          "EOF",
+          "chmod +x /usr/local/bin/publica-destaques",
+        ].join("\n"),
+      },
+    ],
+  },
+  "deploy-varias-maquinas": {
+    conferidor: [
+      {
+        node: "ops",
+        run: [
+          "cat > /usr/local/bin/confere <<'EOF'",
+          "#!/bin/sh",
+          "v1=$(wget -qO- http://app-1/versao.txt)",
+          "v2=$(wget -qO- http://app-2/versao.txt)",
+          'echo "app-1 $v1 / app-2 $v2"',
+          '[ "$v1" = "$v2" ]',
+          "EOF",
+          "chmod +x /usr/local/bin/confere",
+        ].join("\n"),
+      },
+    ],
+    "atualizar-app2": [{ node: "app-2", run: "echo 'versao=7' > /www/versao.txt" }],
+  },
   "usuarios-permissoes": {
     "relatorios-do-app": [{ node: "servidor", run: "chown app:app /srv/relatorios" }],
     "proteger-segredo": [{ node: "servidor", run: "chmod 600 /etc/agencia/segredo.env" }],

@@ -3,6 +3,7 @@ title: A pré-visualização de links que entregou a chave da nuvem
 level: avancado
 area: nuvem
 minutes: 45
+learn: [http, nuvem-metadados]
 illustration: metadados
 inspiredBy:
   incident: Capital One, vazamento de dados de 2019

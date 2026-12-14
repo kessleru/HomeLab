@@ -1,0 +1,144 @@
+id: deploy-varias-maquinas
+title: Deploy em várias máquinas
+area: deploy
+level: intermediario
+minutes: 15
+summary: Entender como uma versão nova chega em vários servidores, por que um deles pode ficar para trás e como conferir antes de dizer que terminou.
+requires: [http]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.49.1.0/24 }
+  nodes:
+    - id: ops
+      label: Máquina de deploy
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.49.1.5 }]
+    - id: app-1
+      label: app-1
+      kind: servidor
+      position: { x: 300, y: 0 }
+      interfaces: [{ network: rede, ip: 10.49.1.11 }]
+    - id: app-2
+      label: app-2
+      kind: servidor
+      position: { x: 300, y: 140 }
+      interfaces: [{ network: rede, ip: 10.49.1.12 }]
+  setup:
+    - node: app-1
+      run: |
+        mkdir -p /www
+        echo 'versao=7' > /www/versao.txt
+    - node: app-2
+      run: |
+        mkdir -p /www
+        echo 'versao=6' > /www/versao.txt
+    - node: app-1
+      detach: true
+      run: mini-web 80 /www
+    - node: app-2
+      detach: true
+      run: mini-web 80 /www
+pages:
+  - title: Um site, vários servidores
+    blocks:
+      - type: text
+        md: |
+          Site com bastante acesso não roda num servidor só. Ficam vários servidores iguais atrás de um
+          **balanceador de carga**, que reparte os pedidos entre eles. Se um cai, os outros seguram; se o acesso
+          dobra, coloca-se mais um.
+
+          O preço disso aparece no deploy: a versão nova precisa chegar em **todos**. Se três de quatro servidores
+          atualizam e um fica para trás, um em cada quatro clientes vê a versão velha, e o problema parece aleatório
+          para quem está do lado de fora.
+      - type: scene
+        caption: Um balanceador, três servidores
+        scene:
+          width: 680
+          height: 320
+          nodes:
+            - { id: cli, kind: usuario, label: Clientes, x: 90, y: 160, w: 120 }
+            - { id: lb, kind: switch, label: Balanceador, x: 270, y: 160, w: 150 }
+            - { id: a1, kind: servidor, label: app-1, sub: versão 7, x: 530, y: 60, w: 150 }
+            - { id: a2, kind: servidor, label: app-2, sub: versão 7, x: 530, y: 160, w: 150 }
+            - { id: a3, kind: servidor, label: app-3, sub: versão 7, x: 530, y: 260, w: 150 }
+          links:
+            - { from: cli, to: lb }
+            - { from: lb, to: a1 }
+            - { from: lb, to: a2 }
+            - { from: lb, to: a3 }
+          steps:
+            - say: O balanceador manda cada pedido para um servidor diferente, em rodízio.
+              packet: { path: [cli, lb, a1] }
+            - say: O próximo vai para o app-2.
+              packet: { path: [cli, lb, a2] }
+            - say: Se o deploy esqueceu o app-3, um em cada três clientes cai na versão velha.
+              set: [{ id: a3, sub: versão 6, tone: erro }]
+              packet: { path: [cli, lb, a3] }
+              marks: [{ on: a3, text: versão velha, tone: erro }]
+
+  - title: Empurrar ou puxar
+    blocks:
+      - type: text
+        md: |
+          Existem dois jeitos de a versão chegar nos servidores, e cada um esquece servidor de um jeito diferente:
+
+          - **Empurrar (push):** uma máquina de deploy se conecta em cada servidor da lista e copia a versão nova.
+            Servidor fora da lista, ou desligado na hora, fica para trás.
+          - **Puxar (pull):** cada servidor pergunta de tempos em tempos "qual é a versão atual?" a um lugar central
+            e baixa se mudou. Servidor com o endereço central errado na configuração fica para trás, em silêncio.
+
+          Ferramentas como Ansible empurram; Kubernetes, agentes de deploy e muitos sistemas de configuração puxam.
+          Nos dois casos, a ferramenta dizer "terminou" não garante que todos estão na versão nova.
+
+  - title: Conferir todos antes de dizer que terminou
+    blocks:
+      - type: text
+        md: |
+          A defesa é barata: cada servidor responde qual versão está rodando, num endereço como `/versao.txt` ou
+          `/health`, e o deploy só termina quando todos respondem igual. Se algum responde diferente, o deploy para
+          e avisa, com um código de saída diferente de 0 para o pipeline entender.
+      - type: terminal
+        host: ops
+        lines:
+          - cmd: for s in app-1 app-2; do echo "$s $(wget -qO- http://$s/versao.txt)"; done
+          - out: |
+              app-1 versao=7
+              app-2 versao=6
+      - type: text
+        md: |
+          O `for` repete o comando trocando `$s` por cada nome da lista. Duas linhas, e o app-2 já se entrega. Em 1º de
+          agosto de 2012 a Knight Capital perdeu mais de 460 milhões de dólares em 45 minutos porque um de oito
+          servidores ficou com o código antigo depois de um deploy. A SEC apontou falta de controle sobre deploy;
+          uma conferência como esta teria mostrado o servidor diferente antes da abertura do pregão.
+      - type: try
+        id: conferidor
+        task: |
+          Na **máquina de deploy**, crie `/usr/local/bin/confere` que pergunta a versão do app-1 e do app-2 e sai com
+          `exit 1` se forem diferentes. Uma forma:
+
+          ```
+          #!/bin/sh
+          v1=$(wget -qO- http://app-1/versao.txt)
+          v2=$(wget -qO- http://app-2/versao.txt)
+          echo "app-1 $v1 / app-2 $v2"
+          [ "$v1" = "$v2" ]
+          ```
+
+          A última linha é um teste: termina com 0 se as versões são iguais e com 1 se não são. Dê `chmod +x` e rode
+          `confere; echo $?`.
+        node: ops
+        run: test -x /usr/local/bin/confere && ! confere > /dev/null 2>&1
+        expect: {}
+        failHint: "O confere não existe, não é executável ou saiu com 0 mesmo com o app-2 na versão 6."
+        done: O conferidor pegou o app-2 na versão 6 e saiu com erro. Agora atualize o app-2.
+      - type: try
+        id: atualizar-app2
+        task: |
+          No **app-2**, coloque a versão 7: `echo 'versao=7' > /www/versao.txt`. Volte na máquina de deploy e rode
+          `confere; echo $?`, que agora deve mostrar 0.
+        node: ops
+        run: confere > /dev/null 2>&1
+        expect: {}
+        failHint: O confere ainda vê versões diferentes. Confira o arquivo no app-2.
+        done: Os dois respondem versão 7 e o conferidor sai com 0. Esse é o sinal que um pipeline espera para dizer que o deploy terminou.

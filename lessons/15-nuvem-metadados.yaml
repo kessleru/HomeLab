@@ -1,0 +1,98 @@
+id: nuvem-metadados
+title: Máquina na nuvem, role e metadados
+area: nuvem
+level: intermediario
+minutes: 15
+summary: Entender como uma máquina na nuvem ganha permissão sem senha guardada, o que é o serviço de metadados e por que ele é alvo de ataque.
+requires: [http]
+pages:
+  - title: Permissão sem senha no disco
+    blocks:
+      - type: text
+        md: |
+          O app da loja precisa ler fotos de um bucket no S3 da AWS. O jeito antigo era colocar uma chave de acesso
+          num arquivo de configuração. O problema é que chave em arquivo vaza: vai parar no git, num backup, num print
+          de tela.
+
+          Na nuvem existe outro caminho. Você cria uma **role** (um papel, um conjunto de permissões, como "pode ler o
+          bucket de fotos") e liga essa role à máquina. A máquina ganha **credenciais temporárias**, que valem algumas
+          horas e são renovadas sozinhas. Nenhuma senha fica no disco.
+      - type: text
+        md: |
+          E como o programa pega essas credenciais? Perguntando a um serviço que toda máquina da AWS enxerga num
+          endereço fixo, o **serviço de metadados**, em `169.254.169.254`. Ele responde coisas sobre a própria máquina
+          (nome, região, IP) e, se a máquina tem role, as credenciais.
+      - type: terminal
+        host: app
+        user: ec2-user
+        lines:
+          - cmd: curl -s http://169.254.169.254/latest/meta-data/iam/security-credentials/
+          - out: loja-app-role
+          - cmd: curl -s http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role
+          - out: |
+              {"Code":"Success","AccessKeyId":"ASIA...","SecretAccessKey":"...","Token":"...","Expiration":"2026-12-14T03:12:00Z"}
+        caption: Exemplo de como fica numa máquina com IMDSv1. Os valores aqui são fictícios.
+      - type: note
+        tone: dica
+        md: |
+          Google Cloud e Azure têm a mesma ideia com outros nomes: conta de serviço ligada à máquina e um serviço de
+          metadados no mesmo endereço `169.254.169.254`.
+
+  - title: Por que o endereço de metadados é alvo
+    blocks:
+      - type: text
+        md: |
+          O serviço de metadados responde para qualquer pedido que saia **de dentro** da máquina. Isso é o que torna
+          a role prática, e é também o ponto fraco: se um atacante consegue fazer um programa da máquina buscar uma
+          URL escolhida por ele, a resposta com as credenciais volta para o atacante. Esse ataque se chama **SSRF**
+          (server-side request forgery, ou "pedido forjado pelo servidor").
+      - type: scene
+        caption: O pedido que o atacante não consegue fazer sozinho
+        scene:
+          width: 680
+          height: 280
+          zones:
+            - { id: maq, label: Máquina na nuvem, x: 230, y: 40, w: 430, h: 210 }
+          nodes:
+            - { id: at, kind: internet, label: Atacante, x: 100, y: 145, w: 130 }
+            - { id: app, kind: processo, label: app, sub: busca URLs, x: 340, y: 145, w: 140 }
+            - { id: meta, kind: nuvem, label: Metadados, sub: 169.254.169.254, x: 545, y: 145, w: 176 }
+          links:
+            - { from: at, to: app }
+            - { from: app, to: meta }
+            - { from: at, to: meta, style: tracejado }
+          steps:
+            - say: De fora, o atacante não alcança o endereço de metadados. Ele só existe dentro da máquina.
+              packet: { path: [at, meta], fail: true }
+            - say: "Mas o app tem uma função de pré-visualizar links. O atacante manda: \"pré-visualize http://169.254.169.254/...\""
+              packet: { path: [at, app], label: "?url=169.254..." }
+            - say: O app faz o pedido de dentro da máquina, e o serviço de metadados responde com as credenciais.
+              packet: { path: [app, meta, app], label: credenciais }
+            - say: O app devolve a "pré-visualização" para o atacante, com as chaves dentro.
+              packet: { path: [app, at], label: chaves }
+              marks: [{ on: at, text: tem as chaves, tone: erro }]
+      - type: text
+        md: |
+          Foi assim, com detalhes discutidos até hoje, que dados de cerca de 100 milhões de clientes da Capital One
+          saíram em 2019: um firewall de aplicação mal configurado buscou o endereço de metadados, e a role da
+          máquina podia ler muito mais buckets do que precisava.
+
+  - title: Três camadas de defesa
+    blocks:
+      - type: table
+        head: [Camada, O que faz, Onde]
+        rows:
+          - ["Lista de destinos permitidos", "O app só busca endereços de uma lista (a CDN, os parceiros). Qualquer outro é recusado, inclusive `169.254.169.254` escrito de outro jeito.", "Código do app"]
+          - ["IMDSv2", "O serviço de metadados exige um token pedido com PUT e um cabeçalho especial. Um pedido simples, como o de uma pré-visualização, não consegue.", "Configuração da máquina na AWS"]
+          - ["Role mínima", "A role só pode o que o app precisa: ler o bucket de fotos, e nada mais. Se vazar, vaza pouco.", "IAM"]
+      - type: text
+        md: |
+          Lista de **permitidos** funciona melhor que lista de **proibidos**, porque o mesmo IP pode ser escrito de
+          vários jeitos: `169.254.169.254`, `2852039166` (o mesmo número de 32 bits, escrito inteiro) ou um nome de DNS
+          que aponta para ele. Uma lista de proibidos sempre esquece uma forma.
+      - type: note
+        tone: na-pratica
+        md: |
+          Na AWS, ao criar uma máquina nova, marque "IMDSv2 obrigatório" (`HttpTokens=required`). Muitas empresas
+          bloqueiam a criação de máquina sem isso por política. O caso "A pré-visualização que entregou a chave da
+          nuvem" deixa você fechar as duas primeiras camadas numa máquina de verdade.

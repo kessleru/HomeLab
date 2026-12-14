@@ -4,6 +4,7 @@ level: intermediario
 area: redes
 kind: construir
 minutes: 30
+learn: [dividir-rede, gateway-e-rotas]
 classic: true
 illustration: roteador
 story: |

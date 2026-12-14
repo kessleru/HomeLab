@@ -1,0 +1,163 @@
+id: processos
+title: Processos e sinais
+area: linux
+level: iniciante
+minutes: 20
+summary: Achar um programa rodando, entender PID e sinais, parar do jeito certo e deixar algo rodando em segundo plano.
+requires: [terminal-e-arquivos]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.45.1.0/24 }
+  nodes:
+    - id: servidor
+      label: Servidor da gráfica
+      kind: servidor
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.45.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /var/log/grafica
+        cat > /usr/local/bin/gera-miniaturas <<'EOF'
+        #!/bin/sh
+        # Era para rodar uma vez. Ficou num laço sem fim.
+        while true; do i=$((i + 1)); done
+        EOF
+        cat > /usr/local/bin/fila-impressao <<'EOF'
+        #!/bin/sh
+        while true; do echo "$(date '+%H:%M:%S') fila ok" >> /var/log/grafica/fila.log; sleep 2; done
+        EOF
+        chmod +x /usr/local/bin/gera-miniaturas /usr/local/bin/fila-impressao
+    - node: servidor
+      detach: true
+      run: gera-miniaturas
+pages:
+  - title: Programa rodando é processo
+    blocks:
+      - type: text
+        md: |
+          Um programa no disco é só um arquivo. Quando ele roda, vira um **processo**: ganha um número (o **PID**),
+          memória, arquivos abertos e um usuário dono. O mesmo programa rodando duas vezes vira dois processos com
+          PIDs diferentes.
+
+          Para ver os processos, `ps`. No Linux comum, `ps aux` mostra todos com uso de CPU e memória (`a` de todos os
+          usuários, `u` com o dono, `x` incluindo os sem terminal). No Alpine, o `ps` do BusyBox mostra menos colunas,
+          e o `top` mostra quem está gastando CPU agora.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: ps
+          - out: |
+              PID   USER     TIME  COMMAND
+                  1 root      0:00 /sbin/docker-init -- tail -f /dev/null
+                  7 root      0:00 tail -f /dev/null
+                 52 root      3:41 {gera-miniaturas} /bin/sh /usr/local/bin/gera-miniaturas
+                 61 root      0:00 /bin/bash -l
+                 68 root      0:00 ps
+      - type: text
+        md: |
+          A coluna `TIME` é quanto de CPU o processo já gastou. O `gera-miniaturas` está com 3 minutos e 41 segundos
+          de CPU, e subindo: ele está num laço sem fim, ocupando um núcleo inteiro. Para achar o PID pelo nome sem ler a
+          lista, use `pgrep -f nome` (o `-f` procura no comando completo, não só no nome do programa).
+
+  - title: Sinais, o jeito de pedir para parar
+    blocks:
+      - type: text
+        md: |
+          Ninguém "fecha" um processo de fora. O que se faz é mandar um **sinal**, e o processo reage. Os que você vai
+          usar:
+      - type: table
+        head: [Sinal, Como mandar, O que acontece]
+        rows:
+          - ["`TERM` (15)", "`kill 52`", "Pedido educado para terminar. O programa fecha arquivos, termina o que estava gravando e sai."]
+          - ["`INT` (2)", "Ctrl+C no terminal", "Interromper. A maioria dos programas trata igual ao TERM."]
+          - ["`KILL` (9)", "`kill -9 52`", "O kernel mata na hora. O programa não tem chance de arrumar nada."]
+          - ["`HUP` (1)", "`kill -HUP 52`", "Muitos serviços (nginx, por exemplo) releem a configuração sem parar."]
+      - type: scene
+        caption: TERM e KILL vistos de dentro
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: voce, kind: usuario, label: Você, x: 100, y: 150, w: 110 }
+            - { id: proc, kind: processo, label: gravador, sub: PID 52, x: 340, y: 150, w: 150 }
+            - { id: arq, kind: arquivo, label: pedidos.csv, sub: pela metade, x: 570, y: 150, w: 160 }
+          links:
+            - { from: voce, to: proc }
+            - { from: proc, to: arq }
+          steps:
+            - say: O processo está no meio de uma gravação.
+              packet: { path: [proc, arq], label: escrevendo }
+            - say: "Com `kill 52` (TERM), ele termina a linha que estava escrevendo, fecha o arquivo e sai."
+              packet: { path: [voce, proc], label: TERM }
+              set: [{ id: arq, sub: completo, tone: ok }]
+            - say: "Com `kill -9 52` (KILL), o kernel corta na hora. O arquivo pode ficar com a última linha pela metade."
+              packet: { path: [voce, proc], label: KILL }
+              set: [{ id: arq, sub: linha cortada, tone: erro }, { id: proc, tone: apagado }]
+      - type: note
+        tone: na-pratica
+        md: |
+          Mande TERM primeiro e espere alguns segundos. Use `-9` só se o processo ignorar. Quem começa pelo `-9` um dia
+          corrompe um arquivo de banco de dados.
+
+  - title: Primeiro e segundo plano
+    blocks:
+      - type: text
+        md: |
+          Quando você roda um comando, o terminal fica preso a ele até ele terminar. Um `&` no fim manda para o
+          **segundo plano**: o terminal volta na hora e o processo continua. `jobs` lista o que está em segundo plano
+          neste terminal e `fg` traz de volta.
+
+          O problema é que o processo continua ligado ao terminal. Fechou o terminal, ele recebe um sinal e
+          normalmente morre junto. Para durar mais que a sessão, existem duas saídas: `nohup comando &` (ignora o
+          sinal de quando o terminal fecha) e, em servidor de verdade, um serviço do **systemd**, que também liga o
+          programa no boot e reinicia se ele cair.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: fila-impressao > /dev/null 2>&1 &
+          - out: "[1] 74"
+          - cmd: jobs
+          - out: "[1]+  Running                 fila-impressao > /dev/null 2>&1 &"
+          - cmd: tail -n 2 /var/log/grafica/fila.log
+          - out: |
+              14:20:02 fila ok
+              14:20:04 fila ok
+      - type: note
+        tone: dica
+        md: |
+          Num Ubuntu ou Fedora, `systemctl status nginx` mostra se o serviço está rodando, o PID e as últimas linhas
+          do log dele. `systemctl restart nginx` reinicia e `journalctl -u nginx -f` acompanha o log ao vivo. Os
+          containers do lab não têm systemd, por isso os casos usam `&`.
+
+  - title: Ache e pare o processo descontrolado
+    blocks:
+      - type: try
+        id: achar-pid
+        task: |
+          A gráfica reclama que o servidor está lento. Ache o PID do `gera-miniaturas` e guarde:
+          `pgrep -f '[g]era-miniaturas' > /tmp/pid.txt`. Os colchetes no `[g]` impedem o pgrep de achar a própria
+          linha de comando dele, que também contém a palavra.
+        node: servidor
+        run: test "$(cat /tmp/pid.txt)" = "$(pgrep -f '[g]era-miniaturas' | head -n 1)"
+        expect: {}
+        failHint: O número em /tmp/pid.txt não é o PID do gera-miniaturas. Confira com `ps`.
+        done: Achou pelo nome, sem ler a lista inteira. É assim que scripts acham processos também.
+      - type: try
+        id: parar-processo
+        task: Pare o `gera-miniaturas` com o sinal educado, `kill` seguido do PID que você guardou.
+        node: servidor
+        run: "! pgrep -f '[g]era-miniaturas' > /dev/null"
+        expect: {}
+        failHint: O gera-miniaturas ainda está rodando. Use `kill $(cat /tmp/pid.txt)`; o `$(...)` troca pelo conteúdo do arquivo.
+        done: O laço parou e a CPU voltou. Como ele não gravava nada, o TERM bastou.
+      - type: try
+        id: fila-em-segundo-plano
+        task: |
+          Ligue a fila de impressão em segundo plano: `fila-impressao > /dev/null 2>&1 &`. Confira que ela está
+          escrevendo com `tail -f /var/log/grafica/fila.log` (Ctrl+C sai do tail, a fila continua).
+        node: servidor
+        run: pgrep -f '[f]ila-impressao' > /dev/null && test -s /var/log/grafica/fila.log
+        expect: {}
+        failHint: A fila não está rodando ou ainda não escreveu no log. Confira com `jobs` e `ps`.
+        done: Rodando em segundo plano e escrevendo a cada 2 segundos. Num servidor de verdade, isto viraria um serviço do systemd.

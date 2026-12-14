@@ -4,6 +4,7 @@ level: iniciante
 area: web
 kind: construir
 minutes: 25
+learn: [http, nomes-dns]
 classic: true
 illustration: vitrine
 story: |
