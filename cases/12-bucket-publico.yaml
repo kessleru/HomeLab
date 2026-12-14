@@ -5,6 +5,8 @@ area: nuvem
 minutes: 25
 learn: [http, armazenamento-na-nuvem]
 illustration: bucket
+photo:
+  alt: A responsável pela infraestrutura de uma agência de viagens lê um e-mail no notebook, preocupada, com pastas de contratos na estante atrás.
 classic: true
 story: |
   A Bruna, que cuida da infraestrutura da agência de viagens Rota Sul, abre o e-mail numa terça às

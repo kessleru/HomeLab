@@ -6,6 +6,8 @@ minutes: 15
 learn: [ip-e-rede, portas-e-servicos, firewall]
 classic: true
 illustration: padaria
+photo:
+  alt: A dona de uma padaria, de avental, fala ao celular olhando preocupada para um notebook no balcão, com pães e pão de queijo na vitrine.
 story: |
   A dona Cida, da Padaria Pão Quente, liga às 6h50 de um sábado: ninguém consegue encomendar pão
   de queijo pelo site. Na sexta à noite o rapaz da TI "fechou umas portas por segurança" e foi

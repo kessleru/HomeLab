@@ -186,6 +186,8 @@ export const CaseSchema = z
       .optional(),
     /** Ilustração desenhada para o caso (id de um desenho do app). */
     illustration: z.string().optional(),
+    /** Foto da cena do caso, em apps/web/public/casos/<id>.webp. O alt descreve a cena para quem usa leitor de tela. */
+    photo: z.object({ alt: z.string().min(20) }).optional(),
     story: z.string().min(1),
     objective: z.string().min(1),
     flow: FlowSchema.optional(),

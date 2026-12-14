@@ -5,6 +5,8 @@ area: web
 minutes: 30
 learn: [processos, config-gerada]
 illustration: config
+photo:
+  alt: Três pessoas da equipe de uma loja online olham dois monitores com gráficos de erro subindo, no meio de caixas de envio, perto do meio-dia.
 inspiredBy:
   incident: Cloudflare, queda global de 18 de novembro de 2025
   year: 2025

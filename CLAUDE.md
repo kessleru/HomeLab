@@ -34,7 +34,8 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 - `lessons/*.yaml`: lições (páginas de blocos: text, note, scene, terminal, table, widget, try). A prática
   (`practice`) sobe máquinas de verdade; cada `try` tem solução testada em `integration.test.ts`
   (`lessonSolutions`). Motor de cenas: `docs/motor-de-cenas.md` e exemplos em `docs/cenas/`.
-- `cases/*.yaml`: um caso por arquivo. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
+- `cases/*.yaml`: um caso por arquivo. Cada caso tem foto da cena (`photo.alt` no YAML, arquivo em
+  `apps/web/public/casos/<id>.webp`); a receita do estilo está em `docs/fotos-dos-casos.md`. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
   (com `shortcutFailsOn`) e de desenho em `illustrations/` (há teste para os dois).
 
 ## Regras do projeto

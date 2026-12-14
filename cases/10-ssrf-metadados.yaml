@@ -5,6 +5,8 @@ area: nuvem
 minutes: 45
 learn: [http, nuvem-metadados]
 illustration: metadados
+photo:
+  alt: Às dez da noite, um programador lê um e-mail no notebook com a mão na boca, sozinho no escritório escuro iluminado por um abajur.
 inspiredBy:
   incident: Capital One, vazamento de dados de 2019
   year: 2019

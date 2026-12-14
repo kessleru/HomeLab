@@ -46,16 +46,29 @@ export function CaseOverview({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          <figure className="overflow-hidden rounded-2xl ring-1 ring-line">
-            <CaseIllustration id={caseDef.illustration} className="block h-auto w-full" title={caseDef.title} />
-          </figure>
+          {/* A foto mostra a cena (quem sofre e onde); o desenho, logo depois da história, mostra o problema técnico. */}
+          {caseDef.photo ? (
+            <figure className="overflow-hidden rounded-2xl bg-bench ring-1 ring-line">
+              <img
+                src={`/casos/${caseDef.id}.webp`}
+                alt={caseDef.photo.alt}
+                width={1280}
+                height={720}
+                className="block aspect-video h-auto w-full object-cover"
+              />
+            </figure>
+          ) : null}
 
-          <section aria-labelledby="o-que-aconteceu" className="mt-8">
+          <section aria-labelledby="o-que-aconteceu" className={caseDef.photo ? "mt-8" : ""}>
             <h2 id="o-que-aconteceu" className="text-[13px] font-medium text-muted">
               O que aconteceu
             </h2>
             <Md text={caseDef.story} className="mt-2 text-[16.5px] leading-relaxed" />
           </section>
+
+          <figure className="mt-7 overflow-hidden rounded-2xl ring-1 ring-line">
+            <CaseIllustration id={caseDef.illustration} className="block h-auto w-full" title={caseDef.title} />
+          </figure>
 
           <section aria-labelledby="sua-parte" className="mt-7">
             <h2 id="sua-parte" className="text-[13px] font-medium text-muted">
