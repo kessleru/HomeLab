@@ -10,9 +10,9 @@ navegador. Quando você resolve o problema, o app confere a solução nas própr
 
 ## O que tem dentro
 
-**Lições.** São 15 lições curtas sobre IP e máscara, divisão de rede, gateway e rotas, portas, DNS, firewall,
+**Lições.** São 18 lições curtas sobre IP e máscara, divisão de rede, gateway e rotas, portas, DNS, firewall,
 HTTP, arquivos, usuários e permissões, processos, disco, códigos de erro, configuração gerada, deploy em várias
-máquinas e metadados de nuvem. Cada página mistura texto, desenhos animados que mostram o pacote andando, terminais
+máquinas, metadados de nuvem, balanceador de carga, buckets na nuvem e condição de corrida. Cada página mistura texto, desenhos animados que mostram o pacote andando, terminais
 de exemplo e exercícios que você faz numa máquina de treino ligada ao lado da lição.
 
 **Casos.** São problemas de empresa para resolver pelo terminal, do iniciante ao avançado. Alguns são inspirados em
@@ -30,10 +30,19 @@ incidentes públicos, com link para o relatório original:
 | O backup que dizia "concluído" todo dia | intermediário | GitLab, jan/2017 |
 | Um servidor ficou na versão velha | intermediário | Knight Capital, ago/2012 |
 | A pré-visualização que entregou a chave da nuvem | avançado | Capital One, 2019 |
+| Os contratos estavam abertos na nuvem | intermediário | |
+| Um em cada três pedidos dá erro | intermediário | |
+| O nome do estoque ficou sem endereço | avançado | AWS, out/2025 |
 
-Antes de cada caso aparecem as lições que ajudam nele, e você pode pular direto para o lab se já souber o assunto.
-No lab, cada máquina abre um terminal no próprio desenho da rede, e o botão "Ver o fluxo" mostra até onde o pedido
-chega. Depois que tudo passa, o app explica o que estava acontecendo e o que a empresa fez no caso real.
+Cada caso abre numa visão geral com o problema e as lições que ajudam nele, e daí você escolhe entre estudar ou ir
+direto para o lab. No lab, cada máquina abre um terminal no próprio desenho da rede. O "Tráfego ao vivo" captura os
+pacotes de verdade (com tcpdump dentro das máquinas) e mostra cada um correndo pelos fios, e o "Raio-X" de uma
+máquina mostra os IPs, rotas, portas abertas, regras de firewall e processos dela, destacando o que mudou depois do
+seu último comando. Depois que tudo passa, o app explica o que estava acontecendo e o que a empresa fez no caso real.
+
+**Nuvem e arquitetura sem sair do computador.** As máquinas do lab trazem uma nuvem local parecida com o S3 (com
+buckets, chaves e políticas, e um comando `nuvem` no formato do `aws s3`), um balanceador de carga com checagem de
+saúde e um gerador de carga, tudo em shell, sem baixar nada além da imagem do lab.
 
 ## Instalar
 

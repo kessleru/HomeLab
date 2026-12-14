@@ -123,13 +123,16 @@ export function CaseView({ caseId }: { caseId: string }) {
     try {
       const r = await api.check(lab.id);
       setResult(r);
-      if (r.debrief) setDebrief(r.debrief);
+      if (r.debrief) {
+        setDebrief(r.debrief);
+        prefs.set(`resolvido:${caseId}`, new Date().toISOString());
+      }
     } catch (e) {
       setLabError((e as Error).message);
     } finally {
       setChecking(false);
     }
-  }, [lab]);
+  }, [lab, caseId]);
 
   const openTerminal = useCallback((id: string) => {
     setTerminals((list) => (list.includes(id) ? list : [...list, id]));

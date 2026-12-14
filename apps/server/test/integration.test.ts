@@ -331,7 +331,7 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
     "perder-visitas": [
       {
         node: "servidor",
-        run: "echo 0 > /tmp/visitas; (for i in $(seq 200); do soma-visita; done) & (for i in $(seq 200); do soma-visita; done); wait",
+        run: "echo 0 > /tmp/visitas; (for i in $(seq 200); do soma-visita; done > /dev/null 2>&1) & (for i in $(seq 200); do soma-visita; done); wait; sleep 1",
       },
     ],
     "com-trava": [
@@ -346,7 +346,7 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
       },
       {
         node: "servidor",
-        run: "echo 0 > /tmp/visitas; (for i in $(seq 200); do soma-visita; done) & (for i in $(seq 200); do soma-visita; done); wait",
+        run: "echo 0 > /tmp/visitas; (for i in $(seq 200); do soma-visita; done > /dev/null 2>&1) & (for i in $(seq 200); do soma-visita; done); wait; sleep 1",
       },
     ],
   },

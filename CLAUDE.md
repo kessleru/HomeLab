@@ -19,9 +19,14 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
   e implementação com dockerode), `labs.ts` (sobe/verifica/derruba, um lab por vez, operações em fila),
   `terminal.ts` (WebSocket ↔ `docker exec` com TTY), `app.ts` (rotas Fastify), `prelude.ts` (instala
   `mini-web` em todo nó: servidor HTTP com `nc` do BusyBox que entrega arquivos, dá 404 e grava
-  `/var/log/mini-web.log`). O `check` devolve `debrief` (explicação, erros comuns, porquê do fluxo) só quando
+  `/var/log/mini-web.log`) e os scripts de `apps/server/assets/*.sh` (nuvem local parecida com o S3: `mini-nuvem` e
+  o cliente `nuvem`; balanceador `mini-lb` com `mini-lb-saude`; gerador `carga`). `traffic.ts` roda tcpdump em cada
+  nó e manda os pacotes por WebSocket (`/api/labs/:id/traffic`); `inspect.ts` é o Raio-X (`/nodes/:id/inspect`).
+  O `check` devolve `debrief` (explicação, erros comuns, porquê do fluxo) só quando
   tudo passa; `toPublic` nunca manda isso.
-- `apps/web`: `pages/CaseList`, `pages/CaseView` (canvas, modo mosaico, barra de ferramentas),
+- `apps/web`: `pages/CaseList`, `pages/CaseOverview` (primeira tela do caso), `pages/CaseView` (lições ou lab; canvas,
+  modo mosaico, barra de ferramentas, Tráfego ao vivo, Raio-X), `lib/terminalBus` (botão Colar →
+  terminal em foco),
   `components/Topology` (React Flow: máquinas, redes, janelas de terminal ligadas por fio, pacote animado),
   `components/XTerm` (xterm.js ↔ WebSocket), `components/CasePanel` (história, dicas, verificação,
   postmortem), `components/ui` (Segmented, Tag), `lib/useFlowPlayback` (animação do fluxo),
@@ -93,13 +98,19 @@ vazios e pedem para montar algo do zero.
 - YAML: valor com `: ` (ex.: cabeçalho HTTP) precisa de aspas.
 - Nomes entre máquinas: cada container entra na rede com alias igual ao id do nó (`wget http://web-3/`).
 - Sem acesso a CDN do apk no sandbox: teste com `alpine:3.20` puro (BusyBox). `iptables`, `ss`, `tcpdump` e
-  `ip -br` só existem na imagem do projeto.
+  `ip -br` só existem na imagem do projeto. O BusyBox do Alpine não tem servidor de DNS (`dnsd`): por isso a nuvem,
+  o balanceador e o "DNS interno" do caso corrida-no-dns são scripts sobre `nc`.
+- Captura de tráfego com Docker de verdade: `DOCKER_IT=1 HOMELAB_IT_CAPTURE_IMAGE=homelab-sim/node:1 npx vitest
+  run apps/server/test/traffic.docker.test.ts`.
+- Check que precisa simular uma falha: os checks rodam em ordem, então um check pode derrubar algo e o seguinte
+  conferir (veja balanceador-cego). Se o atalho deixa o lab num estado que a solução não desfaz, use
+  `shortcutBreaksLab: true` no cenário.
 
 ## Próximos passos
 
-Seguir as fases do quadro: captura de pacote real para animar os fios, mais casos (catálogo de 30 casos
-reais por área × nível; já planejado: corrida no DNS inspirada na AWS de out/2025), modo plantão, nuvem local
-(AWS Emulator/LocalEmu) e arquitetura.
+Feitos: captura de pacote real nos fios, nuvem local (mini-nuvem), primeiros casos de arquitetura (balanceador,
+corrida no DNS). Próximos: mais casos do catálogo de 30 (área × nível), mais serviços na nuvem local (fila,
+banco chave-valor) e casos de arquitetura com cache e filas. O modo plantão ficou de fora por decisão do Otávio.
 
 Ideia guardada para depois: montador de blocos (a pessoa liga as peças e escolhe IPs com o mouse). Só vale para
 casos de construir que peçam isso; a base já permite (`LabSpec`, `refineTopology`). Não faça antes de um caso

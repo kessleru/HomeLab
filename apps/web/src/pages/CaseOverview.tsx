@@ -2,7 +2,7 @@ import type { PublicCase, PublicLesson } from "@homelab/shared";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ExternalLink, FlaskConical } from "lucide-react";
 import { CaseIllustration } from "../illustrations";
 import { lessonProgress } from "../lesson/LessonPlayer";
-import { levelName } from "../lib/labels";
+import { levelName, prefs } from "../lib/labels";
 import { Md } from "../lib/md";
 import { Tag } from "../components/ui";
 
@@ -34,6 +34,12 @@ export function CaseOverview({
 
       <div className="mt-5 flex flex-wrap items-center gap-1.5">
         <Tag>{levelName[caseDef.level]}</Tag>
+        {prefs.get(`resolvido:${caseDef.id}`) && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-2.5 py-0.5 text-[12px] leading-snug text-ok">
+            <Check className="size-3" aria-hidden="true" />
+            Você já resolveu
+          </span>
+        )}
         {caseDef.inspiredBy && <Tag tone="signal">Inspirado em {caseDef.inspiredBy.incident}</Tag>}
       </div>
       <h1 className="mt-3 max-w-[30ch] text-[32px] font-semibold leading-tight tracking-[-0.02em]">{caseDef.title}</h1>

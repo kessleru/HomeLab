@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AREAS, LEVELS, type Area, type CaseSummary, type Level } from "@homelab/shared";
-import { BookOpen, Library } from "lucide-react";
+import { BookOpen, Check, Library } from "lucide-react";
 import { PixelHero } from "../components/PixelHero";
 import { api } from "../api";
 import { areaName, levelName, prose } from "../lib/labels";
 import { CaseIllustration } from "../illustrations";
 import { Segmented, Tag } from "../components/ui";
+import { prefs } from "../lib/labels";
 
 export function CaseList() {
   const [cases, setCases] = useState<CaseSummary[] | null>(null);
@@ -94,6 +95,12 @@ export function CaseList() {
                   <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
                     <Tag>{levelName[c.level]}</Tag>
                     <Tag>{areaName[c.area]}</Tag>
+                    {prefs.get(`resolvido:${c.id}`) && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-2.5 py-0.5 text-[12px] leading-snug text-ok">
+                        <Check className="size-3" aria-hidden="true" />
+                        Resolvido
+                      </span>
+                    )}
                     {c.inspiredBy && <Tag tone="signal">Inspirado em {c.inspiredBy.incident}</Tag>}
                   </div>
                 </div>
