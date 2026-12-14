@@ -374,6 +374,38 @@ export function Generico(p: Props) {
   );
 }
 
+/** Dois aplicadores correm para a mesma zona: o rápido entrega o plano novo, o lento chega depois com um velho e a zona fica vazia. */
+export function Corrida(p: Props) {
+  const card = (x: number, y: number, color: string) => (
+    <g>
+      <rect x={x} y={y} width="30" height="24" rx="4" fill="#fff" stroke={color} />
+      <path d={`M${x + 7} ${y + 9}h16M${x + 7} ${y + 15}h11`} stroke={color} strokeWidth={1.6} />
+    </g>
+  );
+  return (
+    <Frame {...p}>
+      {/* planner: pilha de planos */}
+      <rect x="30" y="74" width="40" height="52" rx="5" fill="#fff" />
+      <path d="M38 88h24M38 98h24M38 108h16" stroke={MUTED} strokeWidth={1.6} />
+      <path d="M36 68h28M42 62h16" stroke={MUTED} strokeWidth={1.6} />
+      {/* pista de cima: o aplicador rápido leva o plano novo */}
+      <Arrow d="M80 86C110 62 150 58 214 64" color="signal" />
+      {card(132, 46, SIGNAL)}
+      {/* pista de baixo: o aplicador lento, com a ampulheta, leva um plano velho */}
+      <Arrow d="M80 116C110 140 150 144 214 138" color="muted" dashed />
+      {card(104, 128, MUTED)}
+      <path d="M156 128h14l-14 18h14z" stroke={INK} strokeWidth={1.8} fill="#fff" />
+      {/* zona do DNS, que ficou sem endereço */}
+      <rect x="224" y="52" width="68" height="96" rx="8" fill="#fff" />
+      <path d="M236 70h44" stroke={INK} strokeWidth={2.4} />
+      <rect x="236" y="88" width="44" height="14" rx="3" stroke={MUTED} strokeDasharray="4 4" strokeWidth={1.6} />
+      <rect x="236" y="112" width="44" height="14" rx="3" stroke={MUTED} strokeDasharray="4 4" strokeWidth={1.6} />
+      <circle cx="292" cy="52" r="11" fill={SIGNAL} stroke="none" />
+      <path d="M287 47l10 10M297 47l-10 10" stroke="#fff" strokeWidth={2.4} />
+    </Frame>
+  );
+}
+
 const byId: Record<string, (p: Props) => ReactElement> = {
   padaria: Padaria,
   disco: Disco,
@@ -385,6 +417,7 @@ const byId: Record<string, (p: Props) => ReactElement> = {
   backup: Backup,
   servidores: Servidores,
   metadados: Metadados,
+  corrida: Corrida,
 };
 
 export function hasIllustration(id: string): boolean {

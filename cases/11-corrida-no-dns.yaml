@@ -1,0 +1,275 @@
+id: corrida-no-dns
+title: O nome do estoque ficou sem endereço
+level: avancado
+area: arquitetura
+minutes: 40
+learn: [nomes-dns, processos, config-gerada]
+illustration: corrida
+inspiredBy:
+  incident: AWS, queda do DynamoDB em us-east-1, 20 de outubro de 2025
+  year: 2025
+  sources:
+    - title: Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region (AWS)
+      url: https://aws.amazon.com/message/101925/
+story: |
+  O Rafael está de plantão na Feira Já, um delivery de hortifruti, quando às 23h50 de um domingo
+  o checkout para de fechar pedidos com a mensagem "estoque.interno não tem endereço no DNS
+  interno". Os dois servidores de estoque estão ligados e respondem pelo IP. Quem mantém o nome
+  estoque.interno é uma automação no servidor de nomes: um planner escreve a cada 2 segundos um
+  plano com os IPs que estão saudáveis, e duas cópias de um aplicador (os "enactors") colocam o
+  plano mais novo na zona, uma cobrindo a outra se cair. Ninguém mexeu em nada hoje, e mesmo
+  assim a automação parou de atualizar a zona.
+objective: |
+  Faça o checkout voltar a fechar pedidos e conserte a automação para que um aplicador atrasado
+  nunca mais escreva um plano velho por cima de um novo. O planner e os aplicadores precisam
+  continuar rodando, porque são eles que tiram da zona um servidor de estoque que cair.
+predict: |
+  Os dois aplicadores conferem, antes de começar, se o plano que vão aplicar é mais novo que o
+  que está valendo. O que você acha que acontece se um deles demorar 11 segundos entre essa
+  conferência e a hora de escrever na zona, enquanto o planner continua gerando planos?
+toolbox:
+  - cmd: checkout
+    what: No app, tenta fechar um pedido e mostra o erro ou o IP do estoque que atendeu.
+  - cmd: wget -qO- http://10.95.1.53/zona/estoque.interno
+    what: Pergunta ao DNS interno o endereço de estoque.interno (`-q` tira as mensagens do wget e `-O-` mostra a resposta na tela). Resposta vazia quer dizer que o nome existe e não tem IP nenhum.
+  - cmd: tail -n 20 /var/log/dns-enactor.log
+    what: No servidor de nomes, mostra o fim do registro dos aplicadores (`-n 20` pede as últimas 20 linhas), com a hora e o plano que cada um aplicou.
+  - cmd: ls /srv/planos
+    what: Lista os planos que o planner gerou e que a limpeza ainda não apagou.
+  - cmd: cat /srv/zona/.aplicado
+    what: Mostra o número do plano que está valendo na zona agora.
+  - cmd: cat /usr/local/bin/dns-enactor
+    what: Mostra o script do aplicador. Repare em que momento ele confere se o plano é novo e em que momento ele escreve.
+  - cmd: ps
+    what: Lista os processos da máquina, e dá para ver o planner e os dois aplicadores, cada um com o seu atraso.
+  - cmd: "pkill -f '[d]ns-enactor'"
+    what: Para os dois aplicadores. O `-f` procura o nome em toda a linha de comando, e os colchetes impedem que o pkill encontre a si mesmo.
+  - cmd: (dns-enactor rapido 0 > /dev/null 2>&1 &); (dns-enactor lento 11 > /dev/null 2>&1 &)
+    what: Liga de novo os dois aplicadores, com 0 e 11 segundos de atraso, que é como eles rodam aqui. O `&` deixa cada um rodando em segundo plano, e `> /dev/null 2>&1` joga fora a saída para o terminal não ficar preso.
+flow:
+  label: Checkout perguntando ao DNS interno o endereço de estoque.interno
+  from: app
+  to: dns
+  stopsAt: dns
+  reason: O DNS interno responde com o nome estoque.interno vazio, então o app não tem para onde mandar o pedido.
+  success: O DNS interno devolve o IP de um servidor de estoque, e o checkout manda o pedido para ele.
+concept:
+  title: Conferir e escrever precisam acontecer juntos
+  body: |
+    Uma condição de corrida acontece quando o resultado depende de qual de dois processos chega
+    primeiro. Um tipo bem conhecido tem nome em inglês, TOCTOU (time of check to time of use): o
+    programa confere uma coisa, demora, e quando vai usar o que conferiu o mundo já mudou. É como
+    olhar o saldo da conta de manhã e pagar um boleto à noite contando com aquele saldo.
+
+    Aqui a sequência que quebra tudo tem quatro passos:
+
+    1. O aplicador lento confere que o plano 1 é mais novo que o aplicado (0) e começa a esperar.
+    2. O aplicador rápido aplica os planos 2, 3, 4 e 5 e, depois do 5, apaga os planos velhos, inclusive o 1.
+    3. O lento termina a espera e escreve o plano 1 por cima do 5, porque a conferência dele é de 11 segundos atrás.
+    4. O plano que está valendo (o 1) não existe mais, então a zona fica vazia, e os dois aplicadores se recusam a trabalhar com um estado que não faz sentido.
+
+    A correção é conferir de novo na hora de escrever e descartar o plano se alguém já aplicou um
+    mais novo. Em sistemas de verdade isso é feito com uma escrita condicional, que só grava se a
+    versão ainda for a esperada.
+  more: |
+    O DNS interno desta empresa responde por HTTP (um DoH bem simplificado), para o lab rodar com
+    as ferramentas do BusyBox. Na AWS o "plano" vai para o Route 53, o DNS deles, mas a corrida é a
+    mesma. Duas proteções evitam esse tipo de queda: escrita condicional (o Route 53 e quase todo
+    banco de dados têm um jeito de gravar "só se a versão ainda for X") e limpeza que nunca apaga o
+    que está em uso. Depois da queda, a AWS desligou essa automação no mundo todo até corrigir a
+    corrida e acrescentar proteções contra planos errados.
+  links:
+    - title: Time-of-check to time-of-use (Wikipedia, em inglês)
+      url: https://en.wikipedia.org/wiki/Time-of-check_to_time-of-use
+    - title: Como o DNS funciona (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/dns/what-is-dns/
+networks:
+  - id: lan
+    label: Rede interna
+    subnet: 10.95.1.0/24
+nodes:
+  - id: app
+    label: App de checkout
+    kind: servidor
+    position: { x: 0, y: 140 }
+    interfaces:
+      - { network: lan, ip: 10.95.1.10 }
+  - id: dns
+    label: Servidor de nomes
+    kind: servidor
+    position: { x: 330, y: 0 }
+    interfaces:
+      - { network: lan, ip: 10.95.1.53 }
+  - id: estoque-1
+    label: Estoque 1
+    kind: banco
+    position: { x: 660, y: 70 }
+    interfaces:
+      - { network: lan, ip: 10.95.1.21 }
+  - id: estoque-2
+    label: Estoque 2
+    kind: banco
+    position: { x: 660, y: 230 }
+    interfaces:
+      - { network: lan, ip: 10.95.1.22 }
+setup:
+  - node: estoque-1
+    run: mkdir -p /srv/estoque && echo ok > /srv/estoque/saude && echo reservado > /srv/estoque/reserva
+  - node: estoque-1
+    detach: true
+    run: mini-web 80 /srv/estoque
+  - node: estoque-2
+    run: mkdir -p /srv/estoque && echo ok > /srv/estoque/saude && echo reservado > /srv/estoque/reserva
+  - node: estoque-2
+    detach: true
+    run: mini-web 80 /srv/estoque
+  - node: app
+    run: |
+      cat > /usr/local/bin/checkout <<'EOF'
+      #!/bin/sh
+      # Fecha um pedido: pergunta ao DNS interno o IP do estoque e reserva o produto lá.
+      ip=$(wget -qO- -T 2 http://10.95.1.53/zona/estoque.interno 2>/dev/null | head -n 1)
+      if [ -z "$ip" ]; then
+        echo "erro: estoque.interno não tem endereço no DNS interno"
+        exit 1
+      fi
+      if ! wget -qO- -T 2 "http://$ip/reserva" 2>/dev/null | grep -q reservado; then
+        echo "erro: o estoque em $ip não respondeu"
+        exit 1
+      fi
+      echo "ok: pedido fechado pelo estoque em $ip"
+      EOF
+      chmod +x /usr/local/bin/checkout
+  - node: dns
+    run: |
+      mkdir -p /srv/planos /srv/zona
+      cat > /usr/local/bin/dns-planner <<'EOF'
+      #!/bin/sh
+      # Planner: a cada 2 segundos escreve um plano novo com os IPs dos servidores de estoque que respondem.
+      n=$(ls /srv/planos 2>/dev/null | grep '\.plano$' | sed 's/\.plano$//' | sort -n | tail -n 1)
+      n=${n:-0}
+      while true; do
+        n=$((n + 1))
+        : > /srv/planos/.novo
+        for ip in 10.95.1.21 10.95.1.22; do
+          wget -q -T 1 -O /dev/null "http://$ip/saude" 2>/dev/null && echo "$ip" >> /srv/planos/.novo
+        done
+        mv /srv/planos/.novo "/srv/planos/$n.plano"
+        sleep 2
+      done
+      EOF
+      cat > /usr/local/bin/dns-enactor <<'EOF'
+      #!/bin/sh
+      # Aplicador: coloca na zona o plano mais novo. Uso: dns-enactor <nome> [atraso em segundos]
+      # Duas cópias rodam ao mesmo tempo, para uma cobrir a outra se cair.
+      nome=$1
+      atraso=${2:-0}
+      while true; do
+        ativo=$(cat /srv/zona/.aplicado 2>/dev/null || echo 0)
+        if [ "$ativo" != 0 ] && [ ! -f "/srv/planos/$ativo.plano" ]; then
+          echo "$(date +%T) $nome: estado inconsistente, o plano ativo $ativo não existe mais. Não aplico nada." >> /var/log/dns-enactor.log
+          sleep 2
+          continue
+        fi
+        ultimo=$(ls /srv/planos | grep '\.plano$' | sed 's/\.plano$//' | sort -n | tail -n 1)
+        # Confere uma vez, aqui no começo, se o plano é mais novo que o aplicado.
+        if [ -n "$ultimo" ] && [ "$ultimo" -gt "$ativo" ]; then
+          cp "/srv/planos/$ultimo.plano" "/tmp/plano-$nome"
+          sleep "$atraso"
+          cp "/tmp/plano-$nome" /srv/zona/estoque.interno
+          echo "$ultimo" > /srv/zona/.aplicado
+          echo "$(date +%T) $nome: apliquei o plano $ultimo" >> /var/log/dns-enactor.log
+          # Limpeza: apaga os planos muito mais velhos que o que acabei de aplicar.
+          for p in /srv/planos/*.plano; do
+            k=$(basename "$p" .plano)
+            [ "$k" -lt $((ultimo - 3)) ] && rm -f "$p"
+          done
+          # Se o plano que está valendo foi apagado, a zona fica sem endereço.
+          agora=$(cat /srv/zona/.aplicado)
+          [ -f "/srv/planos/$agora.plano" ] || : > /srv/zona/estoque.interno
+          [ -n "$UMA_VEZ" ] && exit 0
+        fi
+        sleep 1
+      done
+      EOF
+      chmod +x /usr/local/bin/dns-planner /usr/local/bin/dns-enactor
+  - node: dns
+    detach: true
+    run: mini-web 80 /srv
+  - node: dns
+    detach: true
+    run: dns-planner
+  - node: dns
+    run: sleep 1
+  # Os dois aplicadores sobem juntos, como depois de um reinício, e pegam o mesmo plano.
+  - node: dns
+    run: (dns-enactor rapido 0 > /dev/null 2>&1 &); (dns-enactor lento 11 > /dev/null 2>&1 &); sleep 14
+hints:
+  - layer: metodo
+    text: Comece pelo sintoma e vá até quem escreve a zona. Pergunte o nome ao DNS interno, depois leia o registro dos aplicadores na ordem das horas, comparando qual plano cada um aplicou e quando.
+  - layer: onde
+    text: No servidor de nomes, o registro mostra o aplicador lento escrevendo um plano antigo logo depois do rápido aplicar um mais novo. O script dns-enactor só confere se o plano é novo antes do `sleep "$atraso"`, e não confere de novo na hora de escrever.
+  - layer: comando
+    text: 'Logo depois do `sleep "$atraso"` no /usr/local/bin/dns-enactor, acrescente uma linha que descarta o plano se `$ultimo` não for maior que o número em /srv/zona/.aplicado (com `continue`). Depois pare os aplicadores, ponha na zona o plano mais novo (`cp /srv/planos/N.plano /srv/zona/estoque.interno` e `echo N > /srv/zona/.aplicado`) e ligue os dois de novo.'
+checks:
+  - id: checkout
+    description: O checkout fecha um pedido
+    node: app
+    run: checkout
+    expect: { stdoutIncludes: "ok: pedido fechado" }
+    failHint: O checkout ainda não acha o estoque. Pergunte ao DNS interno com `wget -qO- http://10.95.1.53/zona/estoque.interno` e veja se volta algum IP.
+  - id: automacao-viva
+    description: A automação continua atualizando a zona
+    node: dns
+    run: a=$(cat /srv/zona/.aplicado); sleep 5; b=$(cat /srv/zona/.aplicado); [ "$b" -gt "$a" ]
+    timeoutSec: 12
+    failHint: Em 5 segundos nenhum plano novo foi aplicado. O planner e pelo menos um aplicador precisam estar rodando, e o estado não pode estar inconsistente. Confira com `ps` e com `tail /var/log/dns-enactor.log`.
+  - id: sem-voltar-no-tempo
+    description: Um aplicador atrasado não escreve um plano velho por cima de um novo
+    node: dns
+    run: |
+      (timeout 14 env UMA_VEZ=1 dns-enactor teste 7 > /dev/null 2>&1 &)
+      max=0; ok=1; i=0
+      while [ $i -lt 24 ]; do
+        a=$(cat /srv/zona/.aplicado 2>/dev/null || echo 0)
+        [ "$a" -lt "$max" ] && ok=0
+        [ "$a" -gt "$max" ] && max=$a
+        sleep 0.5
+        i=$((i + 1))
+      done
+      [ $ok = 1 ] && test -s /srv/zona/estoque.interno
+    timeoutSec: 25
+    failHint: Liguei um aplicador extra com 7 segundos de atraso, e o plano aplicado voltou para um número menor (ou a zona ficou vazia). O script ainda confere só no começo, então confira de novo logo antes de escrever na zona.
+  - id: checkout-depois
+    description: O checkout continua funcionando depois do teste de corrida
+    node: app
+    run: checkout
+    expect: { stdoutIncludes: "ok: pedido fechado" }
+    failHint: O checkout parou de novo depois do teste. Leia o fim do /var/log/dns-enactor.log no servidor de nomes para ver qual aplicador escreveu o quê.
+explanation:
+  - O planner gerava um plano a cada 2 segundos, e os dois aplicadores corriam para colocar o mais novo na zona. O lento conferia que o plano era novo e só escrevia 11 segundos depois.
+  - Nesses 11 segundos o rápido aplicou quatro planos mais novos e, na limpeza, apagou os planos velhos, inclusive o que o lento tinha nas mãos.
+  - O lento escreveu o plano velho por cima do novo, porque a conferência dele já não valia. Como esse plano tinha sido apagado, a regra da limpeza esvaziou a zona.
+  - Com o plano ativo apagado, os dois aplicadores passaram a recusar qualquer trabalho ("estado inconsistente"). Por isso a zona não voltava sozinha e o checkout não achava o estoque.
+  - A correção confere de novo logo antes de escrever e descarta o plano que ficou velho. Pôr o plano mais novo na zona à mão desfaz o estado inconsistente, e com o script corrigido a corrida não volta.
+mistakes:
+  - attempt: Pôr um IP fixo na zona à mão e seguir em frente
+    why: O checkout volta, mas o aplicador lento continua com o defeito e em poucos segundos escreve outro plano velho, esvaziando a zona de novo.
+  - attempt: Desligar só o aplicador lento
+    why: A zona volta a ser atualizada, mas o defeito continua no script, e qualquer atraso do aplicador que sobrou (rede lenta, disco cheio) repete a queda. O teste liga um aplicador atrasado de propósito para conferir isso.
+  - attempt: Aumentar o número de planos que a limpeza guarda
+    why: Isso só aumenta o atraso necessário para quebrar. Com um aplicador demorando o suficiente, o plano velho volta a ser escrito por cima do novo.
+postmortem:
+  questions:
+    - Por que ter duas cópias do aplicador, que deveria deixar o sistema mais seguro, criou a corrida?
+    - O que a limpeza deveria conferir antes de apagar um plano?
+    - Como você descobriria uma corrida como essa antes de ela acontecer em produção?
+  whatTheyDid: |
+    Na madrugada de 20 de outubro de 2025, o endereço dynamodb.us-east-1.amazonaws.com ficou sem
+    nenhum IP. Um dos aplicadores de DNS do DynamoDB atrasou, aplicou um plano bem mais velho por
+    cima de um novo, e a limpeza do outro aplicador apagou esse plano, deixando o registro vazio e
+    a automação num estado que ela não conseguia consertar. Os engenheiros acharam a causa em
+    cerca de 50 minutos e restauraram o DNS à mão, mas a recuperação de outros serviços que
+    dependem do DynamoDB, como o lançamento de máquinas no EC2, levou até a tarde. A AWS desligou
+    essa automação no mundo todo até corrigir a corrida e acrescentar proteções contra planos
+    errados.

@@ -78,6 +78,28 @@ const scenarios: Record<string, Scenario> = {
       { node: "proxy", run: "(gerador-features > /dev/null 2>&1 &); sleep 3" },
     ],
   },
+  "corrida-no-dns": {
+    shortcutFailsOn: "sem-voltar-no-tempo",
+    // Só restaura a zona: o aplicador lento continua com o defeito e escreve um plano velho de novo.
+    shortcut: [
+      {
+        node: "dns",
+        run: "n=$(ls /srv/planos | grep '\\.plano$' | sed 's/\\.plano$//' | sort -n | tail -n 1); cp /srv/planos/$n.plano /srv/zona/estoque.interno; echo $n > /srv/zona/.aplicado",
+      },
+    ],
+    solution: [
+      {
+        node: "dns",
+        run: `sed -i '/sleep "$atraso"/a\\    [ "$ultimo" -le "$(cat /srv/zona/.aplicado 2>/dev/null || echo 0)" ] \\&\\& { [ -n "$UMA_VEZ" ] \\&\\& exit 0; continue; }' /usr/local/bin/dns-enactor`,
+      },
+      { node: "dns", run: "pkill -f '[d]ns-enactor'; true" },
+      {
+        node: "dns",
+        run: "n=$(ls /srv/planos | grep '\\.plano$' | sed 's/\\.plano$//' | sort -n | tail -n 1); cp /srv/planos/$n.plano /srv/zona/estoque.interno; echo $n > /srv/zona/.aplicado",
+      },
+      { node: "dns", run: "(dns-enactor rapido 0 > /dev/null 2>&1 &); (dns-enactor lento 11 > /dev/null 2>&1 &); sleep 2" },
+    ],
+  },
   "permissao-negada": {
     shortcutFailsOn: "sem-escrita-para-todos",
     shortcut: [{ node: "app", run: "chmod 777 /srv/loja/uploads" }],
