@@ -1,5 +1,5 @@
 import type { Area, CaseSummary, LessonSummary } from "@homelab/shared";
-import { Clock } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { lessonProgress } from "../lesson/LessonPlayer";
@@ -24,11 +24,11 @@ export function Learn() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-5xl px-6 pb-16 pt-10">
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink/75">
-          Leituras curtas, com desenho animado e terminal, para chegar no lab sabendo o que procurar. Cada caso indica quais lições
-          ajudam antes dele.
-        </p>
+        <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Início
+        </a>
+        <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
         {AREA_ORDER.filter((a) => lessons.some((l) => l.area === a)).map((area) => (
           <section key={area} className="mt-10">
             <h2 className="text-[17px] font-semibold">{areaName[area]}</h2>
@@ -44,13 +44,7 @@ export function Learn() {
                         href={`#/aprender/${l.id}`}
                         className="block h-full rounded-2xl bg-paper px-4 py-4 shadow-card ring-1 ring-line transition hover:ring-ink/25"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <h3 className="text-[15.5px] font-semibold leading-snug">{l.title}</h3>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] text-muted">
-                            <Clock className="size-3.5" aria-hidden="true" />
-                            {l.minutes} min
-                          </span>
-                        </div>
+                        <h3 className="text-[15.5px] font-semibold leading-snug">{l.title}</h3>
                         <p className="mt-1.5 text-[14px] leading-relaxed text-ink/75">{l.summary}</p>
                         <div className="mt-3 flex items-center gap-3">
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bench ring-1 ring-line">

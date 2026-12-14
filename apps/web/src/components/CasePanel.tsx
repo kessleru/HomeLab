@@ -12,7 +12,7 @@ import {
   Route,
   Wrench,
 } from "lucide-react";
-import { kindName, prefs, prose } from "../lib/labels";
+import { prefs, prose } from "../lib/labels";
 import { CaseIllustration } from "../illustrations";
 import { Tag } from "./ui";
 
@@ -46,15 +46,12 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, debrief, 
       </figure>
 
       <section aria-labelledby="dor">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Tag>{kindName[caseDef.kind]}</Tag>
-          {caseDef.inspiredBy ? (
+        {caseDef.inspiredBy && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
             <Tag tone="signal">Inspirado em {caseDef.inspiredBy.incident}</Tag>
-          ) : (
-            !building && <Tag>Problema comum</Tag>
-          )}
-        </div>
-        <h2 id="dor" className="mt-3 text-[13px] font-medium text-muted">
+          </div>
+        )}
+        <h2 id="dor" className="text-[13px] font-medium text-muted">
           {building ? "O pedido" : "O incidente"}
         </h2>
         <p className="mt-1.5 text-[15px] leading-relaxed">{prose(caseDef.story)}</p>

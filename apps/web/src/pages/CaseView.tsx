@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { api } from "../api";
-import { areaName, levelName, prefs } from "../lib/labels";
+import { prefs } from "../lib/labels";
 import { useFlowPlayback, type FlowLogEntry } from "../lib/useFlowPlayback";
 import { Topology } from "../components/Topology";
 import { XTerm } from "../components/XTerm";
@@ -247,9 +247,6 @@ export function CaseView({ caseId }: { caseId: string }) {
           </a>
           <div className="min-w-0">
             <h1 className="truncate text-[17px] font-semibold tracking-[-0.01em]">{caseDef.title}</h1>
-            <p className="text-[12.5px] text-muted">
-              {levelName[caseDef.level]}, {areaName[caseDef.area].toLowerCase()}, cerca de {caseDef.minutes} min
-            </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             {caseDef.learn.length > 0 && (

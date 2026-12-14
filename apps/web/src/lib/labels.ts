@@ -1,4 +1,4 @@
-import type { Area, Kind, Level } from "@homelab/shared";
+import type { Area, Level } from "@homelab/shared";
 
 export const levelName: Record<Level, string> = {
   iniciante: "Iniciante",
@@ -13,11 +13,6 @@ export const areaName: Record<Area, string> = {
   nuvem: "Nuvem",
   deploy: "Deploy",
   arquitetura: "Arquitetura",
-};
-
-export const kindName: Record<Kind, string> = {
-  consertar: "Consertar",
-  construir: "Construir do zero",
 };
 
 /** Guarda preferências pequenas; o navegador pode recusar o armazenamento. */

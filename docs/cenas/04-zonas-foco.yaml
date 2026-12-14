@@ -7,9 +7,9 @@ scene:
     - { id: lan, label: "Escritório  10.90.1.0/24", x: 20, y: 40, w: 250, h: 190 }
     - { id: est, label: "Estoque  10.90.2.0/24", x: 370, y: 40, w: 250, h: 190, tone: azul }
   nodes:
-    - { id: marta, kind: pc, label: PC da Marta, sub: 10.90.1.10, x: 140, y: 140, w: 150 }
+    - { id: marta, kind: pc, label: PC da Marta, sub: 10.90.1.10, x: 130, y: 140, w: 150 }
     - { id: rt, kind: roteador, label: Roteador, x: 320, y: 140, w: 120 }
-    - { id: plan, kind: servidor, label: Planilhas, sub: 10.90.2.10, x: 500, y: 140, w: 150 }
+    - { id: plan, kind: servidor, label: Planilhas, sub: 10.90.2.10, x: 510, y: 140, w: 150 }
   links:
     - { from: marta, to: rt, label: ".1" }
     - { from: rt, to: plan, label: ".1" }

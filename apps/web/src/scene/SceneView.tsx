@@ -181,7 +181,14 @@ export function SceneView({ scene, caption, startAtEnd = false }: Props) {
                   strokeLinecap="round"
                   strokeDasharray={l.style === "tracejado" ? "6 6" : undefined}
                 />
-                {l.label && <LinkLabel x={(p1.x + p2.x) / 2} y={(p1.y + p2.y) / 2} text={l.label} />}
+                {l.label && (
+                  <LinkLabel
+                    x={(p1.x + p2.x) / 2}
+                    // Se a etiqueta não cabe no trecho de linha, ela sobe para cima da linha em vez de cobrir as caixas.
+                    y={(p1.y + p2.y) / 2 - (Math.hypot(p2.x - p1.x, p2.y - p1.y) < labelWidth(l.label) + 12 ? 22 : 0)}
+                    text={l.label}
+                  />
+                )}
               </g>
             );
           })}
@@ -304,8 +311,12 @@ function NodeBox({ node, opacity }: { node: SceneNode; opacity: number }) {
   );
 }
 
+function labelWidth(text: string): number {
+  return text.length * 7.2 + 16;
+}
+
 function LinkLabel({ x, y, text }: { x: number; y: number; text: string }) {
-  const w = text.length * 7.2 + 16;
+  const w = labelWidth(text);
   return (
     <g>
       <rect x={x - w / 2} y={y - 11} width={w} height={22} rx={11} fill="#fff" stroke="#E4E6EB" />

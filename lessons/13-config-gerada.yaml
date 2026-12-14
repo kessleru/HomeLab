@@ -34,13 +34,13 @@ pages:
       - type: scene
         caption: A cadeia de quem depende de quem
         scene:
-          width: 680
+          width: 760
           height: 260
           nodes:
-            - { id: banco, kind: banco, label: Banco, x: 100, y: 130, w: 120 }
-            - { id: gerador, kind: processo, label: gerador, sub: a cada 5 min, x: 290, y: 130, w: 150 }
-            - { id: arq, kind: arquivo, label: features.conf, x: 470, y: 130, w: 160 }
-            - { id: proxy, kind: servidor, label: proxy, sub: lê no início, x: 600, y: 230, w: 140 }
+            - { id: banco, kind: banco, label: Banco, x: 90, y: 130, w: 120 }
+            - { id: gerador, kind: processo, label: gerador, sub: a cada 5 s, x: 270, y: 130, w: 150 }
+            - { id: arq, kind: arquivo, label: features.conf, x: 490, y: 130, w: 160 }
+            - { id: proxy, kind: servidor, label: proxy, sub: lê no início, x: 670, y: 230, w: 140 }
           links:
             - { from: banco, to: gerador }
             - { from: gerador, to: arq }

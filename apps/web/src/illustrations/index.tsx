@@ -45,7 +45,7 @@ function Frame({ children, title, ...rest }: Props & { children: React.ReactNode
           </marker>
         ))}
       </defs>
-      <rect x="0" y="0" width="320" height="200" rx="20" fill={BENCH} stroke="none" />
+      <rect x="0" y="0" width="320" height="200" fill={BENCH} stroke="none" />
       {children}
     </svg>
   );

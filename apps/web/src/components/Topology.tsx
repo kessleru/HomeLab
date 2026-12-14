@@ -5,6 +5,7 @@ import {
   BaseEdge,
   Controls,
   Handle,
+  NodeResizer,
   Panel,
   Position,
   ReactFlow,
@@ -78,10 +79,12 @@ const DeviceNode = memo(function DeviceNode({ data, selected }: NodeProps<Device
   const Icon = kindIcon[data.kind];
   return (
     <div
-      className={`relative w-[200px] rounded-device bg-paper shadow-device transition-[box-shadow] duration-200 ${ringFor(data.mark, data.hasTerminal, selected)} ${
+      // Largura pelo conteúdo (o nome nunca é cortado); depois de redimensionar, ocupa o tamanho escolhido.
+      className={`relative h-full w-full min-w-[200px] rounded-device bg-paper shadow-device transition-[box-shadow] duration-200 ${ringFor(data.mark, data.hasTerminal, selected)} ${
         data.live ? "cursor-pointer" : ""
       }`}
     >
+      <NodeResizer isVisible={selected} minWidth={200} minHeight={110} color="#3B6EF5" />
       {data.mark?.state === "aqui" && (
         <span className="pointer-events-none absolute -inset-1 animate-[pulse-ring_650ms_ease-out_forwards] rounded-[18px] ring-4 ring-signal/40" />
       )}
@@ -92,7 +95,7 @@ const DeviceNode = memo(function DeviceNode({ data, selected }: NodeProps<Device
         <span className="grid size-8 place-items-center rounded-[10px] bg-bench ring-1 ring-line">
           <Icon className="size-4" aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{data.label}</span>
+        <span className="flex-1 whitespace-nowrap text-[14px] font-medium">{data.label}</span>
         <span className={`size-2 rounded-full ${data.live ? "bg-ok" : "bg-line"}`} title={data.live ? "Ligada" : "Desligada"} />
       </div>
       <ul className="mt-2.5 space-y-1 px-3.5 pb-3">
@@ -125,13 +128,15 @@ const NetworkNode = memo(function NetworkNode({ data }: NodeProps<NetworkNodeTyp
   );
 });
 
-const TerminalNode = memo(function TerminalNode({ data }: NodeProps<TerminalNodeType>) {
+const TerminalNode = memo(function TerminalNode({ data, selected, width, height }: NodeProps<TerminalNodeType>) {
   return (
     <div
       onMouseDownCapture={() => data.onFocus(data.nodeId)}
       className="flex animate-[rise_220ms_ease-out] flex-col overflow-hidden rounded-panel bg-ink shadow-terminal ring-1 ring-black/40"
-      style={{ width: TERMINAL_W, height: TERMINAL_H }}
+      // Antes da primeira medição o React Flow passa 0; aí vale o tamanho padrão.
+      style={{ width: width || TERMINAL_W, height: height || TERMINAL_H }}
     >
+      <NodeResizer isVisible={selected} minWidth={380} minHeight={220} color="#3B6EF5" />
       <Handle type="target" position={Position.Top} />
       <div className="term-drag flex h-9 shrink-0 cursor-grab items-center gap-2 border-b border-white/10 px-3 active:cursor-grabbing">
         <span className="size-2 rounded-full bg-ok" />
@@ -241,16 +246,26 @@ export function Topology(props: TopologyProps) {
       const deviceXs = base.nodes.filter((n) => n.type === "device").map((n) => n.position.x);
       const center = (Math.min(...deviceXs) + Math.max(...deviceXs)) / 2;
       const rowWidth = canvasTerminals.length * (TERMINAL_W + 40) - 40;
+      // Janela nova vai à direita da última já aberta, para nunca cair em cima de outra.
+      let nextX: number | undefined;
+      for (const t of current) {
+        if (t.type !== "terminal" || !canvasTerminals.includes(t.id.slice(5))) continue;
+        const w = t.width || TERMINAL_W;
+        const right = t.position.x + w / 2 + 40 + TERMINAL_W / 2;
+        nextX = nextX === undefined ? right : Math.max(nextX, right);
+      }
       const terms: Node[] = labId
         ? canvasTerminals.map((nodeId, i) => {
             const id = `term:${nodeId}`;
             const prev = byId.get(id);
             const device = caseDef.nodes.find((d) => d.id === nodeId)!;
+            const x = prev ? prev.position.x : (nextX ?? center - rowWidth / 2 + TERMINAL_W / 2 + i * (TERMINAL_W + 40));
+            if (!prev && nextX !== undefined) nextX += TERMINAL_W + 40;
             const fresh: Node = {
               id,
               type: "terminal",
               origin: ORIGIN,
-              position: { x: center - rowWidth / 2 + TERMINAL_W / 2 + i * (TERMINAL_W + 40), y: bottom },
+              position: { x, y: bottom },
               dragHandle: ".term-drag",
               selectable: false,
               data: {},

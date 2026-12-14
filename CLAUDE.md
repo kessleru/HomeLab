@@ -39,6 +39,12 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 - Cada caso: verificação falha no começo, o "atalho" errado falha e a solução certa passa (testado).
 - O navegador nunca recebe `setup` nem os comandos dos `checks` (`toPublic`).
 - Visual: neutro, branco, arredondado; azul `#3B6EF5` só no que importa (tokens em `apps/web/src/styles.css`).
+  A marca é a palavra HOMELAB em malha de pixels (`packages/shared/src/pixel.ts`), usada no hero e no banner
+  do README (`node scripts/banner.mjs`).
+- Interface sem texto de sobra: nada de subtítulo que explica o óbvio, contagem, tempo estimado ou rótulo que
+  repete o que a história do caso já diz.
+- Cenas: `packages/shared/test/cenas-layout.test.ts` reprova caixa que sai da cena, caixas encostadas e
+  etiqueta de ligação que não cabe. Revise o texto das lições com `scripts/revisar-frases.py`.
 - Mensagens de erro dizem o que fazer (o comando exato), sem pedir desculpas.
 
 ## Como escrever os textos
@@ -94,3 +100,7 @@ vazios e pedem para montar algo do zero.
 Seguir as fases do quadro: captura de pacote real para animar os fios, mais casos (catálogo de 30 casos
 reais por área × nível; já planejado: corrida no DNS inspirada na AWS de out/2025), modo plantão, nuvem local
 (AWS Emulator/LocalEmu) e arquitetura.
+
+Ideia guardada para depois: montador de blocos (a pessoa liga as peças e escolhe IPs com o mouse). Só vale para
+casos de construir que peçam isso; a base já permite (`LabSpec`, `refineTopology`). Não faça antes de um caso
+precisar.
