@@ -30,6 +30,8 @@ export class LabManager {
   private active: ActiveLab | undefined;
   private logLines: LabLogLine[] = [];
   private logSeq = 0;
+  private logRun = 0;
+  private logDone = true;
 
   private log(kind: LabLogLine["kind"], text: string): void {
     this.logLines.push({ seq: ++this.logSeq, kind, text });
@@ -38,7 +40,7 @@ export class LabManager {
 
   /** Linhas do registro de subida depois de `after` (o que já foi mostrado não volta). */
   logSince(after: number): LabLog {
-    return { lines: this.logLines.filter((l) => l.seq > after), last: this.logSeq };
+    return { lines: this.logLines.filter((l) => l.seq > after), last: this.logSeq, run: this.logRun, done: this.logDone };
   }
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -98,6 +100,8 @@ export class LabManager {
 
       const t0 = Date.now();
       this.logLines = [];
+      this.logRun++;
+      this.logDone = false;
       this.log("info", `Subindo o lab "${caseId}" com ${spec.nodes.length} ${spec.nodes.length === 1 ? "máquina" : "máquinas"}`);
       if (this.active) {
         this.log("info", "Derrubando o lab anterior");
@@ -155,11 +159,13 @@ export class LabManager {
           for (const line of (r?.stdout ?? "").trim().split("\n").filter(Boolean)) this.log("out", `  ${line}`);
         }
         state.status = "pronto";
+        this.logDone = true;
         this.log("ok", `Lab pronto em ${((Date.now() - t0) / 1000).toFixed(1).replace(".", ",")} s. Clique numa máquina para abrir o terminal.`);
         return { ...state };
       } catch (err) {
         await this.runtime.removeByLabel(`${LABEL_LAB}=${labId}`).catch(() => undefined);
         this.active = undefined;
+        this.logDone = true;
         this.log("erro", err instanceof Error ? err.message : String(err));
         if (err instanceof LabError) throw err;
         throw friendlyDockerError(err as Error, spec);

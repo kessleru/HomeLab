@@ -60,4 +60,8 @@ export interface LabLog {
   lines: LabLogLine[];
   /** Último seq conhecido: o cliente pede de novo a partir daqui. */
   last: number;
+  /** Número da subida a que as linhas pertencem (cresce a cada lab novo). */
+  run: number;
+  /** A subida desse `run` já terminou (deu certo ou falhou). */
+  done: boolean;
 }

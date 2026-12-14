@@ -15,13 +15,27 @@ export function LabBootLog({ active, className = "" }: { active: boolean; classN
     let stop = false;
     setLines([]);
     last.current = 0;
+    // Se a primeira resposta for de uma subida que já terminou, ela é do lab anterior: não mostra
+    // e espera a subida nova começar.
+    let oldRun: number | undefined;
+    let shownRun: number | undefined;
     const tick = async () => {
       try {
         const res = await fetch(`/api/labs/log?after=${last.current}`);
         const log = (await res.json()) as LabLog;
-        if (!stop && log.lines.length) {
-          last.current = log.last;
-          setLines((prev) => [...prev, ...log.lines].slice(-300));
+        if (oldRun === undefined && shownRun === undefined && log.done) oldRun = log.run;
+        if (!stop && log.run !== oldRun) {
+          if (shownRun !== log.run) {
+            // Começou outra subida: recomeça do zero com as linhas dela.
+            shownRun = log.run;
+            last.current = 0;
+            const full = await fetch(`/api/labs/log?after=0`).then((r) => r.json() as Promise<LabLog>);
+            last.current = full.last;
+            if (!stop) setLines(full.lines.slice(-300));
+          } else if (log.lines.length) {
+            last.current = log.last;
+            setLines((prev) => [...prev, ...log.lines].slice(-300));
+          }
         }
       } catch {
         /* servidor ocupado; tenta de novo no próximo tique */

@@ -267,7 +267,8 @@ export function Topology(props: TopologyProps) {
               origin: ORIGIN,
               position: { x, y: bottom },
               dragHandle: ".term-drag",
-              selectable: false,
+              // Selecionável para mostrar as alças de redimensionar.
+              selectable: true,
               data: {},
             };
             return {

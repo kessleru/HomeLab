@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AREAS, LEVELS, type Area, type CaseSummary, type Level } from "@homelab/shared";
-import { ArrowDown, BookOpen } from "lucide-react";
+import { BookOpen, Library } from "lucide-react";
 import { PixelHero } from "../components/PixelHero";
 import { api } from "../api";
 import { areaName, levelName, prose } from "../lib/labels";
@@ -41,15 +41,11 @@ export function CaseList() {
               Começar pela primeira lição
             </a>
             <a
-              href="#casos"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("casos")?.scrollIntoView({ behavior: "smooth" });
-              }}
+              href="#/aprender"
               className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-bench"
             >
-              <ArrowDown className="size-4" aria-hidden="true" />
-              Ver os casos
+              <Library className="size-4" aria-hidden="true" />
+              Todas as lições
             </a>
           </div>
         </div>

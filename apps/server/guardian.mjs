@@ -5,21 +5,38 @@ import Docker from "dockerode";
 
 const docker = new Docker();
 
-async function cleanupOnce() {
+// Só apaga o que existia quando o servidor morreu. Assim, se um servidor novo subir logo em seguida
+// (o tsx watch reinicia sozinho a cada arquivo salvo), os labs dele não são apagados por engano.
+async function snapshot() {
   const filters = { label: ["homelab-sim=1"] };
   const containers = await docker.listContainers({ all: true, filters }).catch(() => []);
-  await Promise.all(containers.map((c) => docker.getContainer(c.Id).remove({ force: true }).catch(() => undefined)));
   const networks = await docker.listNetworks({ filters }).catch(() => []);
-  await Promise.all(networks.map((n) => docker.getNetwork(n.Id).remove().catch(() => undefined)));
-  return containers.length + networks.length;
+  return { containers: containers.map((c) => c.Id), networks: networks.map((n) => n.Id) };
 }
 
-// O servidor pode ter morrido no meio da própria limpeza: um container "sendo removido" ainda segura a rede.
-// Então repete até não sobrar nada (no máximo uns 10 segundos).
+async function removeAll(target) {
+  const left = { containers: [], networks: [] };
+  await Promise.all(
+    target.containers.map((id) =>
+      docker.getContainer(id).remove({ force: true }).catch((err) => {
+        if (err?.statusCode !== 404) left.containers.push(id);
+      }),
+    ),
+  );
+  for (const id of target.networks) {
+    await docker.getNetwork(id).remove().catch((err) => {
+      if (err?.statusCode !== 404) left.networks.push(id);
+    });
+  }
+  return left;
+}
+
+// Um container que estava sendo removido ainda segura a rede, então repete por até uns 10 segundos.
 async function cleanup() {
-  for (let i = 0; i < 20; i++) {
-    if ((await cleanupOnce()) === 0) return;
-    await new Promise((r) => setTimeout(r, 500));
+  let target = await snapshot();
+  for (let i = 0; i < 20 && target.containers.length + target.networks.length > 0; i++) {
+    target = await removeAll(target);
+    if (target.containers.length + target.networks.length > 0) await new Promise((r) => setTimeout(r, 500));
   }
 }
 
