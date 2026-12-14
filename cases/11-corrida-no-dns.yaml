@@ -87,29 +87,30 @@ networks:
   - id: lan
     label: Rede interna
     subnet: 10.95.1.0/24
+    position: { x: 361, y: 220 }
 nodes:
   - id: app
     label: App de checkout
     kind: servidor
-    position: { x: 0, y: 140 }
+    position: { x: 0, y: 0 }
     interfaces:
       - { network: lan, ip: 10.95.1.10 }
   - id: dns
     label: Servidor de nomes
     kind: servidor
-    position: { x: 330, y: 0 }
+    position: { x: 680, y: 0 }
     interfaces:
       - { network: lan, ip: 10.95.1.53 }
   - id: estoque-1
     label: Estoque 1
     kind: banco
-    position: { x: 660, y: 70 }
+    position: { x: 170, y: 400 }
     interfaces:
       - { network: lan, ip: 10.95.1.21 }
   - id: estoque-2
     label: Estoque 2
     kind: banco
-    position: { x: 660, y: 230 }
+    position: { x: 510, y: 400 }
     interfaces:
       - { network: lan, ip: 10.95.1.22 }
 setup:

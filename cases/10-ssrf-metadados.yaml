@@ -69,6 +69,7 @@ networks:
   - id: publica
     label: Rede pública
     subnet: 10.50.1.0/24
+    position: { x: 371, y: 220 }
   - id: interna
     label: Rede interna da nuvem
     subnet: 10.50.2.0/24
@@ -76,26 +77,26 @@ nodes:
   - id: internet
     label: Visitante
     kind: pc
-    position: { x: 0, y: 140 }
+    position: { x: 0, y: 0 }
     interfaces:
       - { network: publica, ip: 10.50.1.40 }
   - id: app
     label: Servidor app
     kind: servidor
-    position: { x: 400, y: 140 }
+    position: { x: 340, y: 400 }
     interfaces:
       - { network: publica, ip: 10.50.1.10 }
       - { network: interna, ip: 10.50.2.10 }
   - id: cdn
     label: CDN
     kind: servidor
-    position: { x: 800, y: -40 }
+    position: { x: 680, y: 0 }
     interfaces:
       - { network: publica, ip: 10.50.1.30 }
   - id: metadados
     label: Metadados
     kind: nuvem
-    position: { x: 800, y: 320 }
+    position: { x: 680, y: 400 }
     interfaces:
       - { network: interna, ip: 10.50.2.200 }
 setup:

@@ -64,6 +64,7 @@ networks:
   - id: rede
     label: Rede da agência e da nuvem
     subnet: 10.60.1.0/24
+    position: { x: 221, y: 220 }
 nodes:
   - id: internet
     label: Alguém na internet
@@ -74,19 +75,19 @@ nodes:
   - id: admin
     label: Notebook da Bruna
     kind: pc
-    position: { x: 0, y: 220 }
+    position: { x: 380, y: 0 }
     interfaces:
       - { network: rede, ip: 10.60.1.20 }
   - id: nuvem
     label: Nuvem
     kind: nuvem
-    position: { x: 400, y: 110 }
+    position: { x: 0, y: 400 }
     interfaces:
       - { network: rede, ip: 10.60.1.50 }
   - id: app
     label: Sistema da agência
     kind: servidor
-    position: { x: 780, y: 110 }
+    position: { x: 380, y: 400 }
     interfaces:
       - { network: rede, ip: 10.60.1.10 }
 setup:

@@ -64,35 +64,36 @@ networks:
   - id: rede
     label: Rede da loja
     subnet: 10.70.1.0/24
+    position: { x: 531, y: 220 }
 nodes:
   - id: ops
     label: ops (deploy)
     kind: servidor
-    position: { x: 0, y: 210 }
+    position: { x: 510, y: 0 }
     interfaces:
       - { network: rede, ip: 10.70.1.5 }
   - id: web-1
     label: web-1
     kind: servidor
-    position: { x: 640, y: 0 }
+    position: { x: 0, y: 400 }
     interfaces:
       - { network: rede, ip: 10.70.1.11 }
   - id: web-2
     label: web-2
     kind: servidor
-    position: { x: 640, y: 140 }
+    position: { x: 340, y: 400 }
     interfaces:
       - { network: rede, ip: 10.70.1.12 }
   - id: web-3
     label: web-3
     kind: servidor
-    position: { x: 640, y: 280 }
+    position: { x: 680, y: 400 }
     interfaces:
       - { network: rede, ip: 10.70.1.13 }
   - id: web-4
     label: web-4
     kind: servidor
-    position: { x: 640, y: 420 }
+    position: { x: 1020, y: 400 }
     interfaces:
       - { network: rede, ip: 10.70.1.14 }
 setup:
