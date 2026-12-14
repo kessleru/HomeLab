@@ -1,11 +1,10 @@
 import type { PublicCase, PublicLesson } from "@homelab/shared";
-import { ArrowRight, BookOpen, Check, ExternalLink, FlaskConical } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, ExternalLink, FlaskConical } from "lucide-react";
 import { CaseIllustration } from "../illustrations";
 import { lessonProgress } from "../lesson/LessonPlayer";
 import { areaName, levelName, prefs } from "../lib/labels";
 import { Md } from "../lib/md";
 import { Tag } from "../components/ui";
-import { Shell } from "../components/Shell";
 import { AreaIcon } from "../components/AreaIcon";
 
 /**
@@ -28,9 +27,12 @@ export function CaseOverview({
   const allDone = progress.length > 0 && progress.every((p) => p >= 1);
 
   return (
-    <Shell active="casos">
-    <div className="mx-auto max-w-5xl px-8 pb-24 pt-10">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto max-w-5xl px-8 pb-24 pt-8">
+      <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        Casos
+      </a>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-2 pr-1 text-[13px] text-muted">
           <AreaIcon area={caseDef.area} size={32} />
           {areaName[caseDef.area]}
@@ -158,6 +160,5 @@ export function CaseOverview({
         </aside>
       </div>
     </div>
-    </Shell>
   );
 }

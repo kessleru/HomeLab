@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { LessonPlayer } from "../lesson/LessonPlayer";
+import { ClayLoading } from "../components/ClayLoading";
 
 export function LessonPage({ lessonId }: { lessonId: string }) {
   const [lesson, setLesson] = useState<PublicLesson | null>(null);
@@ -15,7 +16,7 @@ export function LessonPage({ lessonId }: { lessonId: string }) {
   }, [lessonId]);
 
   if (error) return <p className="p-8 text-fail">{error}</p>;
-  if (!lesson) return <p className="p-8 text-muted">Carregando lição...</p>;
+  if (!lesson) return <ClayLoading label="Carregando a lição…" className="py-24" />;
 
   const practice = cases.find((c) => c.learn.includes(lesson.id));
   return (

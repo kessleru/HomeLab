@@ -2,7 +2,7 @@
 
 O app tem um estilo de arte próprio: personagens de massinha que representam a infraestrutura (servidor,
 roteador, nuvem, firewall, arquivo, banco de dados), soltos sobre fundo branco, sem cenário. A arte enfeita a
-tela inicial e a visão geral de cada caso; as cenas animadas das lições e os desenhos técnicos continuam no
+tela inicial, a visão geral de cada caso e as esperas; as cenas animadas das lições e os desenhos técnicos continuam no
 estilo próprio deles, porque ensinam.
 
 ## Onde fica cada peça
@@ -10,7 +10,12 @@ estilo próprio deles, porque ensinam.
 - Cena do caso: `apps/web/public/casos/<id-do-caso>.webp` (1280 × 720, WebP qualidade 80). O YAML do caso tem
   `photo.alt`, que descreve a cena para quem usa leitor de tela. O teste
   `apps/web/src/illustrations/illustrations.test.ts` reprova caso sem cena ou sem `alt`.
-- Fileira de personagens do topo da tela inicial: `apps/web/public/arte/fileira.webp`.
+- Separador de mãos dadas, ao lado do título "Casos": `apps/web/public/arte/separador.webp`. Fica com
+  `mix-blend-multiply` para o fundo branco da imagem sumir em qualquer fundo claro.
+- Loading (`components/ClayLoading`): `apps/web/public/arte/loading/`, com duas poses de cada personagem
+  (`-calmo` e `-feliz`, braços para cima) e o bloco azul, todos com fundo transparente. As poses foram geradas
+  numa imagem só para saírem iguais. A troca de pose é instantânea: se esmaecer, os dois pares de braços
+  aparecem ao mesmo tempo.
 - Ícones das áreas: `apps/web/public/arte/area-<area>.webp` (256 × 256, sobre branco).
 
 ## Receita

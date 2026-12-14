@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CheckResult, Debrief, LabState, PublicCase, PublicLesson } from "@homelab/shared";
 import { LessonPlayer } from "../lesson/LessonPlayer";
 import { LabBootLog } from "../components/LabBootLog";
+import { ClayLoading } from "../components/ClayLoading";
 import {
   Activity,
   BookOpen,
@@ -232,15 +233,15 @@ export function CaseView({ caseId }: { caseId: string }) {
       </div>
     );
   }
-  if (!caseDef) return <p className="px-6 py-16 text-sm text-muted">Carregando o caso…</p>;
+  if (!caseDef) return <ClayLoading label="Abrindo o caso…" className="py-24" />;
 
   if (stage === "visao") {
-    if (lessons.length < caseDef.learn.length) return <p className="px-6 py-16 text-sm text-muted">Carregando o caso…</p>;
+    if (lessons.length < caseDef.learn.length) return <ClayLoading label="Abrindo o caso…" className="py-24" />;
     return <CaseOverview caseDef={caseDef} lessons={lessons} onLessons={() => goToStage("aprender")} onLab={() => goToStage("lab")} />;
   }
 
   if (stage === "aprender" && caseDef.learn.length > 0) {
-    if (lessons.length < caseDef.learn.length) return <p className="px-6 py-16 text-sm text-muted">Carregando as lições…</p>;
+    if (lessons.length < caseDef.learn.length) return <ClayLoading label="Carregando as lições…" className="py-24" />;
     return (
       <LessonPlayer
         lessons={lessons}
@@ -382,7 +383,10 @@ export function CaseView({ caseId }: { caseId: string }) {
           )}
           {busy === "subindo" && (
             <div className="absolute inset-0 grid place-items-center bg-bench/70 p-6 backdrop-blur-[2px]">
-              <LabBootLog active className="w-full max-w-2xl" />
+              <div className="flex w-full max-w-2xl flex-col items-center gap-5">
+                <ClayLoading label="Subindo as máquinas…" hideLabel />
+                <LabBootLog active className="w-full" />
+              </div>
             </div>
           )}
         </div>

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api } from "../api";
 import { XTerm } from "../components/XTerm";
 import { LabBootLog } from "../components/LabBootLog";
+import { ClayLoading } from "../components/ClayLoading";
 import { useLabGone } from "../lib/useLabGone";
 import { Inline, Md } from "../lib/md";
 
@@ -143,7 +144,8 @@ export function PracticeDock({ practice, lesson }: { practice: PracticeState; le
           </div>
         </div>
       ) : practice.status === "ligando" ? (
-        <div className="flex flex-1 flex-col justify-center p-3">
+        <div className="flex flex-1 flex-col justify-center gap-4 p-3">
+          <ClayLoading label="Ligando a máquina de treino…" hideLabel />
           <LabBootLog active />
         </div>
       ) : (

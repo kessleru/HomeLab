@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AREAS, LEVELS, type Area, type CaseSummary, type Level } from "@homelab/shared";
-import { BookOpen, Check } from "lucide-react";
+import { BookOpen, Check, Library } from "lucide-react";
 import { PixelHero } from "../components/PixelHero";
 import { AreaIcon } from "../components/AreaIcon";
-import { Shell } from "../components/Shell";
+import { ClayLoading } from "../components/ClayLoading";
 import { api } from "../api";
 import { areaName, levelName, prose } from "../lib/labels";
 import { Segmented, Tag } from "../components/ui";
@@ -29,18 +29,11 @@ export function CaseList() {
   const areasInUse = AREAS.filter((a) => cases?.some((c) => c.area === a));
 
   return (
-    <Shell active="casos">
-      <section aria-labelledby="hero-titulo" className="mx-auto max-w-5xl px-8 pt-10">
+    <div className="h-full overflow-y-auto">
+      <section aria-labelledby="hero-titulo" className="mx-auto max-w-5xl px-8 pt-12">
         <h1 id="hero-titulo" className="sr-only">HomeLab</h1>
-        <PixelHero className="w-full" />
-        <img
-          src="/arte/fileira.webp"
-          alt="Personagens de massinha da infraestrutura em fila: servidor, roteador, terminal, nuvem, banco de dados, firewall e antena, ligados por cabos"
-          width={1781}
-          height={373}
-          className="mx-auto mt-8 block h-auto w-full max-w-[880px] mix-blend-multiply"
-        />
-        <div className="mt-8 flex justify-center">
+        <PixelHero className="mx-auto w-full max-w-[600px]" />
+        <div className="mt-7 flex flex-wrap justify-center gap-2">
           <a
             href="#/aprender/ip-e-rede"
             className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[14px] font-medium text-paper transition-colors hover:bg-ink/85"
@@ -48,16 +41,34 @@ export function CaseList() {
             <BookOpen className="size-4" aria-hidden="true" />
             Começar pela primeira lição
           </a>
+          <a
+            href="#/aprender"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-bench"
+          >
+            <Library className="size-4" aria-hidden="true" />
+            Todas as lições
+          </a>
         </div>
       </section>
 
-      <div className="mx-auto max-w-5xl px-8 pb-24 pt-14">
-        <h2 id="casos" className="scroll-mt-6 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
-          Casos
-        </h2>
+      <div className="mx-auto max-w-5xl px-8 pb-24 pt-12">
+        {/* Os personagens de mãos dadas ficam ao lado do título, com os pés encostando nas áreas:
+            enfeitam sem ocupar uma faixa de altura só para eles. */}
+        <div className="flex items-end justify-between gap-6">
+          <h2 id="casos" className="mb-3 scroll-mt-6 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
+            Casos
+          </h2>
+          <img
+            src="/arte/separador.webp"
+            alt=""
+            width={1874}
+            height={252}
+            className="relative z-[1] -mb-2 h-auto w-[400px] max-w-[55%] mix-blend-multiply"
+          />
+        </div>
 
         {/* As áreas são o filtro: clicar numa mostra só os casos dela, clicar de novo mostra todos. */}
-        <div role="group" aria-label="Área" className="mt-6 grid grid-cols-3 gap-3">
+        <div role="group" aria-label="Área" className="grid grid-cols-3 gap-2.5 lg:grid-cols-6">
           {areasInUse.map((a) => {
             const on = area === a;
             return (
@@ -66,12 +77,12 @@ export function CaseList() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setArea(on ? "todas" : a)}
-                className={`flex items-center gap-3.5 rounded-2xl p-3.5 text-left transition-colors ${
+                className={`flex min-h-[56px] items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-[14px] font-medium transition-colors ${
                   on ? "bg-paper ring-2 ring-signal" : "bg-bench hover:bg-frame"
                 }`}
               >
-                <AreaIcon area={a} size={52} />
-                <span className="text-[15px] font-medium">{areaName[a]}</span>
+                <AreaIcon area={a} size={36} />
+                <span className="truncate">{areaName[a]}</span>
               </button>
             );
           })}
@@ -88,8 +99,7 @@ export function CaseList() {
         </div>
 
         {error && <p className="mt-8 text-sm text-fail">Não consegui carregar os casos: {error}</p>}
-        {!cases && !error && <p className="mt-8 text-sm text-muted">Carregando casos…</p>}
-
+        {!cases && !error && <ClayLoading label="Carregando os casos…" className="mt-12" />}
         <ol className="mt-6 grid grid-cols-2 gap-4">
           {visible.map((c) => (
             <li key={c.id}>
@@ -124,6 +134,6 @@ export function CaseList() {
           <p className="mt-6 text-sm text-muted">Nenhum caso com esses filtros ainda. Tente outra área ou nível.</p>
         )}
       </div>
-    </Shell>
+    </div>
   );
 }

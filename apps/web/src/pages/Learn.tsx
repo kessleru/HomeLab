@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { lessonProgress } from "../lesson/LessonPlayer";
 import { areaName, levelName } from "../lib/labels";
-import { Shell } from "../components/Shell";
 import { AreaIcon } from "../components/AreaIcon";
+import { ClayLoading } from "../components/ClayLoading";
+import { ArrowLeft } from "lucide-react";
 
 const AREA_ORDER: Area[] = ["redes", "linux", "web", "deploy", "nuvem", "arquitetura"];
 
@@ -20,12 +21,16 @@ export function Learn() {
   }, []);
 
   if (error) return <p className="p-8 text-fail">{error}</p>;
-  if (!lessons) return <p className="p-8 text-muted">Carregando lições...</p>;
+  if (!lessons) return <ClayLoading label="Carregando as lições…" className="py-24" />;
 
   return (
-    <Shell active="aprender">
+    <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-5xl px-8 pb-16 pt-10">
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
+        <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Início
+        </a>
+        <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
         {AREA_ORDER.filter((a) => lessons.some((l) => l.area === a)).map((area) => (
           <section key={area} className="mt-10">
             <h2 className="flex items-center gap-3 text-[17px] font-semibold">
@@ -66,6 +71,6 @@ export function Learn() {
           </section>
         ))}
       </div>
-    </Shell>
+    </div>
   );
 }
