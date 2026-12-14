@@ -1,10 +1,12 @@
 import type { PublicCase, PublicLesson } from "@homelab/shared";
-import { ArrowLeft, ArrowRight, BookOpen, Check, ExternalLink, FlaskConical } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ExternalLink, FlaskConical } from "lucide-react";
 import { CaseIllustration } from "../illustrations";
 import { lessonProgress } from "../lesson/LessonPlayer";
-import { levelName, prefs } from "../lib/labels";
+import { areaName, levelName, prefs } from "../lib/labels";
 import { Md } from "../lib/md";
 import { Tag } from "../components/ui";
+import { Shell } from "../components/Shell";
+import { AreaIcon } from "../components/AreaIcon";
 
 /**
  * Primeira tela de um caso: o problema contado com o desenho, o que precisa ser feito e o que ajuda saber
@@ -26,13 +28,13 @@ export function CaseOverview({
   const allDone = progress.length > 0 && progress.every((p) => p >= 1);
 
   return (
-    <div className="mx-auto max-w-5xl px-8 pb-24 pt-8">
-      <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-        <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Casos
-      </a>
-
-      <div className="mt-5 flex flex-wrap items-center gap-1.5">
+    <Shell active="casos">
+    <div className="mx-auto max-w-5xl px-8 pb-24 pt-10">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-2 pr-1 text-[13px] text-muted">
+          <AreaIcon area={caseDef.area} size={32} />
+          {areaName[caseDef.area]}
+        </span>
         <Tag>{levelName[caseDef.level]}</Tag>
         {prefs.get(`resolvido:${caseDef.id}`) && (
           <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-2.5 py-0.5 text-[12px] leading-snug text-ok">
@@ -46,17 +48,16 @@ export function CaseOverview({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          {/* A foto mostra a cena (quem sofre e onde); o desenho, logo depois da história, mostra o problema técnico. */}
+          {/* A cena de massinha conta o problema; o desenho, logo depois da história, mostra a parte técnica.
+              Fica solta no branco, sem caixa em volta, como o resto da arte do app. */}
           {caseDef.photo ? (
-            <figure className="overflow-hidden rounded-2xl bg-bench ring-1 ring-line">
-              <img
-                src={`/casos/${caseDef.id}.webp`}
-                alt={caseDef.photo.alt}
-                width={1280}
-                height={720}
-                className="block aspect-video h-auto w-full object-cover"
-              />
-            </figure>
+            <img
+              src={`/casos/${caseDef.id}.webp`}
+              alt={caseDef.photo.alt}
+              width={1280}
+              height={720}
+              className="-mt-2 block aspect-video h-auto w-full mix-blend-multiply"
+            />
           ) : null}
 
           <section aria-labelledby="o-que-aconteceu" className={caseDef.photo ? "mt-8" : ""}>
@@ -157,5 +158,6 @@ export function CaseOverview({
         </aside>
       </div>
     </div>
+    </Shell>
   );
 }

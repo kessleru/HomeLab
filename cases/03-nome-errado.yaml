@@ -7,7 +7,7 @@ learn: [nomes-dns]
 classic: true
 illustration: placa
 photo:
-  alt: A moça do caixa de uma padaria apoia o rosto na mão e espera uma página que não carrega, com o servidor novo ainda na espuma da caixa na prateleira.
+  alt: Uma caixa registradora confusa segura um envelope diante de uma agenda que mostra a página em branco, enquanto o servidor acena do outro lado do cabo.
 story: |
   Na segunda de manhã a padaria trocou o servidor do site por um novo. Às 7h40 a Carla, do
   caixa, avisa que http://padaria.local fica carregando até o navegador desistir. Só que, se

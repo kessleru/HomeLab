@@ -24,7 +24,7 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
   nó e manda os pacotes por WebSocket (`/api/labs/:id/traffic`); `inspect.ts` é o Raio-X (`/nodes/:id/inspect`).
   O `check` devolve `debrief` (explicação, erros comuns, porquê do fluxo) só quando
   tudo passa; `toPublic` nunca manda isso.
-- `apps/web`: `pages/CaseList`, `pages/CaseOverview` (primeira tela do caso), `pages/CaseView` (lições ou lab; canvas,
+- `apps/web`: `components/Shell` (barra lateral cinza e painel branco das telas de navegação; lab e lições ficam fora), `components/Logo` (casa de pontos), `components/AreaIcon` (ícones de massinha), `pages/CaseList`, `pages/CaseOverview` (primeira tela do caso), `pages/CaseView` (lições ou lab; canvas,
   modo mosaico, barra de ferramentas, Tráfego ao vivo, Raio-X), `lib/terminalBus` (botão Colar →
   terminal em foco),
   `components/Topology` (React Flow: máquinas, redes, janelas de terminal ligadas por fio, pacote animado),
@@ -34,8 +34,8 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 - `lessons/*.yaml`: lições (páginas de blocos: text, note, scene, terminal, table, widget, try). A prática
   (`practice`) sobe máquinas de verdade; cada `try` tem solução testada em `integration.test.ts`
   (`lessonSolutions`). Motor de cenas: `docs/motor-de-cenas.md` e exemplos em `docs/cenas/`.
-- `cases/*.yaml`: um caso por arquivo. Cada caso tem foto da cena (`photo.alt` no YAML, arquivo em
-  `apps/web/public/casos/<id>.webp`); a receita do estilo está em `docs/fotos-dos-casos.md`. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
+- `cases/*.yaml`: um caso por arquivo. Cada caso tem cena de massinha (`photo.alt` no YAML, arquivo em
+  `apps/web/public/casos/<id>.webp`); a receita do estilo está em `docs/arte-dos-casos.md`. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
   (com `shortcutFailsOn`) e de desenho em `illustrations/` (há teste para os dois).
 
 ## Regras do projeto

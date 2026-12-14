@@ -6,7 +6,7 @@ minutes: 30
 learn: [saida-e-erros]
 illustration: backup
 photo:
-  alt: A contadora de uma farmácia fala ao telefone com cara de preocupação, com papéis e um HD de backup na mesa e as prateleiras de remédio ao fundo.
+  alt: Um HD de backup faz joinha ao lado de um sinal verde de certo, mas a portinha dele está aberta e vazia, e o banco de dados atrás fica preocupado.
 inspiredBy:
   incident: GitLab, banco de dados apagado em 31 de janeiro de 2017
   year: 2017

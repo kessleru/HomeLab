@@ -1,9 +1,10 @@
 import type { Area, CaseSummary, LessonSummary } from "@homelab/shared";
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { lessonProgress } from "../lesson/LessonPlayer";
 import { areaName, levelName } from "../lib/labels";
+import { Shell } from "../components/Shell";
+import { AreaIcon } from "../components/AreaIcon";
 
 const AREA_ORDER: Area[] = ["redes", "linux", "web", "deploy", "nuvem", "arquitetura"];
 
@@ -22,16 +23,15 @@ export function Learn() {
   if (!lessons) return <p className="p-8 text-muted">Carregando lições...</p>;
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-6 pb-16 pt-10">
-        <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Início
-        </a>
-        <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
+    <Shell active="aprender">
+      <div className="mx-auto max-w-5xl px-8 pb-16 pt-10">
+        <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
         {AREA_ORDER.filter((a) => lessons.some((l) => l.area === a)).map((area) => (
           <section key={area} className="mt-10">
-            <h2 className="text-[17px] font-semibold">{areaName[area]}</h2>
+            <h2 className="flex items-center gap-3 text-[17px] font-semibold">
+              <AreaIcon area={area} size={36} />
+              {areaName[area]}
+            </h2>
             <ol className="mt-3 grid gap-3 md:grid-cols-2">
               {lessons
                 .filter((l) => l.area === area)
@@ -66,6 +66,6 @@ export function Learn() {
           </section>
         ))}
       </div>
-    </div>
+    </Shell>
   );
 }

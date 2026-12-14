@@ -6,7 +6,7 @@ minutes: 30
 learn: [http, balanceamento-de-carga]
 illustration: balanceador
 photo:
-  alt: No suporte de uma loja de cosméticos, um rapaz de headset aponta para o monitor e mostra o problema a uma colega, entre caixas de batom e frascos.
+  alt: Um guarda de trânsito de olhos vendados joga cubos azuis para três servidores; dois pegam, e o do meio dorme enquanto os cubos batem nele e caem.
 classic: true
 story: |
   A Loja Bela, de cosméticos, roda o site em três servidores iguais atrás de um balanceador de

@@ -7,7 +7,7 @@ learn: [usuarios-permissoes]
 classic: true
 illustration: cadeado
 photo:
-  alt: Numa oficina de estampar camisetas, uma moça franze a testa diante do notebook, com a prensa térmica e os pedidos pendurados num varal esperando.
+  alt: Um porta-retrato tenta entrar numa pasta com cadeado, que levanta a mão para barrar, e uma chave esquecida fica no chão ao lado.
 story: |
   A Estampa Viva faz camiseta com a foto que o cliente manda pelo site, e desde a atualização de
   sábado todo upload falha. A Bia abre o log na segunda de manhã e encontra "Permission denied" em

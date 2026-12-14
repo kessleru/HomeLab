@@ -8,7 +8,7 @@ learn: [dividir-rede, gateway-e-rotas]
 classic: true
 illustration: roteador
 photo:
-  alt: Uma funcionária trabalha no escritório de uma distribuidora de café; pela porta aparecem os sacos de café do estoque e, na parede, o rack com o roteador ainda sem configurar.
+  alt: Um roteador de antenas segura dois cabos entre um computador e uma pilha de sacos de café, com um cabo ligado e o outro ainda solto.
 story: |
   A distribuidora Café Serra Alta tem duas salas com redes separadas, o escritório (10.90.1.0/24)
   e o estoque (10.90.2.0/24), e o servidor de planilhas fica no estoque. A empresa comprou um

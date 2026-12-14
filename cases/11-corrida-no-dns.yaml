@@ -6,7 +6,7 @@ minutes: 40
 learn: [nomes-dns, condicao-de-corrida, config-gerada]
 illustration: corrida
 photo:
-  alt: Num depósito de hortifruti quase vazio, perto da meia-noite, um rapaz de plantão sentado num caixote olha o notebook no colo.
+  alt: Um caracol atrasado apaga a placa que um corredor acabou de escrever, e o corredor olha para trás horrorizado, perto de um caixote de verduras.
 inspiredBy:
   incident: AWS, queda do DynamoDB em us-east-1, 20 de outubro de 2025
   year: 2025

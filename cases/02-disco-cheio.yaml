@@ -7,7 +7,7 @@ learn: [terminal-e-arquivos, processos, disco]
 classic: true
 illustration: disco
 photo:
-  alt: Um rapaz numa mesa de escritório coça a nuca, sem graça, lendo o celular, enquanto o monitor mostra um aviso vermelho e um rack de servidores pisca atrás dele.
+  alt: Um servidor de massinha suando, com a gaveta aberta transbordando de rolos de papel de log, e uma lixeira vazia olhando assustada.
 story: |
   O suporte manda no grupo um print do sistema de pedidos com a mensagem "No space left on
   device", que quer dizer que o disco encheu. Os pedidos novos continuam entrando, mas o sistema
