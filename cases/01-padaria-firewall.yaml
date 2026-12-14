@@ -7,17 +7,17 @@ learn: [ip-e-rede, portas-e-servicos, firewall]
 classic: true
 illustration: padaria
 story: |
-  Sábado, 6h50. A dona Cida, da Padaria Pão Quente, liga: ninguém consegue fazer
-  encomenda de pão de queijo pelo site. Ontem à noite o rapaz da TI "fechou umas
-  portas por segurança" e foi embora. O servidor está ligado, a luz da rede pisca,
-  mas a página fica carregando até o navegador desistir.
+  A dona Cida, da Padaria Pão Quente, liga às 6h50 de um sábado: ninguém consegue encomendar pão
+  de queijo pelo site. Na sexta à noite o rapaz da TI "fechou umas portas por segurança" e foi
+  embora. O servidor tá ligado e a luz da placa de rede pisca, só que a página fica carregando até
+  o navegador desistir, sem mostrar erro nenhum.
 objective: |
   Fazer o site http://padaria.local abrir no computador do cliente,
   sem deixar o painel administrativo (porta 8080) aberto para a rede.
 predict: |
-  O site fica carregando e desiste, sem mensagem de erro nenhuma. Antes de abrir
-  o terminal: o problema está no nome padaria.local, no caminho até o servidor
-  ou no próprio servidor? O que te faz pensar isso?
+  O navegador não diz "recusado" nem "não encontrado", ele só espera. Antes de abrir o terminal,
+  dá um palpite: o problema tá no nome padaria.local, no caminho até o servidor ou dentro do
+  próprio servidor? E o que nessa espera sem erro te faz pensar assim?
 toolbox:
   - cmd: ping -c 3 10.10.2.10
     what: Manda 3 pacotes de teste (`-c 3` é a quantidade) e mostra se voltaram. Prova que a máquina é alcançável. Não prova que o site funciona.
@@ -43,17 +43,23 @@ flow:
 concept:
   title: "Firewall: o porteiro do servidor"
   body: |
-    Um firewall decide quais pacotes entram ou saem de uma máquina, regra por regra,
-    de cima para baixo. No Linux, o iptables guarda essas regras em "cadeias":
-    INPUT é o que chega ao servidor. Uma regra DROP descarta o pacote sem avisar,
-    por isso o cliente fica esperando até dar timeout. Ping funcionando e site
-    não funcionando é um sinal clássico de porta bloqueada.
+    Firewall é a lista de regras que decide se um pacote entra ou sai da máquina. No Linux quem
+    aplica essa lista é o kernel, e você escreve as regras com o `iptables`. As regras ficam em
+    cadeias, e a que importa aqui é a INPUT, que vale para tudo que chega ao servidor. O kernel
+    lê a cadeia de cima para baixo e a primeira regra que combina com o pacote decide o destino
+    dele.
+
+    Uma regra DROP joga o pacote fora sem responder nada. Do lado do cliente, isso aparece como
+    uma espera que termina em timeout, igualzinho ao que a dona Cida viu. E como o ping usa
+    outro protocolo (ICMP), ele passa por uma regra que só pega a porta 80. Ping respondendo e
+    site travado é a cara de porta bloqueada no firewall.
   more: |
-    Repare no contador de pacotes do `iptables -L -v`: ele sobe a cada tentativa do
-    cliente, então dá para provar qual regra está pegando o tráfego. Outra diferença
-    que aparece muito: DROP some com o pacote e o cliente espera até o timeout;
-    REJECT responde "recusado" na hora. Na internet, DROP entrega menos informação
-    para quem está varrendo portas. Na rede interna, REJECT poupa tempo de quem depura.
+    Olha a coluna de pacotes do `iptables -L -v`: ela sobe a cada tentativa do cliente, então dá
+    para provar qual regra tá pegando o tráfego em vez de adivinhar. Outra coisa que vale
+    guardar é a diferença entre DROP e REJECT. Com DROP o pacote some e o cliente espera até o
+    timeout. Com REJECT o servidor responde "recusado" na hora, e o `wget` falha em
+    milissegundos. Muita gente usa DROP na internet, porque entrega menos informação para quem
+    fica varrendo portas, e REJECT na rede interna, porque poupa tempo de quem tá depurando.
   links:
     - title: iptables(8), manual
       url: https://man7.org/linux/man-pages/man8/iptables.8.html
@@ -106,7 +112,7 @@ setup:
       iptables -A INPUT -p tcp --dport 80 -j DROP
 hints:
   - layer: metodo
-    text: Siga o pacote salto por salto. O nome resolve? A rede chega (ping)? A porta responde? Onde a resposta muda, está o problema.
+    text: Siga o pedido em etapas, testando uma de cada vez. Primeiro veja se o nome vira o IP certo, depois se o ping chega no servidor e, depois disso, se a porta 80 responde. A etapa em que o resultado muda é onde mora o problema.
   - layer: onde
     text: O ping do cliente até 10.10.2.10 funciona, mas a porta 80 não responde. Olhe as regras de firewall do próprio servidor web.
   - layer: comando
@@ -117,31 +123,32 @@ checks:
     node: cliente
     run: wget -qO- -T 3 http://padaria.local
     expect: { stdoutIncludes: Padaria Pão Quente }
-    failHint: O cliente ainda não recebe a página da padaria.
+    failHint: O cliente ainda não recebe a página. No servidor web, rode `iptables -L INPUT -n -v --line-numbers` e veja qual regra pega a porta 80.
   - id: painel-fechado
     description: O painel administrativo (porta 8080) continua fechado para a rede
     node: cliente
     run: if wget -q -T 2 -O /dev/null http://padaria.local:8080; then exit 1; else exit 0; fi
     failHint: O painel ficou exposto. Desligar o firewall inteiro resolve o site, mas abre o que devia ficar fechado.
 explanation:
-  - O nome padaria.local virava 10.10.2.10, o IP certo, e o ping ia e voltava. Nome e caminho estavam bons.
-  - No servidor web havia duas regras DROP na cadeia INPUT, uma para a porta 8080 e outra para a 80. A da 8080 era o que o técnico queria (esconder o painel). A da 80 entrou junto, com cara de copiar e colar.
-  - DROP descarta o pacote sem responder. Por isso o navegador não mostrava erro nenhum, só esperava uma resposta que nunca vinha.
-  - Apagar só a regra da porta 80 devolve o site. A regra da 8080 continua lá, e o contador dela sobe quando alguém tenta abrir o painel.
+  - O nome padaria.local virava 10.10.2.10, que é o IP certo, e o ping ia e voltava. Então o nome e o caminho até o servidor estavam bons.
+  - No servidor havia duas regras DROP na cadeia INPUT, uma para a porta 8080 e outra para a 80. A da 8080 era o que o técnico queria, esconder o painel administrativo. A da 80 entrou junto, com toda a cara de comando copiado e colado com a porta trocada.
+  - Como DROP descarta sem responder, o navegador não tinha erro para mostrar. Ele só esperava uma resposta que nunca vinha.
+  - Apagando só a regra da porta 80, o site volta. A regra da 8080 continua lá, e o contador dela sobe sempre que alguém tenta abrir o painel.
 mistakes:
-  - attempt: "`iptables -F`"
-    why: Apaga todas as regras de uma vez. O site volta, mas o painel administrativo fica aberto para qualquer um na rede.
+  - attempt: '`iptables -F`'
+    why: O `-F` apaga todas as regras da cadeia de uma vez. O site volta, mas o painel administrativo fica aberto para qualquer um na rede, que era justamente o que o técnico queria evitar.
   - attempt: Reiniciar o servidor web
-    why: O programa estava funcionando o tempo todo. O pacote é descartado antes de chegar nele, pelo firewall do kernel.
+    why: O programa estava rodando o tempo todo. O pacote era descartado pelo kernel antes de chegar nele, então reiniciar o programa não muda nada.
   - attempt: Procurar o problema no roteador
-    why: O ping atravessava o roteador sem problema. Quando o ping passa e a porta não, olhe primeiro o firewall do destino.
+    why: O ping atravessava o roteador numa boa. Quando o ping passa e a porta não, o primeiro lugar para olhar é o firewall da máquina de destino.
 postmortem:
   questions:
     - O que exatamente bloqueava o site?
     - Por que o ping funcionava se o site não abria?
     - Que cuidado teria evitado o problema na mudança de ontem à noite?
   whatTheyDid: |
-    Acontece toda semana em empresa pequena. O jeito certo é apagar só a regra errada e,
-    da próxima vez, testar a porta logo depois de mexer no firewall (um `nc -zv` basta)
-    e anotar o que mudou e quando. Dentro da rede interna, muita gente prefere REJECT
-    a DROP para o erro aparecer na hora.
+    Isso acontece direto em empresa pequena: alguém mexe no firewall à noite e não testa. O
+    conserto certo é apagar só a regra errada. Para não repetir, depois de qualquer mudança no
+    firewall teste a porta na hora (um `nc -zv 10.10.2.10 80` resolve) e anote o que mudou e
+    quando, num lugar que o próximo técnico vai ler. Dentro da rede interna, muita gente troca
+    DROP por REJECT para o erro aparecer na hora em vez de virar espera.

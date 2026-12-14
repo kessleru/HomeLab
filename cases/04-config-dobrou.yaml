@@ -12,17 +12,19 @@ inspiredBy:
     - title: Cloudflare outage on November 18, 2025 (blog da Cloudflare)
       url: https://blog.cloudflare.com/18-november-2025-outage/
 story: |
-  Quarta, 11h20, pico de vendas. Todo cliente que abre a loja recebe erro. Na frente
-  do site fica um proxy, e ele lê um arquivo de "features" do sistema anti-robôs. Um
-  gerador refaz esse arquivo a cada 5 segundos a partir de um banco de dados. Ontem à
-  tarde um colega mudou permissões nesse banco "só para melhorar a segurança". No
-  proxy ninguém mexeu. Para piorar, de vez em quando a loja parece voltar e cai de novo.
+  Quarta-feira, perto do meio-dia, a loja online tá no pico de vendas e todo cliente que abre o
+  site recebe erro. Na frente do site fica um proxy que lê um arquivo de "features" do sistema
+  anti-robô, e esse arquivo é refeito a cada 5 segundos por um gerador que consulta um banco de
+  dados. Ontem à tarde o Paulo mexeu nas permissões desse banco "só para melhorar a segurança". No
+  proxy ninguém tocou. E de vez em quando a loja parece voltar, o que deixa todo mundo mais
+  confuso ainda.
 objective: |
   Colocar a loja de volta no ar para o cliente e mantê-la de pé, com o gerador
   de features ainda rodando (ele precisa continuar atualizando o arquivo).
 predict: |
-  Existe uma cópia boa do arquivo de configuração. Se você colocar ela de volta,
-  o que acontece com a loja nos 10 segundos seguintes? Por quê?
+  Tem uma cópia boa do arquivo de configuração guardada ao lado do atual. Se você puser essa cópia
+  no lugar, o que você acha que acontece com a loja nos 10 segundos seguintes? Pensa no gerador
+  antes de responder.
 toolbox:
   - cmd: tail -n 20 /var/log/proxy.log
     what: Mostra as últimas 20 linhas (`-n 20`) do log do proxy. Comece por aqui, programa que para costuma escrever o motivo.
@@ -52,17 +54,19 @@ flow:
 concept:
   title: Limites fixos e configuração propagada
   body: |
-    Muitos sistemas leem um arquivo de configuração gerado automaticamente. Se o
-    programa tem um limite fixo (aqui, 200 features) e o arquivo cresce além disso,
-    ele quebra. Como o arquivo é regerado o tempo todo, só restaurar a versão boa
-    não basta: é preciso achar o que fez o gerador produzir o arquivo errado.
+    Muito programa lê um arquivo de configuração que outro programa gera sozinho. Aqui o proxy
+    tem um limite fixo de 200 features, e se o arquivo vier com mais do que isso ele para. Como
+    o gerador reescreve o arquivo a cada 5 segundos, consertar o arquivo à mão dura no máximo 5
+    segundos. O conserto de verdade é achar por que o gerador tá produzindo o arquivo errado e
+    corrigir lá, na origem.
   more: |
-    Arquivo gerado por outro sistema é entrada, igual a um formulário que o usuário
-    preenche: pode vir errado. Depois dessa queda a Cloudflare passou a validar tamanho
-    e formato antes de publicar arquivos internos, e a preferir que o programa que lê
-    fique com a última versão boa em vez de parar. O relatório deles tem a linha do tempo
-    minuto a minuto; no começo o time suspeitou de um ataque DDoS, porque a falha ia e
-    voltava e, por coincidência, a página de status deles também caiu.
+    Vale tratar arquivo gerado por outro sistema como você trataria um formulário preenchido por
+    usuário: ele pode vir errado, então quem lê confere antes de usar. Depois da queda de 18 de
+    novembro de 2025, a Cloudflare passou a validar tamanho e formato desses arquivos internos
+    antes de publicar, e a preferir que o programa que lê continue com a última versão boa em
+    vez de parar. O relatório deles tem a linha do tempo minuto a minuto. No começo o time
+    suspeitou de um ataque DDoS, porque a falha ia e voltava e, por coincidência, a página de
+    status deles também caiu na mesma hora.
   links:
     - title: Relatório da Cloudflare sobre a queda de 18/11/2025
       url: https://blog.cloudflare.com/18-november-2025-outage/
@@ -132,7 +136,7 @@ setup:
     run: sleep 3
 hints:
   - layer: metodo
-    text: Comece pelo sintoma e vá para trás. O que o proxy diz nos logs? O que mudou no arquivo que ele lê? Quem gera esse arquivo?
+    text: Começa pelo sintoma e vai andando para trás. Leia o que o proxy escreveu no log antes de parar, depois compare o arquivo que ele lê com a cópia boa, e por último olhe quem gera esse arquivo.
   - layer: onde
     text: "Leia /var/log/proxy.log e compare /etc/proxy/features.conf com features.conf.ultima-boa. Depois leia o script do gerador."
   - layer: comando
@@ -143,7 +147,7 @@ checks:
     node: cliente
     run: wget -qO- -T 3 http://10.40.1.10
     expect: { stdoutIncludes: Loja Online }
-    failHint: O cliente ainda recebe erro ou nada.
+    failHint: O cliente ainda recebe erro ou nada. Veja o fim do log com `tail -n 20 /var/log/proxy.log`.
   - id: arquivo-estavel
     description: Depois de 7 segundos o arquivo continua dentro do limite
     node: proxy
@@ -160,27 +164,26 @@ checks:
     node: cliente
     run: wget -qO- -T 3 http://10.40.1.10
     expect: { stdoutIncludes: Loja Online }
-    failHint: A loja voltou a cair.
+    failHint: A loja voltou a cair. Confira com `wc -l /etc/proxy/features.conf` se o arquivo passou de 200 linhas de novo.
 explanation:
-  - A mudança de permissão fez o gerador enxergar duas cópias do banco, `default` e `r0`. O `cat /var/lib/banco/*/features.txt` junta as duas.
-  - As 120 features viraram 240, cada uma repetida. O gerador publica o arquivo a cada 5 segundos sem conferir nada.
-  - O proxy tem um limite fixo de 200 features. Ao ler 240 ele entra em pânico e para de atender. Para o cliente, a loja caiu.
-  - Restaurar o arquivo bom aguenta no máximo 5 segundos, até o gerador escrever por cima. A correção é na origem, fazer o gerador ler só o banco `default`. Com o arquivo certo, o proxy volta sozinho.
+  - A mudança de permissão fez o gerador passar a enxergar duas cópias do banco, a `default` e a `r0`. O `cat /var/lib/banco/*/features.txt` do script junta as duas, porque o `*` casa com qualquer pasta.
+  - Com isso as 120 features viraram 240, cada uma repetida. E o gerador publica o arquivo a cada 5 segundos sem conferir nada.
+  - O proxy tem um limite fixo de 200 features. Ao ler 240 ele entra em pânico e para de atender, e para o cliente isso é a loja fora do ar.
+  - Pôr o arquivo bom no lugar aguenta no máximo 5 segundos, até o gerador escrever por cima. A correção é fazer o gerador ler só o banco `default`. Com o arquivo certo, o proxy volta sozinho.
 mistakes:
   - attempt: Copiar features.conf.ultima-boa por cima do arquivo
-    why: A loja volta por alguns segundos e cai quando o gerador roda de novo. Na Cloudflare a queda também ia e voltava, por outro motivo (só parte do banco já gerava o arquivo ruim), e isso fez o time suspeitar de ataque.
+    why: A loja volta por alguns segundos e cai de novo quando o gerador roda. Na Cloudflare a queda também ia e voltava, por outro motivo (só parte do banco gerava o arquivo ruim), e foi isso que fez o time desconfiar de ataque.
   - attempt: Parar o gerador
-    why: O arquivo para de quebrar, mas as regras do anti-robô congelam. A verificação exige o gerador rodando.
+    why: O arquivo para de quebrar, mas as regras do anti-robô congelam no estado de agora. Por isso a verificação exige o gerador rodando.
   - attempt: Subir o limite do proxy para 300
-    why: Esconde o defeito. O arquivo continua com tudo duplicado, e na próxima vez que o banco crescer a loja cai de novo.
+    why: Esconde o defeito sem consertar. O arquivo continua com tudo duplicado, e quando o banco crescer mais um pouco a loja cai de novo.
 postmortem:
   questions:
     - Qual foi a cadeia de causas, da mudança de permissão até o erro para o cliente?
     - Por que restaurar o arquivo bom não resolvia sozinho?
     - Que validação no proxy ou no gerador teria evitado a queda?
   whatTheyDid: |
-    A Cloudflare parou de gerar e propagar o arquivo, colocou à mão uma versão boa na fila
-    de distribuição e reiniciou o proxy.
-    Depois passou a tratar os próprios arquivos de configuração como entrada não confiável,
-    com validação antes de publicar, e a ter chaves para desligar uma funcionalidade inteira
-    rapidamente.
+    A Cloudflare parou a geração e a distribuição do arquivo, colocou à mão uma versão boa na
+    fila de distribuição e reiniciou o proxy. Depois disso passou a tratar os próprios arquivos
+    de configuração como entrada não confiável, com validação antes de publicar, e a ter chaves
+    para desligar uma funcionalidade inteira rapidamente quando ela começa a derrubar o resto.

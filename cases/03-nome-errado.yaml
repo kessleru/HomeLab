@@ -7,13 +7,15 @@ learn: [nomes-dns]
 classic: true
 illustration: placa
 story: |
-  Na segunda a padaria trocou o servidor do site por um novo. Agora, no PC do caixa,
-  http://padaria.local fica carregando até desistir. O estranho: digitando o IP do
-  servidor novo (10.30.1.20) a página abre na hora. Nos celulares dos clientes, tudo normal.
+  Na segunda de manhã a padaria trocou o servidor do site por um novo. Às 7h40 a Carla, do
+  caixa, avisa que http://padaria.local fica carregando até o navegador desistir. Só que, se
+  ela digita o IP do servidor novo (10.30.1.20), a página abre na hora. E nos celulares dos
+  clientes o site funciona normalmente.
 objective: Fazer http://padaria.local abrir no PC do caixa.
 predict: |
-  Pelo IP abre, pelo nome não. E só o PC do caixa tem o problema. Onde você acha
-  que o caixa está guardando uma informação velha?
+  Pelo IP abre e pelo nome não, então o servidor está de pé. E como só o PC do caixa
+  sofre, alguma coisa nele está diferente dos celulares. Onde você acha que o caixa guarda
+  uma informação que ficou velha com a troca de servidor?
 toolbox:
   - cmd: getent hosts padaria.local
     what: Mostra o IP que os programas vão usar para esse nome, seguindo a mesma ordem de busca deles.
@@ -35,10 +37,12 @@ flow:
 concept:
   title: Como um nome vira um IP
   body: |
-    Antes de conversar com um servidor, o computador precisa do IP dele. No Linux,
-    ele procura primeiro no arquivo /etc/hosts e só depois pergunta ao DNS.
-    Uma linha esquecida no /etc/hosts "ganha" do DNS e manda você para o
-    endereço errado. O ping mostra qual IP o nome virou.
+    Pacote só anda com IP, então antes de falar com padaria.local o caixa precisa
+    descobrir o número desse nome. No Linux a busca segue a ordem da linha `hosts:` do
+    /etc/nsswitch.conf, que quase sempre é: primeiro o arquivo /etc/hosts, depois o DNS.
+    Se o nome aparece no /etc/hosts, o DNS nem é consultado. Por isso uma linha esquecida
+    ali manda o caixa para o endereço velho mesmo com o DNS certinho. O `ping` e o
+    `getent hosts` mostram qual IP o nome virou nesta máquina.
   more: |
     O /etc/hosts é o avô do DNS: nos anos 70 havia um arquivo HOSTS.TXT único para a
     ARPANET inteira, baixado de tempos em tempos. Hoje ele serve para exceções, como
@@ -90,23 +94,25 @@ checks:
     expect: { stdoutIncludes: Padaria Pão Quente }
     failHint: O nome ainda não leva ao servidor novo.
 explanation:
-  - No PC do caixa havia uma linha esquecida no /etc/hosts apontando padaria.local para 10.30.1.99, o servidor antigo.
-  - O Linux olha o /etc/hosts antes de perguntar ao DNS (a ordem está no /etc/nsswitch.conf). A linha velha ganhava sempre.
-  - O servidor antigo foi desligado, então ninguém responde em 10.30.1.99. O navegador espera até desistir.
-  - Os celulares não têm essa linha e perguntam direto ao DNS. Por isso só o caixa sofria.
+  - Alguém tinha posto no /etc/hosts do caixa a linha `10.30.1.99 padaria.local`, apontando para o servidor antigo. Provavelmente num teste, meses atrás, e ninguém tirou.
+  - O Linux olha o /etc/hosts antes de perguntar ao DNS (a ordem está na linha `hosts:` do /etc/nsswitch.conf), então essa linha ganhava toda vez.
+  - O servidor antigo foi desligado na segunda. Ninguém responde em 10.30.1.99, e o navegador fica esperando uma resposta que não vem até desistir.
+  - Os celulares não têm essa linha e perguntam direto ao DNS, que já sabia do servidor novo. Por isso só o caixa sofria.
 mistakes:
   - attempt: Reiniciar o servidor web novo
-    why: Ele estava funcionando. O pedido do caixa nem chegava nele, ia para outro endereço.
+    why: Ele estava funcionando o tempo todo, tanto que pelo IP abria. O pedido do caixa nem chegava nele, ia para 10.30.1.99.
   - attempt: Adicionar uma segunda linha `10.30.1.20 padaria.local` no fim do arquivo
-    why: O Linux usa a primeira linha que encontra para o nome. A linha velha, mais acima, continua ganhando.
-  - attempt: Usar o IP no lugar do nome e seguir a vida
-    why: Funciona hoje e quebra na próxima troca de servidor. E o certificado HTTPS de um site de verdade é emitido para o nome, não para o IP.
+    why: O Linux lê o arquivo de cima para baixo e usa a primeira linha que tem o nome. A linha velha está mais acima, então continua ganhando. Apague ou corrija a linha velha.
+  - attempt: Passar a usar o IP no lugar do nome
+    why: Funciona hoje e quebra na próxima troca de servidor, porque aí o IP muda de novo. E num site de verdade o certificado HTTPS é emitido para o nome, então pelo IP o navegador reclama.
 postmortem:
   questions:
     - Por que o IP funcionava e o nome não?
     - Em que ordem o Linux procura o IP de um nome?
     - Como evitar entradas esquecidas no /etc/hosts depois de uma migração?
   whatTheyDid: |
-    Comum em migração. O que ajuda: nome só no DNS, nunca em arquivo espalhado por máquina;
-    TTL baixo uns dias antes de migrar; e um `grep` no /etc/hosts das máquinas da loja
-    como item da lista de migração.
+    Isso acontece muito em migração, e quase sempre é uma linha de teste que ficou para trás.
+    O que costuma evitar: deixar os nomes só no DNS, sem cópia em arquivo de cada máquina;
+    baixar o TTL do DNS uns dias antes de trocar o servidor, para as respostas antigas
+    expirarem rápido; e pôr na lista da migração um `grep padaria /etc/hosts` em todas as
+    máquinas da loja.
