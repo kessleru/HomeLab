@@ -25,6 +25,7 @@ import { useFlowPlayback, type FlowLogEntry } from "../lib/useFlowPlayback";
 import { useLiveTraffic } from "../lib/useLiveTraffic";
 import { TrafficPanel } from "../components/TrafficPanel";
 import { MachineInspector } from "../components/MachineInspector";
+import { CaseOverview } from "./CaseOverview";
 import { Topology } from "../components/Topology";
 import { XTerm } from "../components/XTerm";
 import { CasePanel, type Mode } from "../components/CasePanel";
@@ -40,11 +41,11 @@ export function CaseView({ caseId }: { caseId: string }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [labError, setLabError] = useState<string | null>(null);
   const [lessons, setLessons] = useState<PublicLesson[]>([]);
-  /** Etapa da página: as lições antes do lab ou o lab em si. Quem já abriu o lab deste caso volta direto nele. */
-  const [stage, setStage] = useState<"aprender" | "lab">(() => (prefs.get(`caso:${caseId}:etapa`) === "lab" ? "lab" : "aprender"));
-  const goToStage = (s: "aprender" | "lab") => {
-    prefs.set(`caso:${caseId}:etapa`, s);
+  /** Etapa da página. Todo caso abre na visão geral, e de lá a pessoa escolhe entre as lições e o lab. */
+  const [stage, setStage] = useState<"visao" | "aprender" | "lab">("visao");
+  const goToStage = (s: "visao" | "aprender" | "lab") => {
     setStage(s);
+    window.scrollTo({ top: 0 });
   };
   const [mode, setMode] = useState<Mode>(() => (prefs.get("modo") === "desafio" ? "desafio" : "guiado"));
   const [view, setView] = useState<View>(() => (prefs.get("terminais") === "mosaico" ? "mosaico" : "canvas"));
@@ -221,6 +222,11 @@ export function CaseView({ caseId }: { caseId: string }) {
   }
   if (!caseDef) return <p className="px-6 py-16 text-sm text-muted">Carregando o caso…</p>;
 
+  if (stage === "visao") {
+    if (lessons.length < caseDef.learn.length) return <p className="px-6 py-16 text-sm text-muted">Carregando o caso…</p>;
+    return <CaseOverview caseDef={caseDef} lessons={lessons} onLessons={() => goToStage("aprender")} onLab={() => goToStage("lab")} />;
+  }
+
   if (stage === "aprender" && caseDef.learn.length > 0) {
     if (lessons.length < caseDef.learn.length) return <p className="px-6 py-16 text-sm text-muted">Carregando as lições…</p>;
     return (
@@ -229,10 +235,10 @@ export function CaseView({ caseId }: { caseId: string }) {
         progressKey={`caso:${caseDef.id}`}
         header={
           <div className="mb-5 px-2">
-            <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+            <button type="button" onClick={() => goToStage("visao")} className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              Casos
-            </a>
+              Visão geral do caso
+            </button>
             <p className="mt-3 text-[12.5px] text-muted">Antes do lab</p>
             <p className="text-[15px] font-semibold leading-snug">{caseDef.title}</p>
             <button
@@ -257,9 +263,14 @@ export function CaseView({ caseId }: { caseId: string }) {
     <div className="grid h-full grid-cols-[minmax(0,1fr)_440px]">
       <div className="flex min-h-0 flex-col gap-3 p-3 pr-0">
         <header className="flex items-center gap-3 px-1">
-          <a href="#/" className="rounded-full p-1.5 text-muted hover:bg-bench hover:text-ink" aria-label="Voltar para os casos">
+          <button
+            type="button"
+            onClick={() => goToStage("visao")}
+            className="rounded-full p-1.5 text-muted hover:bg-bench hover:text-ink"
+            aria-label="Voltar para a visão geral do caso"
+          >
             <ArrowLeft className="size-4" />
-          </a>
+          </button>
           <div className="min-w-0">
             <h1 className="truncate text-[17px] font-semibold tracking-[-0.01em]">{caseDef.title}</h1>
           </div>
