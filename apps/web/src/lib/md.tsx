@@ -1,24 +1,38 @@
 import { Fragment, type ReactNode } from "react";
+import { pasteToTerminal, usePasteTarget } from "./terminalBus";
 
 /**
  * Markdown pequeno e seguro (nada de HTML cru): parágrafos, listas "- " e "1. ", bloco ``` de código,
  * `código`, **negrito** e [texto](https://...). É o que as lições e os casos usam.
  */
+/** Bloco de código com "Colar" quando há um terminal aberto: escreve tudo nele, e a última linha espera o Enter. */
+function CodeBlock({ text }: { text: string }) {
+  const target = usePasteTarget();
+  return (
+    <div className="group relative">
+      <pre className="overflow-x-auto rounded-xl bg-[#111318] px-4 py-3 font-mono text-[12.5px] leading-relaxed text-[#E6E8EC]">
+        {text}
+      </pre>
+      {target && (
+        <button
+          type="button"
+          onClick={() => pasteToTerminal(text)}
+          className="absolute right-2 top-2 rounded px-1.5 py-0.5 font-sans text-[11px] text-white/60 opacity-0 ring-1 ring-white/15 transition-opacity hover:text-white focus:opacity-100 group-hover:opacity-100"
+          title={`Escrever no terminal de ${target}. A última linha espera você apertar Enter.`}
+        >
+          Colar
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Md({ text, className = "" }: { text: string; className?: string }) {
   const chunks = splitBlocks(text.trim());
   return (
     <div className={`space-y-3 ${className}`}>
       {chunks.map((chunk, i) => {
-        if (chunk.kind === "code") {
-          return (
-            <pre
-              key={i}
-              className="overflow-x-auto rounded-xl bg-[#111318] px-4 py-3 font-mono text-[12.5px] leading-relaxed text-[#E6E8EC]"
-            >
-              {chunk.text}
-            </pre>
-          );
-        }
+        if (chunk.kind === "code") return <CodeBlock key={i} text={chunk.text} />;
         const lines = chunk.text.split("\n");
         if (lines.every((l) => /^\s*- /.test(l))) {
           return (

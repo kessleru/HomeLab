@@ -105,15 +105,19 @@ pages:
         run: n=$(cat /tmp/visitas 2>/dev/null) && [ -n "$n" ] && [ "$n" -gt 0 ] && [ "$n" -lt 400 ]
         expect: {}
         failHint: O contador não mostra visitas perdidas. Rode de novo os dois laços juntos, com o `&` entre eles.
-        done: Visitas sumiram, e o número muda a cada vez que você roda. É esse jeito aleatório que torna a condição de corrida difícil de achar.
+        done: Visitas sumiram. Rode de novo e compare, porque o número pode mudar de uma vez para outra, e esse jeito imprevisível é o que torna a condição de corrida difícil de achar.
       - type: try
         id: com-trava
         task: |
-          Abra o script com `vi /usr/local/bin/soma-visita` e troque as três últimas linhas por uma só, que faz
-          tudo segurando a trava:
+          Reescreva o script para fazer a leitura e a gravação segurando a trava. O comando abaixo troca o
+          arquivo inteiro: o `cat > arquivo <<'EOF'` grava tudo o que vem até a linha `EOF`, e as aspas em
+          `'EOF'` fazem o shell gravar o `$(...)` como texto, em vez de rodar na hora.
 
           ```
+          cat > /usr/local/bin/soma-visita <<'EOF'
+          #!/bin/sh
           flock /tmp/visitas.trava sh -c 'n=$(cat /tmp/visitas 2>/dev/null || echo 0); sleep 0.01; echo $((n + 1)) > /tmp/visitas'
+          EOF
           ```
 
           Zere o contador e rode os dois laços de novo. Agora o resultado é exatamente 400.

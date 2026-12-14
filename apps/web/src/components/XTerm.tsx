@@ -64,7 +64,8 @@ export function XTerm({ labId, nodeId, autoFocus = true }: { labId: string; node
     const input = term.onData((data) => send({ type: "input", data }));
     // Texto vindo de fora (botão "Colar" da caixa de ferramentas): entra como se a pessoa tivesse digitado.
     const unregister = registerTerminal(nodeId, (text) => {
-      send({ type: "input", data: text });
+      // Enter de terminal é \r, como o xterm faz ao colar: assim cada linha de um bloco roda como se fosse digitada.
+      send({ type: "input", data: text.replace(/\r?\n/g, "\r") });
       term.focus();
     });
     const onFocusIn = () => markFocused(nodeId);
