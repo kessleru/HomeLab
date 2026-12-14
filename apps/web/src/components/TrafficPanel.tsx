@@ -20,8 +20,12 @@ export function TrafficPanel({
   nameOf: (id: string) => string;
   onClose: () => void;
 }) {
+  // Fica numa faixa embaixo do desenho, e não por cima dele: por cima, cobria máquinas e terminais.
   return (
-    <div className="w-[380px] animate-[rise_200ms_ease-out] rounded-2xl bg-paper/95 p-3.5 shadow-card ring-1 ring-line backdrop-blur">
+    <section
+      aria-label="Tráfego ao vivo"
+      className="shrink-0 animate-[rise_200ms_ease-out] rounded-panel bg-paper px-4 py-3 ring-1 ring-line"
+    >
       <div className="flex items-start gap-2">
         <Activity className="mt-0.5 size-4 shrink-0 text-signal" aria-hidden="true" />
         <p className="text-[13px] font-medium leading-snug">Tráfego ao vivo</p>
@@ -42,7 +46,7 @@ export function TrafficPanel({
           <code className="font-mono">wget</code>, e os pacotes aparecem aqui e nos fios.
         </p>
       ) : (
-        <ol className="mt-2.5 max-h-[220px] space-y-1 overflow-y-auto pr-1" aria-live="off">
+        <ol className="mt-2.5 max-h-[112px] space-y-1 overflow-y-auto pr-1" aria-live="off">
           {log.map((e, i) => (
             <li key={`${e.t}-${i}`} className="flex gap-2 font-mono text-[11.5px] leading-snug">
               <span className="text-muted">{hhmmss(e.t)}</span>
@@ -58,6 +62,6 @@ export function TrafficPanel({
         </ol>
       )}
       {dropped > 0 && <p className="mt-2 text-[11.5px] text-muted">{dropped} pacotes não desenhados (chegaram rápido demais).</p>}
-    </div>
+    </section>
   );
 }

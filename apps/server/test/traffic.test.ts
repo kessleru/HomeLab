@@ -55,4 +55,16 @@ describe("TrafficHub", () => {
     expect(got[0]).toMatchObject({ type: "aviso" });
     expect((got[0] as { text: string }).text).toContain("npm run image");
   });
+
+  it("desligar uma sessão não mata a captura da sessão seguinte", async () => {
+    const { runtime, hub } = setup();
+    const off1 = hub.subscribe("lab1", () => undefined);
+    off1();
+    const off2 = hub.subscribe("lab1", () => undefined);
+    await new Promise((r) => setTimeout(r, 20));
+    const kills = runtime.execs.filter((c) => c.script.startsWith("kill"));
+    expect(kills.length).toBeGreaterThan(0);
+    expect(kills.every((c) => c.script.includes("captura-1.pid"))).toBe(true);
+    off2();
+  });
 });

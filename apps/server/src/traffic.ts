@@ -8,11 +8,15 @@ const MAX_PER_SECOND = 40;
 
 // Lista placa, MAC e IP de cada placa da máquina (menos a lo).
 const IFACES = `for i in /sys/class/net/*; do n=\${i##*/}; [ "$n" = lo ] && continue; echo "$n $(cat $i/address) $(ip -4 -o addr show dev $n 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n1)"; done`;
-const TCPDUMP = "exec tcpdump -l -n -e -tt -i any -Q in 2>/dev/null";
+// O `exec` faz o tcpdump herdar o PID do shell, então o arquivo guarda o PID do próprio tcpdump. Cada sessão
+// mata só o dela: duas sessões seguidas (ligar e desligar rápido, ou o StrictMode do React) não se atrapalham.
+const pidFile = (id: number) => `/tmp/.homelab-captura-${id}.pid`;
+const tcpdump = (id: number) => `echo $$ > ${pidFile(id)}; exec tcpdump -l -n -e -tt -i any -Q in 2>/dev/null`;
 
 type Send = (m: TrafficMessage) => void;
 
 interface Session {
+  id: number;
   subs: Set<Send>;
   stops: Array<() => void>;
   ready: Promise<void>;
@@ -26,6 +30,7 @@ interface Session {
  */
 export class TrafficHub {
   private sessions = new Map<string, Session>();
+  private nextId = 1;
 
   constructor(
     private readonly runtime: Runtime,
@@ -35,8 +40,12 @@ export class TrafficHub {
   subscribe(labId: string, send: Send): () => void {
     let session = this.sessions.get(labId);
     if (!session) {
-      const created: Session = { subs: new Set(), stops: [], ready: Promise.resolve() };
-      created.ready = this.start(labId, created).catch((err: Error) => this.broadcast(created, { type: "aviso", text: err.message }));
+      const created: Session = { id: this.nextId++, subs: new Set(), stops: [], ready: Promise.resolve() };
+      created.ready = this.start(labId, created).catch((err: Error) => {
+        // Sessão que falhou não fica guardada: quem ligar de novo tenta outra vez e recebe o aviso.
+        if (this.sessions.get(labId) === created) this.sessions.delete(labId);
+        this.broadcast(created, { type: "aviso", text: err.message });
+      });
       this.sessions.set(labId, created);
       session = created;
     }
@@ -87,7 +96,7 @@ export class TrafficHub {
     }, 1000);
 
     for (const t of targets) {
-      const stop = await this.runtime.execStream(t.container, TCPDUMP, (line) => {
+      const stop = await this.runtime.execStream(t.container, tcpdump(s.id), (line) => {
         const p = parseTcpdumpLine(line);
         if (!p) return;
         const sender = byMac.get(p.srcMac);
@@ -119,13 +128,13 @@ export class TrafficHub {
     await s.ready;
     if (s.timer) clearInterval(s.timer);
     for (const stop of s.stops) stop();
-    // Fechar o stream não mata o tcpdump dentro do container; o pkill mata.
+    // Fechar o stream não mata o tcpdump dentro do container; o kill pelo PID mata.
     let targets: { container: string }[] = [];
     try {
       targets = this.labs.captureTargets(labId);
     } catch {
       return; // o lab já foi desligado, e o tcpdump foi junto
     }
-    await Promise.all(targets.map((t) => this.runtime.exec(t.container, "pkill -x tcpdump", { timeoutMs: 5000 }).catch(() => undefined)));
+    await Promise.all(targets.map((t) => this.runtime.exec(t.container, `kill $(cat ${pidFile(s.id)}) 2>/dev/null; rm -f ${pidFile(s.id)}`, { timeoutMs: 5000 }).catch(() => undefined)));
   }
 }

@@ -348,14 +348,6 @@ export function CaseView({ caseId }: { caseId: string }) {
               overlay={
                 flow.log.length > 0 ? (
                   <FlowLog entries={flow.log} title={caseDef.flow!.label} onClose={flow.reset} />
-                ) : trafficOn && ready ? (
-                  <TrafficPanel
-                    log={traffic.log}
-                    warning={traffic.warning}
-                    dropped={traffic.dropped}
-                    nameOf={(id) => caseDef.nodes.find((n) => n.id === id)?.label ?? id}
-                    onClose={() => setTrafficOn(false)}
-                  />
                 ) : null
               }
             />
@@ -385,6 +377,16 @@ export function CaseView({ caseId }: { caseId: string }) {
             </div>
           )}
         </div>
+
+        {trafficOn && ready && (
+          <TrafficPanel
+            log={traffic.log}
+            warning={traffic.warning}
+            dropped={traffic.dropped}
+            nameOf={(id) => caseDef.nodes.find((n) => n.id === id)?.label ?? id}
+            onClose={() => setTrafficOn(false)}
+          />
+        )}
 
         {mosaic && (
           <div

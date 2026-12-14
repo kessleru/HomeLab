@@ -44,7 +44,7 @@ export class FakeRuntime implements Runtime {
     return () => undefined;
   }
   async openShell(): Promise<ShellSession> {
-    return { stream: new PassThrough(), resize: async () => undefined };
+    return { stream: new PassThrough(), resize: async () => undefined, hangup: async () => undefined };
   }
   async isRunning() {
     return true;

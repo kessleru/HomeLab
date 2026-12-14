@@ -19,7 +19,11 @@ export interface ExecOptions {
 export interface ShellSession {
   stream: Duplex;
   resize(cols: number, rows: number): Promise<void>;
+  /** Fecha o shell como um SSH que cai: manda SIGHUP para o shell e para o que estava rodando na frente. */
+  hangup(): Promise<void>;
 }
+
+let shellSeq = 0;
 
 export type DockerStatus = "ok" | "parado" | "permissao";
 
@@ -200,8 +204,11 @@ export class DockerRuntime implements Runtime {
   }
 
   async openShell(container: string): Promise<ShellSession> {
+    // O shell grava o próprio PID (o `exec` mantém o mesmo processo) para o hangup saber quem derrubar.
+    // Sem isso, fechar a janela deixava o shell e um `ping` em primeiro plano rodando para sempre.
+    const pidFile = `/tmp/.homelab-terminal-${process.pid}-${++shellSeq}.pid`;
     const exec = await this.docker.getContainer(container).exec({
-      Cmd: ["sh", "-c", "if command -v bash >/dev/null 2>&1; then exec bash -l; else exec sh -l; fi"],
+      Cmd: ["sh", "-c", `echo $$ > ${pidFile}; if command -v bash >/dev/null 2>&1; then exec bash -l; else exec sh -l; fi`],
       AttachStdin: true,
       AttachStdout: true,
       AttachStderr: true,
@@ -213,6 +220,21 @@ export class DockerRuntime implements Runtime {
       stream,
       resize: async (cols, rows) => {
         await exec.resize({ w: cols, h: rows });
+      },
+      hangup: async () => {
+        // Campo 8 de /proc/PID/stat é o grupo que está em primeiro plano no terminal (o `ping`, o `tail -f`).
+        // Processos que a pessoa deixou em segundo plano com `( ... &)` sobrevivem, como num SSH de verdade.
+        const script = [
+          `p=$(cat ${pidFile} 2>/dev/null) || exit 0`,
+          `rm -f ${pidFile}`,
+          `[ -d /proc/$p ] || exit 0`,
+          `fg=$(sed 's/.*) //' /proc/$p/stat | awk '{print $6}')`,
+          `[ "$fg" -gt 0 ] 2>/dev/null && [ "$fg" != "$p" ] && kill -HUP -"$fg" 2>/dev/null`,
+          `kill -HUP "$p" 2>/dev/null`,
+          `sleep 1; [ -d /proc/$p ] && kill -KILL "$p" 2>/dev/null`,
+          `exit 0`,
+        ].join("\n");
+        await this.exec(container, script, { timeoutMs: 5000 }).catch(() => undefined);
       },
     };
   }

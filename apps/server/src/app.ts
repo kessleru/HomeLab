@@ -103,7 +103,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get<{ Params: { labId: string; nodeId: string } }>("/api/labs/:labId/nodes/:nodeId/inspect", async (req) => {
     const container = deps.labs.containerFor(req.params.labId, req.params.nodeId);
-    const r = await deps.runtime.exec(container, INSPECT_SCRIPT, { timeoutMs: 5000 });
+    const r = await deps.runtime.exec(container, INSPECT_SCRIPT, { timeoutMs: 5000 }).catch(() => {
+      throw new LabError("A máquina não respondeu. Se o lab foi desligado, suba de novo.", 404);
+    });
     return parseInspect(r.stdout);
   });
 

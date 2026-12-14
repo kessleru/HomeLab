@@ -115,8 +115,12 @@ export class LabManager {
       this.logDone = false;
       this.log("info", `Subindo o lab "${caseId}" com ${spec.nodes.length} ${spec.nodes.length === 1 ? "máquina" : "máquinas"}`);
       if (this.active) {
+        // Sai de "ativo" antes de derrubar: terminal, Raio-X e verificação do lab antigo recebem "não está mais
+        // ativo" em vez do erro cru do Docker sobre container sendo removido.
+        const old = this.active.state.id;
+        this.active = undefined;
         this.log("info", "Derrubando o lab anterior");
-        await this.teardown(this.active.state.id);
+        await this.teardown(old);
       }
 
       const labId = this.newId();
@@ -227,7 +231,9 @@ export class LabManager {
 
   private async runCheck(lab: ActiveLab, check: Check): Promise<CheckItemResult> {
     const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
-    const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 });
+    const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 }).catch(() => {
+      throw new LabError(`A máquina ${check.node} não respondeu à verificação. Se o lab caiu, suba de novo.`, 409);
+    });
     const exitOk = !r.timedOut && r.exitCode === check.expect.exitCode;
     const outOk = check.expect.stdoutIncludes ? r.stdout.includes(check.expect.stdoutIncludes) : true;
     const passed = exitOk && outOk;

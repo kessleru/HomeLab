@@ -47,5 +47,6 @@ export async function attachTerminal(socket: WebSocket, runtime: Runtime, contai
   socket.on("close", () => {
     stream.end();
     stream.destroy();
+    void session.hangup();
   });
 }
