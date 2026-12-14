@@ -17,6 +17,11 @@ estilo próprio deles, porque ensinam.
   numa imagem só para saírem iguais. A troca de pose é instantânea: se esmaecer, os dois pares de braços
   aparecem ao mesmo tempo.
 - Ícones das áreas: `apps/web/public/arte/area-<area>.webp` (256 × 256, sobre branco).
+- Artes do README (`docs/img/arte/`): fundo transparente, porque o GitHub mostra o README no tema escuro
+  também. Recorte com `python3 scripts/recortar-arte.py original.png saida.webp 1200` (precisa de
+  `pip install "rembg[cpu]"`; baixa o modelo `isnet-general-use`, uns 170 MB, na primeira vez). O modelo tira
+  o fundo e a sombra do chão; recortar só pelo branco deixa sombra cinza e contorno claro no fundo escuro.
+  O `birefnet-general` recorta melhor em tese, mas passa de 8 GB de memória e é morto pelo sistema.
 
 ## Receita
 
