@@ -23,6 +23,11 @@ import { buildTopology, type DeviceData, type NetworkData } from "../lib/topolog
 import { XTerm } from "./XTerm";
 import type { LiveDot } from "../lib/useLiveTraffic";
 
+// Em cima, espaço fixo para a barra de ferramentas (que fica sobre o canvas): sem isso, a máquina mais alta
+// do desenho nascia escondida atrás dos botões.
+const FIT_PADDING = { top: "84px", bottom: 0.2, x: 0.25 } as const;
+const FIT_PADDING_TERMINALS = { top: "76px", bottom: 0.08, x: 0.1 } as const;
+
 const kindIcon = { pc: Monitor, servidor: Server, roteador: Router, nuvem: Cloud, banco: Database } as const;
 
 /** Marca que o fluxo animado deixa numa peça: onde o pacote está, onde parou, onde chegou. */
@@ -97,6 +102,7 @@ const DeviceNode = memo(function DeviceNode({ id, data, selected }: NodeProps<De
       )}
       {data.mark && data.mark.state !== "aqui" && <MarkBadge mark={data.mark} />}
       <Handle type="source" position={Position.Bottom} id="net" />
+      <Handle type="source" position={Position.Top} id="net-up" />
       <Handle type="source" position={Position.Bottom} id="term" />
       <div className="flex items-center gap-2.5 px-3.5 pt-3">
         <span className="grid size-8 place-items-center rounded-[10px] bg-bench ring-1 ring-line">
@@ -142,7 +148,8 @@ const NetworkNode = memo(function NetworkNode({ data }: NodeProps<NetworkNodeTyp
         <span className="pointer-events-none absolute -inset-1 animate-[pulse-ring_650ms_ease-out_forwards] rounded-full ring-4 ring-signal/40" />
       )}
       {data.mark && data.mark.state !== "aqui" && <MarkBadge mark={data.mark} />}
-      <Handle type="target" position={Position.Top} />
+      <Handle type="target" position={Position.Top} id="top" />
+      <Handle type="target" position={Position.Bottom} id="bottom" />
       <span className="text-[12.5px] font-medium">{data.label}</span>
       <span className="font-mono text-[11px] text-muted">{data.subnet}</span>
     </div>
@@ -349,7 +356,7 @@ export function Topology(props: TopologyProps) {
     const grew = canvasTerminals.length > terminalCount.current;
     terminalCount.current = canvasTerminals.length;
     if (!grew) return;
-    const t = setTimeout(() => void flow.fitView({ padding: 0.12, duration: 450, maxZoom: 1 }), 80);
+    const t = setTimeout(() => void flow.fitView({ padding: FIT_PADDING_TERMINALS, duration: 450, maxZoom: 1 }), 80);
     return () => clearTimeout(t);
   }, [canvasTerminals, flow]);
 
@@ -357,7 +364,8 @@ export function Topology(props: TopologyProps) {
     const cables: Edge[] = base.edges.map((e) => ({
       ...e,
       type: "cable",
-      sourceHandle: "net",
+      sourceHandle: e.sourceHandle ?? "net",
+      targetHandle: e.targetHandle ?? "top",
       data: { live, packet: packet?.edgeId === e.id ? packet : undefined, dots: liveDots?.[e.id] },
     }));
     const wires: Edge[] = labId
@@ -380,7 +388,7 @@ export function Topology(props: TopologyProps) {
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       fitView
-      fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
+      fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1 }}
       minZoom={0.25}
       maxZoom={1.6}
       proOptions={{ hideAttribution: true }}

@@ -58,35 +58,36 @@ networks:
   - id: rede
     label: Rede da loja
     subnet: 10.70.1.0/24
+    position: { x: 360, y: 230 }
 nodes:
   - id: cliente
     label: Cliente
     kind: pc
-    position: { x: 0, y: 160 }
+    position: { x: 170, y: 0 }
     interfaces:
       - { network: rede, ip: 10.70.1.30 }
   - id: lb
     label: Balanceador
     kind: roteador
-    position: { x: 340, y: 160 }
+    position: { x: 510, y: 0 }
     interfaces:
       - { network: rede, ip: 10.70.1.10 }
   - id: app-1
     label: app-1
     kind: servidor
-    position: { x: 700, y: 0 }
+    position: { x: 0, y: 420 }
     interfaces:
       - { network: rede, ip: 10.70.1.11 }
   - id: app-2
     label: app-2
     kind: servidor
-    position: { x: 700, y: 160 }
+    position: { x: 340, y: 420 }
     interfaces:
       - { network: rede, ip: 10.70.1.12 }
   - id: app-3
     label: app-3
     kind: servidor
-    position: { x: 700, y: 320 }
+    position: { x: 680, y: 420 }
     interfaces:
       - { network: rede, ip: 10.70.1.13 }
 setup:

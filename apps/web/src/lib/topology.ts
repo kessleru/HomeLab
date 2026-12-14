@@ -25,6 +25,9 @@ export interface FlowEdge {
   source: string;
   target: string;
   label?: string;
+  /** "net" sai por baixo da máquina; "net-up" sai por cima, quando a rede está desenhada acima dela. */
+  sourceHandle?: "net" | "net-up";
+  targetHandle?: "top" | "bottom";
 }
 
 const NETWORK_OFFSET_Y = 190;
@@ -101,18 +104,25 @@ export function buildTopology(c: PublicCase): {
     const members = c.nodes.filter((n) => n.interfaces.some((i) => i.network === net.id));
     const xs = members.map((m) => m.position.x);
     const ys = members.map((m) => m.position.y);
-    const x = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
-    const y = ys.length ? Math.max(...ys) + NETWORK_OFFSET_Y : NETWORK_OFFSET_Y;
+    const x = net.position?.x ?? (xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0);
+    const y = net.position?.y ?? (ys.length ? Math.max(...ys) + NETWORK_OFFSET_Y : NETWORK_OFFSET_Y);
     return { id: `net:${net.id}`, type: "network", position: { x, y }, data: { label: net.label, subnet: net.subnet } };
   });
 
+  const netY = new Map(networks.map((n) => [n.id, n.position.y]));
   const edges: FlowEdge[] = c.nodes.flatMap((n) =>
-    n.interfaces.map((i, idx) => ({
-      id: `${n.id}:eth${idx}`,
-      source: n.id,
-      target: `net:${i.network}`,
-      label: `eth${idx}`,
-    })),
+    n.interfaces.map((i, idx) => {
+      // Rede acima da máquina: o cabo sai por cima dela e chega por baixo da rede, sem dar a volta no cartão.
+      const above = (netY.get(`net:${i.network}`) ?? Infinity) < n.position.y;
+      return {
+        id: `${n.id}:eth${idx}`,
+        source: n.id,
+        target: `net:${i.network}`,
+        label: `eth${idx}`,
+        sourceHandle: above ? "net-up" : "net",
+        targetHandle: above ? "bottom" : "top",
+      };
+    }),
   );
 
   return { nodes: [...devices, ...networks], edges };

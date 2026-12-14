@@ -24,6 +24,8 @@ export const NetworkSchema = z.object({
   id: slug,
   label: z.string().min(1),
   subnet: cidr,
+  /** Onde desenhar a rede. Sem isso, ela fica embaixo das máquinas, no meio delas. */
+  position: z.object({ x: z.number(), y: z.number() }).optional(),
 });
 
 export const InterfaceSchema = z.object({
