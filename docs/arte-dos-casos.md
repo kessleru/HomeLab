@@ -10,8 +10,6 @@ estilo próprio deles, porque ensinam.
 - Cena do caso: `apps/web/public/casos/<id-do-caso>.webp` (1280 × 720, WebP qualidade 80). O YAML do caso tem
   `photo.alt`, que descreve a cena para quem usa leitor de tela. O teste
   `apps/web/src/illustrations/illustrations.test.ts` reprova caso sem cena ou sem `alt`.
-- Separador de mãos dadas, ao lado do título "Casos": `apps/web/public/arte/separador.webp`. Fica com
-  `mix-blend-multiply` para o fundo branco da imagem sumir em qualquer fundo claro.
 - Loading (`components/ClayLoading`): `apps/web/public/arte/loading/`, com duas poses de cada personagem
   (`-calmo` e `-feliz`, braços para cima) e o bloco azul, todos com fundo transparente. As poses foram geradas
   numa imagem só para saírem iguais. A troca de pose é instantânea: se esmaecer, os dois pares de braços

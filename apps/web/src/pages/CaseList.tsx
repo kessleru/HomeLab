@@ -52,20 +52,9 @@ export function CaseList() {
       </section>
 
       <div className="mx-auto max-w-5xl px-8 pb-24 pt-12">
-        {/* Os personagens de mãos dadas ficam ao lado do título, com os pés encostando nas áreas:
-            enfeitam sem ocupar uma faixa de altura só para eles. */}
-        <div className="flex items-end justify-between gap-6">
-          <h2 id="casos" className="mb-3 scroll-mt-6 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
-            Casos
-          </h2>
-          <img
-            src="/arte/separador.webp"
-            alt=""
-            width={1874}
-            height={252}
-            className="relative z-[1] -mb-2 h-auto w-[400px] max-w-[55%] mix-blend-multiply"
-          />
-        </div>
+        <h2 id="casos" className="mb-4 scroll-mt-6 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
+          Casos
+        </h2>
 
         {/* As áreas são o filtro: clicar numa mostra só os casos dela, clicar de novo mostra todos. */}
         <div role="group" aria-label="Área" className="grid grid-cols-3 gap-2.5 lg:grid-cols-6">

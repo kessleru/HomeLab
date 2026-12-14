@@ -25,6 +25,17 @@
   --shadow-terminal: 0 24px 60px -24px rgba(17, 19, 24, 0.55);
 }
 
+/* O Tailwind v4 tirou a mãozinha dos botões; tudo que é clicável volta a ter. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+}
+
 /* Movimento só em resposta a uma ação: algo apareceu, algo mudou. */
 @keyframes rise {
   from {
