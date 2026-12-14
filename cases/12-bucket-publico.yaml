@@ -1,0 +1,165 @@
+id: bucket-publico
+title: Os contratos estavam abertos na nuvem
+level: intermediario
+area: nuvem
+minutes: 25
+learn: [http, nuvem-metadados]
+illustration: bucket
+classic: true
+story: |
+  A Bruna, que cuida da infraestrutura da agência de viagens Rota Sul, abre o e-mail numa terça às
+  9h e encontra a mensagem de um pesquisador de segurança: qualquer pessoa consegue listar e baixar
+  os contratos dos clientes no endereço http://nuvem:4566/rota-sul-contratos. Os contratos ficam num
+  bucket da nuvem da empresa, ao lado do bucket do site, que precisa mesmo ser público. No mês
+  passado alguém liberou o bucket de contratos "só por um dia" para mandar um arquivo grande a um
+  cliente, e ninguém voltou para fechar.
+objective: |
+  Feche o bucket de contratos para quem não tem chave, sem apagar nenhum contrato. O site precisa
+  continuar aberto para todo mundo, e o sistema da agência (a máquina app) precisa continuar lendo
+  e gravando contratos com a chave dele.
+predict: |
+  O sistema da agência lê os contratos usando uma chave de acesso. Se você deixar o bucket privado,
+  o que você acha que acontece com o sistema: ele para de funcionar junto com o acesso público, ou
+  continua? Por quê?
+toolbox:
+  - cmd: wget -qO- http://nuvem:4566/rota-sul-contratos
+    what: Pede a lista de contratos sem chave nenhuma, do jeito que um estranho na internet faria. `-q` tira as mensagens do wget e `-O-` mostra a resposta na tela.
+  - cmd: nuvem s3 ls s3://rota-sul-contratos
+    what: Lista os objetos do bucket com a chave desta máquina (fica em ~/.nuvem/chave). Com `--anonimo` no fim, o pedido vai sem chave.
+  - cmd: nuvem s3api get-bucket-policy --bucket rota-sul-contratos
+    what: Mostra a política do bucket escolhido em `--bucket`, que pode ser publico-leitura ou privado. Só uma chave admin consegue ver e trocar a política.
+  - cmd: nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado
+    what: Troca a política do bucket. `--bucket` diz qual bucket e `--policy` diz a política nova.
+  - cmd: nuvem s3 cp s3://rota-sul-contratos/contrato-0042.txt -
+    what: Baixa um contrato. O `-` no fim manda o conteúdo para a tela em vez de gravar num arquivo.
+  - cmd: tail -n 20 /var/log/mini-nuvem.log
+    what: Na máquina da nuvem, mostra os últimos 20 pedidos (`-n 20`), com a hora, quem pediu (anonimo quando veio sem chave) e a resposta.
+concept:
+  title: Bucket público é para o que é público mesmo
+  body: |
+    Armazenamento de objetos guarda arquivos (os objetos) dentro de buckets, e cada objeto é pedido
+    pelo nome, por HTTP, em vez de navegar por pastas. É o que o S3 da AWS faz, e a nuvem deste lab
+    imita uma parte dele.
+
+    Quando chega um pedido, a nuvem decide em três passos:
+
+    1. O pedido veio com uma chave? Se veio, a chave precisa existir, e ela diz quem é o usuário e o que ele pode fazer (ler, gravar ou administrar).
+    2. Sem chave, o pedido é anônimo, e só passa se a política do bucket for publico-leitura.
+    3. Gravar, apagar e trocar a política exigem chave, seja o bucket público ou não.
+
+    Por isso um bucket privado continua funcionando para quem tem chave. A política pública abre o
+    bucket inteiro para qualquer pessoa, inclusive a listagem, que mostra o nome de cada arquivo.
+  more: |
+    Na AWS, buckets novos já nascem com o Block Public Access ligado, uma trava acima das políticas
+    que impede deixar um bucket público por engano. Para mandar um arquivo a uma pessoa sem abrir o
+    bucket, o caminho é um link temporário assinado (presigned URL), que vale para um único objeto
+    por alguns minutos ou horas. E o registro de acessos, como o /var/log/mini-nuvem.log aqui, é o
+    que diz se alguém baixou alguma coisa enquanto o bucket esteve aberto.
+  links:
+    - title: O que é armazenamento de objetos (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/cloud/what-is-object-storage/
+    - title: Blocking public access to your Amazon S3 storage (AWS, em inglês)
+      url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html
+networks:
+  - id: rede
+    label: Rede da agência e da nuvem
+    subnet: 10.60.1.0/24
+nodes:
+  - id: internet
+    label: Alguém na internet
+    kind: pc
+    position: { x: 0, y: 0 }
+    interfaces:
+      - { network: rede, ip: 10.60.1.99 }
+  - id: admin
+    label: Notebook da Bruna
+    kind: pc
+    position: { x: 0, y: 220 }
+    interfaces:
+      - { network: rede, ip: 10.60.1.20 }
+  - id: nuvem
+    label: Nuvem
+    kind: nuvem
+    position: { x: 400, y: 110 }
+    interfaces:
+      - { network: rede, ip: 10.60.1.50 }
+  - id: app
+    label: Sistema da agência
+    kind: servidor
+    position: { x: 780, y: 110 }
+    interfaces:
+      - { network: rede, ip: 10.60.1.10 }
+setup:
+  - node: nuvem
+    run: |
+      mkdir -p /nuvem/rota-sul-site /nuvem/rota-sul-contratos
+      echo '<h1>Rota Sul Viagens</h1><p>Pacotes para o litoral gaúcho.</p>' > /nuvem/rota-sul-site/index.html
+      echo publico-leitura > /nuvem/rota-sul-site/.politica
+      for n in 0017 0042 0108; do
+        printf 'Contrato %s\nCliente: cliente-%s\nDestino: Torres, RS\nValor: R$ 3.480,00\n' "$n" "$n" > "/nuvem/rota-sul-contratos/contrato-$n.txt"
+      done
+      echo publico-leitura > /nuvem/rota-sul-contratos/.politica
+      printf 'AKIAROTASULAPP0001 sistema-agencia escrita\nAKIAROTASULADM0001 bruna admin\n' > /nuvem/.chaves
+  - node: nuvem
+    detach: true
+    run: mini-nuvem 4566 /nuvem
+  - node: app
+    run: mkdir -p /root/.nuvem && echo AKIAROTASULAPP0001 > /root/.nuvem/chave
+  - node: admin
+    run: mkdir -p /root/.nuvem && echo AKIAROTASULADM0001 > /root/.nuvem/chave
+  - node: internet
+    run: sleep 1 && wget -qO- http://nuvem:4566/rota-sul-contratos > /dev/null && wget -qO- http://nuvem:4566/rota-sul-contratos/contrato-0042.txt > /dev/null
+hints:
+  - layer: metodo
+    text: Veja o problema com os olhos de quem está de fora e depois com os olhos de quem tem chave. Peça a lista sem chave na máquina "Alguém na internet" e com chave no notebook da Bruna, e compare a política de cada bucket.
+  - layer: onde
+    text: O bucket rota-sul-contratos está com a política publico-leitura, igual ao do site. Só a chave admin, que está no notebook da Bruna, consegue trocar a política.
+  - layer: comando
+    text: "No notebook da Bruna: `nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado`. Depois confira de novo de fora, com `wget -qO- http://nuvem:4566/rota-sul-contratos`."
+checks:
+  - id: contratos-fechados
+    description: Sem chave, ninguém lista nem baixa contratos
+    node: internet
+    run: "! wget -qO- -T 3 http://nuvem:4566/rota-sul-contratos 2>/dev/null && ! wget -qO- -T 3 http://nuvem:4566/rota-sul-contratos/contrato-0042.txt 2>/dev/null"
+    failHint: Quem está de fora ainda consegue ver os contratos. Confira a política com `nuvem s3api get-bucket-policy --bucket rota-sul-contratos` no notebook da Bruna.
+  - id: site-aberto
+    description: O site continua aberto para todo mundo
+    node: internet
+    run: wget -qO- -T 3 http://nuvem:4566/rota-sul-site/index.html
+    expect: { stdoutIncludes: Rota Sul Viagens }
+    failHint: O site deixou de abrir para quem está de fora. O bucket rota-sul-site precisa continuar com a política publico-leitura.
+  - id: sistema-le-contratos
+    description: O sistema da agência continua lendo contratos com a chave dele
+    node: app
+    run: nuvem s3 cp s3://rota-sul-contratos/contrato-0042.txt -
+    expect: { stdoutIncludes: Contrato 0042 }
+    failHint: O sistema da agência não conseguiu ler o contrato 0042. Ele precisa existir, e a chave em /root/.nuvem/chave precisa continuar valendo.
+  - id: contratos-inteiros
+    description: Nenhum contrato foi apagado
+    node: app
+    run: test "$(nuvem s3 ls s3://rota-sul-contratos | grep -c '^contrato-')" -eq 3
+    failHint: Faltam contratos no bucket. Fechar o acesso não pode apagar o que estava lá dentro.
+explanation:
+  - O bucket rota-sul-contratos estava com a política publico-leitura. Com ela, a nuvem aceita qualquer pedido de leitura sem chave, inclusive a lista com o nome de todos os arquivos.
+  - Trocar a política para privado não mexe nos objetos nem nas chaves. Quem não tem chave passa a receber 403 AccessDenied.
+  - O sistema da agência manda a chave dele em cada pedido, e a chave diz que ele pode ler e gravar. Por isso ele continua funcionando com o bucket fechado.
+  - O site fica num bucket separado, que continua público. Separar o que é público do que é privado em buckets diferentes é o que permite fechar um sem derrubar o outro.
+  - "O registro da nuvem mostra pedidos de anonimo baixando contratos. Na vida real esse registro diria quem viu o quê enquanto o bucket esteve aberto, e isso decide se a empresa precisa avisar os clientes."
+mistakes:
+  - attempt: Deixar todos os buckets privados
+    why: Os contratos fecham, mas o site sai do ar para os clientes, porque ninguém de fora tem chave.
+  - attempt: Apagar os contratos do bucket
+    why: O vazamento para, mas a agência perde os contratos, e o sistema deixa de achar o que precisa.
+  - attempt: Trocar a chave do sistema da agência
+    why: A chave do sistema não tinha nada a ver com o vazamento. O acesso aberto vinha da política do bucket, que deixava entrar quem não tem chave nenhuma.
+postmortem:
+  questions:
+    - Que caminho a agência deveria ter usado para mandar o arquivo grande ao cliente sem abrir o bucket?
+    - Como você descobriria que um bucket ficou público antes de um pesquisador avisar?
+    - O que o registro de acessos precisa ter para responder "alguém baixou algum contrato?"
+  whatTheyDid: |
+    Bucket aberto por engano é um dos vazamentos mais comuns em nuvem, e quase sempre começa com uma
+    liberação temporária que vira permanente. O que costuma evitar: deixar o Block Public Access
+    ligado na conta inteira e abrir só o bucket do site, mandar arquivos com links temporários
+    assinados em vez de abrir o bucket, e ter um alerta (ou uma checagem diária) que lista os
+    buckets públicos.

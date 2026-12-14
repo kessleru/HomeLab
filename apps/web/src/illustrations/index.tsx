@@ -406,6 +406,31 @@ export function Corrida(p: Props) {
   );
 }
 
+/** Bucket aberto: os documentos saem do balde direto para o mundo, sem passar por nenhuma chave. */
+export function Bucket(p: Props) {
+  return (
+    <Frame {...p}>
+      {/* balde */}
+      <path d="M46 70h92l-12 92H58z" fill="#fff" />
+      <ellipse cx="92" cy="70" rx="46" ry="10" fill="#fff" />
+      {/* documentos saindo */}
+      <rect x="70" y="36" width="24" height="30" rx="3" fill="#fff" />
+      <path d="M76 46h12M76 53h9" stroke={MUTED} strokeWidth={1.6} />
+      <rect x="98" y="28" width="24" height="30" rx="3" fill="#fff" />
+      <path d="M104 38h12M104 45h9" stroke={MUTED} strokeWidth={1.6} />
+      {/* cadeado aberto */}
+      <rect x="80" y="104" width="24" height="20" rx="4" fill="#fff" />
+      <path d="M86 104v-7a8 8 0 0 1 15-4" />
+      {/* caminho até o mundo */}
+      <Arrow d="M150 74C176 60 200 60 222 76" color="signal" />
+      {/* globo */}
+      <circle cx="252" cy="100" r="40" fill="#fff" />
+      <ellipse cx="252" cy="100" rx="17" ry="40" />
+      <path d="M212 100h80M218 80h68M218 120h68" stroke={MUTED} strokeWidth={1.6} />
+    </Frame>
+  );
+}
+
 const byId: Record<string, (p: Props) => ReactElement> = {
   padaria: Padaria,
   disco: Disco,
@@ -418,6 +443,7 @@ const byId: Record<string, (p: Props) => ReactElement> = {
   servidores: Servidores,
   metadados: Metadados,
   corrida: Corrida,
+  bucket: Bucket,
 };
 
 export function hasIllustration(id: string): boolean {

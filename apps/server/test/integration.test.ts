@@ -100,6 +100,16 @@ const scenarios: Record<string, Scenario> = {
       { node: "dns", run: "(dns-enactor rapido 0 > /dev/null 2>&1 &); (dns-enactor lento 11 > /dev/null 2>&1 &); sleep 2" },
     ],
   },
+  "bucket-publico": {
+    shortcutFailsOn: "site-aberto",
+    // O atalho fecha o site também; a solução começa de um lab novo.
+    shortcutBreaksLab: true,
+    shortcut: [
+      { node: "admin", run: "nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado" },
+      { node: "admin", run: "nuvem s3api put-bucket-policy --bucket rota-sul-site --policy privado" },
+    ],
+    solution: [{ node: "admin", run: "nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado" }],
+  },
   "permissao-negada": {
     shortcutFailsOn: "sem-escrita-para-todos",
     shortcut: [{ node: "app", run: "chmod 777 /srv/loja/uploads" }],

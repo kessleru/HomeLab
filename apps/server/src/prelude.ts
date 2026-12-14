@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 /**
  * Ferramentas instaladas em todo nó antes do setup do caso.
  * Usam só o que o BusyBox do Alpine já traz, então funcionam em qualquer imagem Alpine.
@@ -52,6 +54,17 @@ const welcome = [
   "echo 'Ctrl+C interrompe um comando, Ctrl+L limpa a tela, Tab completa nomes.'",
 ].join("\n");
 
+/**
+ * Ferramentas em arquivos .sh próprios (apps/server/assets), mais fáceis de ler e testar que strings:
+ *   mini-nuvem [porta] [pasta]  → nuvem local parecida com o S3 (buckets, chaves, política pública ou privada)
+ *   nuvem s3 ...                → cliente parecido com o aws cli
+ */
+const ASSETS = ["mini-nuvem-handler", "mini-nuvem", "nuvem"] as const;
+const assetScripts = ASSETS.map((name) => {
+  const body = readFileSync(fileURLToPath(new URL(`../assets/${name}.sh`, import.meta.url)), "utf8").trimEnd();
+  return [`cat > /usr/local/bin/${name} <<'HOMELAB_EOF'`, body, "HOMELAB_EOF", `chmod +x /usr/local/bin/${name}`].join("\n");
+});
+
 export const PRELUDE = [
   "mkdir -p /usr/local/bin",
   "cat > /usr/local/bin/mini-web-handler <<'EOF'",
@@ -61,6 +74,7 @@ export const PRELUDE = [
   miniWeb,
   "EOF",
   "chmod +x /usr/local/bin/mini-web /usr/local/bin/mini-web-handler",
+  ...assetScripts,
   "mkdir -p /etc/profile.d",
   "cat > /etc/profile.d/homelab.sh <<'EOF'",
   welcome,
