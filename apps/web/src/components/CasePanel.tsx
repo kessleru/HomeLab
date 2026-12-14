@@ -111,7 +111,6 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, debrief, 
         openLabel={`Ver ${caseDef.toolbox.length} comandos`}
         defaultOpen={mode === "guiado"}
       >
-        <p className="text-[13px] text-muted">Comandos que servem neste caso. Nem todos são necessários.</p>
         <ul className="mt-2 divide-y divide-line rounded-xl ring-1 ring-line">
           {caseDef.toolbox.map((t) => (
             <li key={t.cmd} className="px-3.5 py-2.5">
@@ -291,7 +290,6 @@ function Postmortem({ caseDef, debrief, guess, onPlayFlow }: PostmortemProps) {
       )}
 
       <h3 className="mt-5 text-[14px] font-medium">Com suas palavras</h3>
-      <p className="mt-0.5 text-[13px] text-muted">Escrever a resposta fixa mais do que reler. Fica só nesta tela.</p>
       <div className="mt-2 space-y-3">
         {caseDef.postmortem.questions.map((q, i) => (
           <label key={i} className="block">

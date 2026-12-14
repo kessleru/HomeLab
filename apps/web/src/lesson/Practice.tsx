@@ -154,7 +154,6 @@ export function PracticeDock({ practice, lesson }: { practice: PracticeState; le
               Ligar a máquina de treino
             </button>
             {practice.error && <p className="mt-3 text-[13px] text-fail">{practice.error}</p>}
-            <p className="mt-3 text-[12.5px] text-muted">Se houver um lab de caso rodando, ele é desligado antes.</p>
           </div>
         </div>
       )}
