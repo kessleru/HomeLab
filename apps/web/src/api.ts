@@ -42,3 +42,8 @@ export function terminalUrl(labId: string, nodeId: string): string {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${location.host}/api/labs/${labId}/nodes/${nodeId}/terminal`;
 }
+
+export function trafficUrl(labId: string): string {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  return `${proto}://${location.host}/api/labs/${labId}/traffic`;
+}

@@ -56,6 +56,8 @@ concept:
     desse tipo de incidente é apagar código morto: na Knight Capital, o código velho ainda
     guardava uma função sem uso desde 2003, e foi ela que disparou.
   links:
+    - title: O que é balanceamento de carga (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/performance/what-is-load-balancing/
     - title: Comunicado da SEC sobre a Knight Capital
       url: https://www.sec.gov/newsroom/press-releases/2013-222
 networks:

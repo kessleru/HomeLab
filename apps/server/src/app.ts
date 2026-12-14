@@ -7,6 +7,7 @@ import type { LoadedSceneExample } from "@homelab/shared/loader";
 import type { Runtime } from "./docker/runtime.js";
 import { LabError, LabManager } from "./labs.js";
 import { attachTerminal } from "./terminal.js";
+import { TrafficHub } from "./traffic.js";
 
 export interface AppDeps {
   cases: Case[];
@@ -17,6 +18,7 @@ export interface AppDeps {
   image: string;
   webDist?: string;
   logger?: boolean;
+  traffic?: TrafficHub;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -96,6 +98,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.post<{ Params: { labId: string; checkId: string } }>("/api/labs/:labId/check/:checkId", async (req) => {
     return deps.labs.checkOne(req.params.labId, req.params.checkId);
+  });
+
+  const traffic = deps.traffic ?? new TrafficHub(deps.runtime, deps.labs);
+  app.get<{ Params: { labId: string } }>("/api/labs/:labId/traffic", { websocket: true }, (socket, req) => {
+    let off: (() => void) | undefined;
+    try {
+      off = traffic.subscribe(req.params.labId, (m) => {
+        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(m));
+      });
+    } catch (err) {
+      socket.send(JSON.stringify({ type: "aviso", text: (err as Error).message }));
+      socket.close(4404, "não encontrado");
+      return;
+    }
+    socket.on("close", () => off?.());
   });
 
   app.get<{ Params: { labId: string; nodeId: string } }>(

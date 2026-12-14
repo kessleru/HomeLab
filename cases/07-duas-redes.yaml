@@ -52,6 +52,10 @@ concept:
     roteadores trocam rotas entre si com protocolos como OSPF e BGP. Na nuvem a ideia é a mesma
     com outro nome: a "route table" de uma VPC na AWS é esta tabela.
   links:
+    - title: O que é roteamento (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/network-layer/what-is-routing/
+    - title: O que é uma sub-rede (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/network-layer/what-is-a-subnet/
     - title: ip-route(8), manual
       url: https://man7.org/linux/man-pages/man8/ip-route.8.html
 flow:

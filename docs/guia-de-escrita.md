@@ -113,6 +113,37 @@ própria máquina. Regras do Diátaxis para tutorial que valem aqui:
   parabéns.
 - O `failHint` diz o que conferir, com o comando. Nada de "tente novamente".
 
+## Referência: o Cloudflare Learning Center
+
+As páginas de aprendizado da Cloudflare (por exemplo "What is DNS?" e a do modelo OSI) são o modelo de explicação
+de conceito deste projeto. Use o jeito delas, não o texto: copiar trechos é proibido, e o link vai em `concept.links`
+para quem quiser ler a original. O que elas fazem e a gente imita:
+
+- **Primeira frase define.** "O DNS transforma nomes em endereços IP." Antes de qualquer história ou exceção.
+- **Uma analogia por peça, e só quando ajuda.** Na página de DNS cada servidor ganha a sua (lista telefônica,
+  bibliotecário, índice da biblioteca). A analogia vem uma vez, numa frase, e depois o texto usa o nome técnico.
+- **O desenho vem logo depois do texto que ele mostra**, com uma legenda curta dizendo o que olhar. Desenho que só
+  enfeita não entra.
+- **Processo é lista numerada.** "Os 8 passos de uma consulta DNS" é mais fácil de seguir que um parágrafo.
+- **Sigla é escrita por extenso na primeira vez**: "ICMP (Internet Control Message Protocol)".
+- **Um exemplo que atravessa a página**, com nomes e números (na página do OSI, um e-mail descendo e subindo as
+  camadas). Aqui: a padaria, o caixa, 10.10.1.10.
+- **Admite a simplificação.** Quando o modelo não bate com a realidade, a página diz ("a internet de hoje não segue
+  o OSI à risca"). A gente faz o mesmo: "na vida real o DHCP entrega essa rota".
+- **Termina no último fato**, sem resumo.
+
+Outras fontes boas no mesmo espírito, para estudar o jeito de explicar e para pôr nos links:
+
+- **MDN** (Mozilla), para web e HTTP: o "Overview of HTTP" mostra o pedido e a resposta como mensagens de texto
+  antes de falar de qualquer detalhe.
+- **AWS "What is"** (aws.amazon.com/what-is e as páginas de cada serviço): definem em uma frase e usam uma analogia
+  por peça (o resolvedor de DNS é um concierge de hotel).
+- **DigitalOcean Community**: tutoriais de Linux e rede que mostram o comando, a saída de verdade e o que ela quer
+  dizer, na ordem em que você digitaria.
+
+Uma diferença: lá os títulos são perguntas ("How does DNS work?"). Aqui o título das páginas de lição diz o assunto,
+porque a pessoa navega por eles numa lista.
+
 ## Frase inteira, sem comer palavra
 
 Este é o vício que mais apareceu nos textos do projeto, e quem lê percebe na hora. Exemplos reais que tivemos de
@@ -298,3 +329,7 @@ Leia o texto em voz alta, inteiro. Depois confira:
 - Corrija-me, [O que é truncamento de texto na redação](https://www.corrijame.com.br/redacao-dissertativa/o-que-e-truncamento-de-texto-na-redacao-e-como-evita-lo)
 - Guias de linguagem simples: [Enap](https://repositorio.enap.gov.br/bitstream/1/5258/1/Guia-para-revisa%CC%83o-de-documentos.pdf),
   [Goiás (Expresso)](https://goias.gov.br/administracao/wp-content/uploads/sites/27/2022/11/DiretrizesDaLinguagemSimplesAplicadaEXPRESSO-2025.07.17.pdf)
+- Cloudflare Learning Center: [What is DNS?](https://www.cloudflare.com/learning/dns/what-is-dns/) e
+  [What is the OSI model?](https://www.cloudflare.com/learning/ddos/glossary/open-systems-interconnection-model-osi/), estudadas pela estrutura
+- [MDN, Overview of HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview); [AWS, What is DNS?](https://aws.amazon.com/route53/what-is-dns/);
+  [DigitalOcean, An Introduction to Networking Terminology](https://www.digitalocean.com/community/tutorials/an-introduction-to-networking-terminology-interfaces-and-protocols)

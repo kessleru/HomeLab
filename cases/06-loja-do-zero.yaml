@@ -50,6 +50,8 @@ concept:
     /var/log/mini-web.log), que é a primeira coisa que se abre quando alguém diz que o site não
     carrega.
   links:
+    - title: O que é uma porta (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/network-layer/what-is-a-computer-port/
     - title: MDN, o que é um servidor web
       url: https://developer.mozilla.org/pt-BR/docs/Learn/Common_questions/Web_mechanics/What_is_a_web_server
 flow:

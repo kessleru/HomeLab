@@ -65,3 +65,26 @@ export interface LabLog {
   /** A subida desse `run` já terminou (deu certo ou falhou). */
   done: boolean;
 }
+
+/** Um pacote que uma máquina do lab recebeu, capturado com tcpdump dentro dela. */
+export interface TrafficEvent {
+  /** Hora da captura, em milissegundos. */
+  t: number;
+  /** Máquina que mandou (pelo endereço MAC). Vazio quando veio de fora do lab (o gateway do Docker). */
+  from: string | null;
+  /** Máquina que recebeu. */
+  to: string;
+  /** Rede por onde o pacote passou. */
+  network: string;
+  proto: "icmp" | "tcp" | "udp" | "dns" | "arp" | "outro";
+  /** Resumo curto para mostrar no fio, como "ping" ou "TCP :80 SYN". */
+  label: string;
+  /** Linha completa em português para o registro. */
+  text: string;
+}
+
+/** Mensagens do WebSocket de tráfego: um pacote, um aviso ou um resumo de pacotes descartados. */
+export type TrafficMessage =
+  | { type: "pacote"; event: TrafficEvent }
+  | { type: "aviso"; text: string }
+  | { type: "descartados"; count: number };

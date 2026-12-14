@@ -3,6 +3,7 @@ import type { CheckResult, Debrief, LabState, PublicCase, PublicLesson } from "@
 import { LessonPlayer } from "../lesson/LessonPlayer";
 import { LabBootLog } from "../components/LabBootLog";
 import {
+  Activity,
   BookOpen,
   ArrowLeft,
   CircleCheck,
@@ -21,6 +22,8 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { api } from "../api";
 import { prefs } from "../lib/labels";
 import { useFlowPlayback, type FlowLogEntry } from "../lib/useFlowPlayback";
+import { useLiveTraffic } from "../lib/useLiveTraffic";
+import { TrafficPanel } from "../components/TrafficPanel";
 import { Topology } from "../components/Topology";
 import { XTerm } from "../components/XTerm";
 import { CasePanel, type Mode } from "../components/CasePanel";
@@ -148,6 +151,8 @@ export function CaseView({ caseId }: { caseId: string }) {
   };
 
   const ready = lab?.status === "pronto";
+  const [trafficOn, setTrafficOn] = useState(false);
+  const traffic = useLiveTraffic(caseDef, ready ? lab!.id : null, trafficOn && ready);
   const flowAvailable = Boolean(caseDef?.flow) && (solved || mode === "guiado");
 
   const toolbar = useMemo(
@@ -172,6 +177,13 @@ export function CaseView({ caseId }: { caseId: string }) {
           )}
           {ready && (
             <>
+              <ToolButton
+                icon={Activity}
+                onClick={() => setTrafficOn((on) => !on)}
+                title={trafficOn ? "Parar de mostrar os pacotes" : "Mostrar nos fios os pacotes que as máquinas trocam de verdade"}
+              >
+                {trafficOn ? "Parar o tráfego" : "Tráfego ao vivo"}
+              </ToolButton>
               <ToolButton icon={SquareTerminal} onClick={openAll} title="Abrir o terminal de todas as máquinas">
                 Abrir todos
               </ToolButton>
@@ -191,7 +203,7 @@ export function CaseView({ caseId }: { caseId: string }) {
         </div>
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [caseDef, flowAvailable, flow.running, flow.play, solved, flowReason, ready, view],
+    [caseDef, flowAvailable, flow.running, flow.play, solved, flowReason, ready, view, trafficOn],
   );
 
   if (loadError) {
@@ -309,11 +321,24 @@ export function CaseView({ caseId }: { caseId: string }) {
               focusTerminal={focusTerminal}
               marks={flow.marks}
               packet={flow.packet}
+              liveDots={traffic.dots}
               onOpenNode={openTerminal}
               onCloseTerminal={closeTerminal}
               onFocusTerminal={setFocusTerminal}
               toolbar={toolbar}
-              overlay={flow.log.length > 0 ? <FlowLog entries={flow.log} title={caseDef.flow!.label} onClose={flow.reset} /> : null}
+              overlay={
+                flow.log.length > 0 ? (
+                  <FlowLog entries={flow.log} title={caseDef.flow!.label} onClose={flow.reset} />
+                ) : trafficOn && ready ? (
+                  <TrafficPanel
+                    log={traffic.log}
+                    warning={traffic.warning}
+                    dropped={traffic.dropped}
+                    nameOf={(id) => caseDef.nodes.find((n) => n.id === id)?.label ?? id}
+                    onClose={() => setTrafficOn(false)}
+                  />
+                ) : null
+              }
             />
           </ReactFlowProvider>
           {!ready && busy !== "subindo" && (

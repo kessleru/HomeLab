@@ -36,6 +36,13 @@ export class FakeRuntime implements Runtime {
     this.execs.push(call);
     return { exitCode: 0, stdout: "", stderr: "", timedOut: false, ...this.onExec(call) };
   }
+  /** Linhas que o execStream entrega, por container. */
+  streamLines: Record<string, string[]> = {};
+  async execStream(container: string, script: string, onLine: (line: string) => void): Promise<() => void> {
+    this.execs.push({ container, script, opts: {} });
+    for (const line of this.streamLines[container] ?? []) onLine(line);
+    return () => undefined;
+  }
   async openShell(): Promise<ShellSession> {
     return { stream: new PassThrough(), resize: async () => undefined };
   }

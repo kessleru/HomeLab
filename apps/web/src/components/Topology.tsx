@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -21,6 +21,7 @@ import { Cloud, Database, Monitor, Router, Server, TerminalSquare, X } from "luc
 import type { PublicCase } from "@homelab/shared";
 import { buildTopology, type DeviceData, type NetworkData } from "../lib/topology";
 import { XTerm } from "./XTerm";
+import type { LiveDot } from "../lib/useLiveTraffic";
 
 const kindIcon = { pc: Monitor, servidor: Server, roteador: Router, nuvem: Cloud, banco: Database } as const;
 
@@ -158,10 +159,37 @@ const TerminalNode = memo(function TerminalNode({ data, selected, width, height 
   );
 });
 
+/** Pacote capturado de verdade correndo pelo cabo; espera `delayMs` antes de sair. */
+function LiveDotView({ dot, path }: { dot: LiveDot; path: string }) {
+  const anim = useRef<SVGAnimateMotionElement>(null);
+  const [shown, setShown] = useState(dot.delayMs === 0);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setShown(true);
+      anim.current?.beginElement();
+    }, dot.delayMs);
+    return () => clearTimeout(t);
+  }, [dot.delayMs]);
+  return (
+    <circle r={4.5} fill={dot.color} stroke="#fff" strokeWidth={1.5} cx={0} cy={0} opacity={shown ? 1 : 0}>
+      <animateMotion
+        ref={anim}
+        begin="indefinite"
+        dur={`${dot.durationMs}ms`}
+        fill="freeze"
+        path={path}
+        keyPoints={dot.reverse ? "1;0" : "0;1"}
+        keyTimes="0;1"
+        calcMode="linear"
+      />
+    </circle>
+  );
+}
+
 /** Cabo de rede: curva neutra; quando o fluxo passa por ele, um pacote corre por cima. */
 function CableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, label }: EdgeProps) {
   const [path, lx, ly] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
-  const d = data as { packet?: PacketState; live?: boolean } | undefined;
+  const d = data as { packet?: PacketState; live?: boolean; dots?: LiveDot[] } | undefined;
   const anim = useRef<SVGAnimateMotionElement>(null);
 
   useEffect(() => {
@@ -176,6 +204,7 @@ function CableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, tar
           {label}
         </text>
       )}
+      {d?.dots?.map((dot) => <LiveDotView key={dot.key} dot={dot} path={path} />)}
       {d?.packet && (
         <circle key={d.packet.key} r={6} fill={d.packet.color} stroke="#fff" strokeWidth={2} cx={0} cy={0}>
           <animateMotion
@@ -214,6 +243,8 @@ export interface TopologyProps {
   focusTerminal: string | null;
   marks: Record<string, FlowMark>;
   packet: PacketState | null;
+  /** Pacotes capturados de verdade, por cabo. */
+  liveDots?: Record<string, LiveDot[]>;
   onOpenNode: (nodeId: string) => void;
   onCloseTerminal: (nodeId: string) => void;
   onFocusTerminal: (nodeId: string) => void;
@@ -222,7 +253,7 @@ export interface TopologyProps {
 }
 
 export function Topology(props: TopologyProps) {
-  const { caseDef, live, labId, canvasTerminals, openTerminals, focusTerminal, marks, packet } = props;
+  const { caseDef, live, labId, canvasTerminals, openTerminals, focusTerminal, marks, packet, liveDots } = props;
   const { onOpenNode, onCloseTerminal, onFocusTerminal } = props;
   const base = useMemo(() => buildTopology(caseDef), [caseDef]);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(
@@ -304,7 +335,7 @@ export function Topology(props: TopologyProps) {
       ...e,
       type: "cable",
       sourceHandle: "net",
-      data: { live, packet: packet?.edgeId === e.id ? packet : undefined },
+      data: { live, packet: packet?.edgeId === e.id ? packet : undefined, dots: liveDots?.[e.id] },
     }));
     const wires: Edge[] = labId
       ? canvasTerminals.map((nodeId) => ({
@@ -316,7 +347,7 @@ export function Topology(props: TopologyProps) {
         }))
       : [];
     return [...cables, ...wires];
-  }, [base, live, packet, canvasTerminals, labId]);
+  }, [base, live, packet, liveDots, canvasTerminals, labId]);
 
   return (
     <ReactFlow

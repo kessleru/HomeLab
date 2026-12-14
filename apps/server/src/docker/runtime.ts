@@ -1,4 +1,5 @@
 import Docker from "dockerode";
+import { createInterface } from "node:readline";
 import { PassThrough, type Duplex } from "node:stream";
 import type { ContainerPlan, NetworkPlan } from "./planner.js";
 
@@ -31,6 +32,8 @@ export interface Runtime {
   createContainer(plan: ContainerPlan): Promise<void>;
   exec(container: string, script: string, opts?: ExecOptions): Promise<ExecResult>;
   openShell(container: string): Promise<ShellSession>;
+  /** Roda um comando longo e entrega cada linha da saída. Devolve a função que para de ler. */
+  execStream(container: string, script: string, onLine: (line: string) => void, onEnd?: () => void): Promise<() => void>;
   isRunning(container: string): Promise<boolean>;
   /** Remove containers e redes com o rótulo indicado (ex.: "homelab-sim.lab=abc123"). */
   removeByLabel(label: string): Promise<void>;
@@ -162,6 +165,38 @@ export class DockerRuntime implements Runtime {
     if (!finished) return { exitCode: -1, stdout, stderr, timedOut: true };
     const info = await exec.inspect();
     return { exitCode: info.ExitCode ?? -1, stdout, stderr, timedOut: false };
+  }
+
+  async execStream(
+    container: string,
+    script: string,
+    onLine: (line: string) => void,
+    onEnd?: () => void,
+  ): Promise<() => void> {
+    const exec = await this.docker.getContainer(container).exec({
+      Cmd: ["sh", "-c", script],
+      AttachStdout: true,
+      AttachStderr: true,
+      Tty: false,
+    });
+    const stream = await exec.start({ hijack: true, stdin: false });
+    const out = new PassThrough();
+    this.docker.modem.demuxStream(stream, out, new PassThrough());
+    const lines = createInterface({ input: out });
+    lines.on("line", onLine);
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      lines.close();
+      onEnd?.();
+    };
+    stream.on("end", end);
+    stream.on("error", end);
+    return () => {
+      stream.destroy();
+      end();
+    };
   }
 
   async openShell(container: string): Promise<ShellSession> {

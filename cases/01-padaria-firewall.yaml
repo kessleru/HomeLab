@@ -61,6 +61,10 @@ concept:
     milissegundos. Muita gente usa DROP na internet, porque entrega menos informação para quem
     fica varrendo portas, e REJECT na rede interna, porque poupa tempo de quem tá depurando.
   links:
+    - title: O que é um firewall (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/security/what-is-a-firewall/
+    - title: O que é uma porta (Cloudflare, em inglês)
+      url: https://www.cloudflare.com/learning/network-layer/what-is-a-computer-port/
     - title: iptables(8), manual
       url: https://man7.org/linux/man-pages/man8/iptables.8.html
 networks:

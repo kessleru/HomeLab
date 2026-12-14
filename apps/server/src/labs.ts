@@ -69,6 +69,17 @@ export class LabManager {
     return this.active;
   }
 
+  /** Containers do lab com as redes e IPs de cada um, para a captura de tráfego. */
+  captureTargets(labId: string): { nodeId: string; container: string; ips: Record<string, string> }[] {
+    const lab = this.get(labId);
+    const netId = new Map(lab.plan.networks.map((n) => [n.name, n.networkId]));
+    return lab.plan.containers.map((c) => ({
+      nodeId: c.nodeId,
+      container: c.name,
+      ips: Object.fromEntries([c.primary, ...c.extra].map((a) => [a.ip, netId.get(a.network) ?? a.network])),
+    }));
+  }
+
   containerFor(labId: string, nodeId: string): string {
     const lab = this.get(labId);
     const c = lab.plan.containers.find((x) => x.nodeId === nodeId);
