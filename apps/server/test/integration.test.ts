@@ -110,6 +110,11 @@ const scenarios: Record<string, Scenario> = {
     ],
     solution: [{ node: "admin", run: "nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado" }],
   },
+  "balanceador-cego": {
+    shortcutFailsOn: "aguenta-a-queda",
+    shortcut: [{ node: "app-3", run: "(mini-web 80 /www > /dev/null 2>&1 &); sleep 1" }],
+    solution: [{ node: "lb", run: "sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf; sleep 3" }],
+  },
   "permissao-negada": {
     shortcutFailsOn: "sem-escrita-para-todos",
     shortcut: [{ node: "app", run: "chmod 777 /srv/loja/uploads" }],

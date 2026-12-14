@@ -58,8 +58,11 @@ const welcome = [
  * Ferramentas em arquivos .sh próprios (apps/server/assets), mais fáceis de ler e testar que strings:
  *   mini-nuvem [porta] [pasta]  → nuvem local parecida com o S3 (buckets, chaves, política pública ou privada)
  *   nuvem s3 ...                → cliente parecido com o aws cli
+ *   mini-lb [porta]             → balanceador de carga em rodízio, configurado em /etc/mini-lb.conf
+ *   mini-lb-saude               → checagem de saúde que o balanceador usa com CHECAGEM=sim
+ *   carga <url> [n]             → faz n pedidos e conta os erros
  */
-const ASSETS = ["mini-nuvem-handler", "mini-nuvem", "nuvem"] as const;
+const ASSETS = ["mini-nuvem-handler", "mini-nuvem", "nuvem", "mini-lb-handler", "mini-lb", "mini-lb-saude", "carga"] as const;
 const assetScripts = ASSETS.map((name) => {
   const body = readFileSync(fileURLToPath(new URL(`../assets/${name}.sh`, import.meta.url)), "utf8").trimEnd();
   return [`cat > /usr/local/bin/${name} <<'HOMELAB_EOF'`, body, "HOMELAB_EOF", `chmod +x /usr/local/bin/${name}`].join("\n");

@@ -431,6 +431,34 @@ export function Bucket(p: Props) {
   );
 }
 
+/** Balanceador repartindo pedidos entre três servidores, e um deles caído recebendo a sua parte mesmo assim. */
+export function Balanceador(p: Props) {
+  const server = (y: number, down = false) => (
+    <g>
+      <rect x="214" y={y} width="72" height="34" rx="6" fill="#fff" stroke={down ? MUTED : INK} strokeDasharray={down ? "5 5" : undefined} />
+      <path d={`M226 ${y + 12}h30M226 ${y + 22}h20`} stroke={MUTED} strokeWidth={1.6} />
+      <circle cx="274" cy={y + 17} r="4" fill={down ? "none" : INK} stroke={down ? MUTED : "none"} />
+    </g>
+  );
+  return (
+    <Frame {...p}>
+      {/* clientes chegando */}
+      <Arrow d="M24 100h50" />
+      {/* balanceador */}
+      <rect x="82" y="74" width="60" height="52" rx="10" fill="#fff" />
+      <path d="M98 92h28M98 100h28M98 108h28" stroke={MUTED} strokeWidth={1.6} />
+      <Arrow d="M150 90C178 70 190 50 208 46" />
+      <Arrow d="M150 100h58" />
+      <Arrow d="M150 110C178 130 190 150 208 154" color="signal" />
+      {server(30)}
+      {server(84)}
+      {server(138, true)}
+      <circle cx="292" cy="138" r="11" fill={SIGNAL} stroke="none" />
+      <path d="M287 133l10 10M297 133l-10 10" stroke="#fff" strokeWidth={2.4} />
+    </Frame>
+  );
+}
+
 const byId: Record<string, (p: Props) => ReactElement> = {
   padaria: Padaria,
   disco: Disco,
@@ -444,6 +472,7 @@ const byId: Record<string, (p: Props) => ReactElement> = {
   metadados: Metadados,
   corrida: Corrida,
   bucket: Bucket,
+  balanceador: Balanceador,
 };
 
 export function hasIllustration(id: string): boolean {
