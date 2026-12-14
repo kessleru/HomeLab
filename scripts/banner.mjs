@@ -1,5 +1,6 @@
-// Gera docs/banner.svg: a palavra HOMELAB surgindo de uma malha de pixels, com animação em CSS
-// (o GitHub roda animação CSS dentro de SVG mostrado como imagem). Usa o mesmo desenho do hero do app.
+// Gera docs/banner.svg e docs/banner-escuro.svg: a palavra HOMELAB surgindo de uma malha de pixels, com animação
+// em CSS (o GitHub roda animação CSS dentro de SVG mostrado como imagem). Usa o mesmo desenho do hero do app.
+// A versão escura é para o tema escuro do GitHub (o README escolhe com <picture> e prefers-color-scheme).
 // Uso: npm run build -w @homelab/shared && node scripts/banner.mjs
 import { writeFileSync } from "node:fs";
 import { pixelWord, seeded } from "../packages/shared/dist/pixel.js";
@@ -7,17 +8,23 @@ import { pixelWord, seeded } from "../packages/shared/dist/pixel.js";
 const word = pixelWord("HOMELAB", { padX: 2, padY: 2, seed: 7 });
 const pitch = 22;
 const size = 20;
+const THEMES = {
+  claro: { file: "banner.svg", bg: [255, 255, 255], ink: [17, 19, 24] },
+  escuro: { file: "banner-escuro.svg", bg: [13, 17, 23], ink: [240, 246, 252] },
+};
+
+for (const theme of Object.values(THEMES)) {
 const rand = seeded(42);
+const shade = (level) => {
+  const t = 0.035 + level * 0.965;
+  const [r, g, b] = theme.bg.map((c, i) => Math.round(c + (theme.ink[i] - c) * t));
+  return `rgb(${r},${g},${b})`;
+};
+
 const W = word.cols * pitch;
 const H = word.rows * pitch;
 
-const shade = (level) => {
-  const t = 0.035 + level * 0.965;
-  const c = Math.round(255 + (17 - 255) * t);
-  const g = Math.round(255 + (19 - 255) * t);
-  const b = Math.round(255 + (24 - 255) * t);
-  return `rgb(${c},${g},${b})`;
-};
+
 
 const rects = [];
 for (const cell of word.cells) {
@@ -51,9 +58,10 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" wid
 @keyframes pisca{0%{opacity:1}50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.w,.c{animation:none;opacity:1}.f{animation:none}}
 </style>
-<rect width="100%" height="100%" fill="#fff"/>
+<rect width="100%" height="100%" fill="rgb(${theme.bg.join(",")})"/>
 ${rects.join("\n")}
 </svg>
 `;
-writeFileSync(new URL("../docs/banner.svg", import.meta.url), svg);
-console.log(`docs/banner.svg: ${W}×${H}, ${word.cells.length} pixels`);
+writeFileSync(new URL(`../docs/${theme.file}`, import.meta.url), svg);
+console.log(`docs/${theme.file}: ${W}×${H}, ${word.cells.length} pixels`);
+}
