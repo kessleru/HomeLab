@@ -48,3 +48,16 @@ export interface HealthInfo {
 export type TerminalClientMessage =
   | { type: "input"; data: string }
   | { type: "resize"; cols: number; rows: number };
+
+/** Uma linha do registro de subida do lab (o "terminal" que aparece enquanto as máquinas sobem). */
+export interface LabLogLine {
+  seq: number;
+  kind: "cmd" | "out" | "info" | "ok" | "erro";
+  text: string;
+}
+
+export interface LabLog {
+  lines: LabLogLine[];
+  /** Último seq conhecido: o cliente pede de novo a partir daqui. */
+  last: number;
+}

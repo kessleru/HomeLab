@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Check, CheckItemResult, CheckResult, LabSpec, LabState } from "@homelab/shared";
+import type { Check, CheckItemResult, CheckResult, LabLog, LabLogLine, LabSpec, LabState } from "@homelab/shared";
 import { LABEL_APP, LABEL_LAB, planLab, type LabPlan } from "./docker/planner.js";
 import type { Runtime } from "./docker/runtime.js";
 import { PRELUDE } from "./prelude.js";
@@ -28,6 +28,18 @@ const SETUP_TIMEOUT_MS = 60_000;
  */
 export class LabManager {
   private active: ActiveLab | undefined;
+  private logLines: LabLogLine[] = [];
+  private logSeq = 0;
+
+  private log(kind: LabLogLine["kind"], text: string): void {
+    this.logLines.push({ seq: ++this.logSeq, kind, text });
+    if (this.logLines.length > 400) this.logLines.shift();
+  }
+
+  /** Linhas do registro de subida depois de `after` (o que já foi mostrado não volta). */
+  logSince(after: number): LabLog {
+    return { lines: this.logLines.filter((l) => l.seq > after), last: this.logSeq };
+  }
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -84,7 +96,13 @@ export class LabManager {
         }
       }
 
-      if (this.active) await this.teardown(this.active.state.id);
+      const t0 = Date.now();
+      this.logLines = [];
+      this.log("info", `Subindo o lab "${caseId}" com ${spec.nodes.length} ${spec.nodes.length === 1 ? "máquina" : "máquinas"}`);
+      if (this.active) {
+        this.log("info", "Derrubando o lab anterior");
+        await this.teardown(this.active.state.id);
+      }
 
       const labId = this.newId();
       const plan = planLab(spec, labId, this.image);
@@ -98,12 +116,23 @@ export class LabManager {
       this.active = { state, plan, spec };
 
       try {
-        for (const net of plan.networks) await this.runtime.createNetwork(net);
-        for (const c of plan.containers) await this.runtime.createContainer(c);
+        for (const net of plan.networks) {
+          this.log("cmd", `docker network create --subnet ${net.subnet} --gateway ${net.gateway} ${net.name}`);
+          await this.runtime.createNetwork(net);
+          this.log("ok", `rede ${net.networkId} pronta (${net.subnet})`);
+        }
         for (const c of plan.containers) {
+          const extra = c.extra.map((a) => ` + ${a.ip}`).join("");
+          this.log("cmd", `docker run -d --name ${c.name} --hostname ${c.hostname} --ip ${c.primary.ip} ${c.image}`);
+          await this.runtime.createContainer(c);
+          this.log("ok", `máquina ${c.nodeId} ligada em ${c.primary.ip}${extra}`);
+        }
+        for (const c of plan.containers) {
+          this.log("info", `[${c.nodeId}] instalando as ferramentas do lab (mini-web)`);
           await this.mustRun(c.name, PRELUDE, `preparar o nó ${c.nodeId}`);
         }
         for (const [i, step] of spec.setup.entries()) {
+          this.log("info", `[${step.node}] preparando o cenário, passo ${i + 1} de ${spec.setup.length}`);
           const container = plan.containers.find((c) => c.nodeId === step.node)!.name;
           if (step.detach) {
             await this.runtime.exec(container, step.run, { detach: true });
@@ -118,11 +147,20 @@ export class LabManager {
             running: await this.runtime.isRunning(c.name),
           })),
         );
+        for (const c of plan.containers) {
+          this.log("cmd", `[${c.nodeId}] ip -4 -o addr`);
+          const r = await this.runtime
+            .exec(c.name, "ip -4 -o addr show 2>/dev/null | awk '$2 != \"lo\" {print $2, $4}'", { timeoutMs: 5000 })
+            .catch(() => undefined);
+          for (const line of (r?.stdout ?? "").trim().split("\n").filter(Boolean)) this.log("out", `  ${line}`);
+        }
         state.status = "pronto";
+        this.log("ok", `Lab pronto em ${((Date.now() - t0) / 1000).toFixed(1).replace(".", ",")} s. Clique numa máquina para abrir o terminal.`);
         return { ...state };
       } catch (err) {
         await this.runtime.removeByLabel(`${LABEL_LAB}=${labId}`).catch(() => undefined);
         this.active = undefined;
+        this.log("erro", err instanceof Error ? err.message : String(err));
         if (err instanceof LabError) throw err;
         throw friendlyDockerError(err as Error, spec);
       }

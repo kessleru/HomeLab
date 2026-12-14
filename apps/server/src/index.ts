@@ -1,5 +1,7 @@
 import { checkCaseLessons, loadCases, loadLessons, loadSceneExamples } from "@homelab/shared/loader";
 import { caseToLabSpec, lessonToLabSpec } from "@homelab/shared";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
 import { config } from "./config.js";
 import { DockerRuntime } from "./docker/runtime.js";
@@ -13,6 +15,8 @@ async function main(): Promise<void> {
   const runtime = new DockerRuntime();
   const specs = [...cases.map(caseToLabSpec), ...lessons.flatMap((l) => lessonToLabSpec(l) ?? [])];
   const labs = new LabManager(runtime, new Map(specs.map((s) => [s.id, s])), config.nodeImage);
+
+  startGuardian();
 
   if ((await runtime.status()) === "ok") {
     // Restos de uma execução anterior que caiu sem limpar.
@@ -63,3 +67,16 @@ main().catch((err: unknown) => {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });
+
+/**
+ * Sobe o guardião em outro grupo de processos: se este servidor morrer sem conseguir limpar
+ * (Ctrl+C no dev, kill -9), ele apaga os containers e redes do Homelab Sim.
+ */
+function startGuardian(): void {
+  if (process.env.HOMELAB_NO_GUARDIAN) return;
+  const script = fileURLToPath(new URL("../guardian.mjs", import.meta.url));
+  const child = spawn(process.execPath, [script], { detached: true, stdio: ["pipe", "ignore", "ignore"] });
+  child.unref();
+  // O pipe fica aberto enquanto este processo viver, mas não impede o Node de sair.
+  (child.stdin as unknown as { unref?: () => void } | null)?.unref?.();
+}

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CheckResult, Debrief, LabState, PublicCase } from "@homelab/shared";
+import type { CheckResult, Debrief, LabState, PublicCase, PublicLesson } from "@homelab/shared";
+import { LessonPlayer } from "../lesson/LessonPlayer";
+import { LabBootLog } from "../components/LabBootLog";
 import {
+  BookOpen,
   ArrowLeft,
   CircleCheck,
   CircleX,
@@ -32,6 +35,13 @@ export function CaseView({ caseId }: { caseId: string }) {
   const [lab, setLab] = useState<LabState | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [labError, setLabError] = useState<string | null>(null);
+  const [lessons, setLessons] = useState<PublicLesson[]>([]);
+  /** Etapa da página: as lições antes do lab ou o lab em si. Quem já abriu o lab deste caso volta direto nele. */
+  const [stage, setStage] = useState<"aprender" | "lab">(() => (prefs.get(`caso:${caseId}:etapa`) === "lab" ? "lab" : "aprender"));
+  const goToStage = (s: "aprender" | "lab") => {
+    prefs.set(`caso:${caseId}:etapa`, s);
+    setStage(s);
+  };
   const [mode, setMode] = useState<Mode>(() => (prefs.get("modo") === "desafio" ? "desafio" : "guiado"));
   const [view, setView] = useState<View>(() => (prefs.get("terminais") === "mosaico" ? "mosaico" : "canvas"));
   const [terminals, setTerminals] = useState<string[]>([]);
@@ -46,7 +56,14 @@ export function CaseView({ caseId }: { caseId: string }) {
   const [otherLab, setOtherLab] = useState<string | null>(null);
 
   useEffect(() => {
-    api.case(caseId).then(setCaseDef).catch((e: Error) => setLoadError(e.message));
+    api
+      .case(caseId)
+      .then((c) => {
+        setCaseDef(c);
+        return Promise.all(c.learn.map((id) => api.lesson(id)));
+      })
+      .then(setLessons)
+      .catch((e: Error) => setLoadError(e.message));
     // Se este caso já estava rodando (ex.: recarregou a página), continua de onde parou.
     api
       .currentLab()
@@ -189,6 +206,34 @@ export function CaseView({ caseId }: { caseId: string }) {
   }
   if (!caseDef) return <p className="px-6 py-16 text-sm text-muted">Carregando o caso…</p>;
 
+  if (stage === "aprender" && caseDef.learn.length > 0) {
+    if (lessons.length < caseDef.learn.length) return <p className="px-6 py-16 text-sm text-muted">Carregando as lições…</p>;
+    return (
+      <LessonPlayer
+        lessons={lessons}
+        progressKey={`caso:${caseDef.id}`}
+        header={
+          <div className="mb-5 px-2">
+            <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              Casos
+            </a>
+            <p className="mt-3 text-[12.5px] text-muted">Antes do lab</p>
+            <p className="text-[15px] font-semibold leading-snug">{caseDef.title}</p>
+            <button
+              type="button"
+              onClick={() => goToStage("lab")}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-ink/80 ring-1 ring-line transition hover:bg-paper"
+            >
+              Já sei isso, ir para o lab
+            </button>
+          </div>
+        }
+        finish={{ label: "Ir para o lab", onClick: () => goToStage("lab") }}
+      />
+    );
+  }
+
   const labelOf = (id: string) => caseDef.nodes.find((n) => n.id === id)?.label ?? id;
   const ipOf = (id: string) => caseDef.nodes.find((n) => n.id === id)?.interfaces[0]?.ip ?? "";
   const mosaic = view === "mosaico" && ready && terminals.length > 0;
@@ -207,6 +252,11 @@ export function CaseView({ caseId }: { caseId: string }) {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {caseDef.learn.length > 0 && (
+              <ToolButton icon={BookOpen} onClick={() => goToStage("aprender")} title="Voltar para as lições deste caso">
+                Lições
+              </ToolButton>
+            )}
             <Segmented
               label="Modo"
               value={mode}
@@ -277,11 +327,8 @@ export function CaseView({ caseId }: { caseId: string }) {
             </div>
           )}
           {busy === "subindo" && (
-            <div className="absolute inset-0 grid place-items-center bg-bench/60 backdrop-blur-[2px]">
-              <p className="flex items-center gap-2 rounded-full bg-paper px-4 py-2 text-[13.5px] shadow-card ring-1 ring-line">
-                <LoaderCircle className="size-4 animate-spin text-signal" aria-hidden="true" />
-                Criando redes e máquinas de verdade…
-              </p>
+            <div className="absolute inset-0 grid place-items-center bg-bench/70 p-6 backdrop-blur-[2px]">
+              <LabBootLog active className="w-full max-w-2xl" />
             </div>
           )}
         </div>

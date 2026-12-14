@@ -123,8 +123,10 @@ export function SceneView({ scene, caption, startAtEnd = false }: Props) {
     const pos = progress * reach;
     const i = Math.min(Math.floor(pos), segs - 1);
     const f = pos - i;
-    const a = pts[i]!;
-    const b = pts[i + 1]!;
+    // Cada trecho vai da borda de uma caixa até a borda da outra: o pacote nunca para em cima do
+    // nome da máquina, e "atravessa" a caixa quando passa por ela.
+    const a = edgePoint(pts[i]!, pts[i + 1]!);
+    const b = edgePoint(pts[i + 1]!, pts[i]!);
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, done: progress >= 1 };
   }, [state, progress]);
 

@@ -3,6 +3,7 @@ import { CircleCheck, LoaderCircle, Play, Power, SquareTerminal } from "lucide-r
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { XTerm } from "../components/XTerm";
+import { LabBootLog } from "../components/LabBootLog";
 import { Inline, Md } from "../lib/md";
 
 /**
@@ -132,6 +133,10 @@ export function PracticeDock({ practice, lesson }: { practice: PracticeState; le
             <XTerm key={`${practice.lab.id}-${node}`} labId={practice.lab.id} nodeId={node} />
           </div>
         </div>
+      ) : practice.status === "ligando" ? (
+        <div className="flex flex-1 flex-col justify-center p-3">
+          <LabBootLog active />
+        </div>
       ) : (
         <div className="grid flex-1 place-items-center px-8 text-center">
           <div>
@@ -143,15 +148,10 @@ export function PracticeDock({ practice, lesson }: { practice: PracticeState; le
             <button
               type="button"
               onClick={practice.start}
-              disabled={practice.status === "ligando"}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-medium text-white transition hover:bg-ink/90 disabled:opacity-70"
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-medium text-white transition hover:bg-ink/90"
             >
-              {practice.status === "ligando" ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Play className="size-4" aria-hidden="true" />
-              )}
-              {practice.status === "ligando" ? "Ligando..." : "Ligar a máquina de treino"}
+              <Play className="size-4" aria-hidden="true" />
+              Ligar a máquina de treino
             </button>
             {practice.error && <p className="mt-3 text-[13px] text-fail">{practice.error}</p>}
             <p className="mt-3 text-[12.5px] text-muted">Se houver um lab de caso rodando, ele é desligado antes.</p>

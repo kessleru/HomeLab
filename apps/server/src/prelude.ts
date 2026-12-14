@@ -44,6 +44,14 @@ const miniWeb = [
   'MINI_WEB_ROOT="${2:-/www}" MINI_WEB_PORT="${1:-80}" exec nc -lk -p "${1:-80}" -e /usr/local/bin/mini-web-handler',
 ].join("\n");
 
+/** Boas-vindas no terminal de cada máquina: nome e IPs, para a pessoa saber onde está. */
+const welcome = [
+  "[ -t 1 ] || return 0 2>/dev/null",
+  "ips=$(ip -4 -o addr show 2>/dev/null | awk '$2 != \"lo\" {printf \"%s  \", $4}')",
+  "printf '\\033[1;34m%s\\033[0m  %s\\n' \"$(hostname)\" \"$ips\"",
+  "echo 'Ctrl+C interrompe um comando, Ctrl+L limpa a tela, Tab completa nomes.'",
+].join("\n");
+
 export const PRELUDE = [
   "mkdir -p /usr/local/bin",
   "cat > /usr/local/bin/mini-web-handler <<'EOF'",
@@ -53,4 +61,8 @@ export const PRELUDE = [
   miniWeb,
   "EOF",
   "chmod +x /usr/local/bin/mini-web /usr/local/bin/mini-web-handler",
+  "mkdir -p /etc/profile.d",
+  "cat > /etc/profile.d/homelab.sh <<'EOF'",
+  welcome,
+  "EOF",
 ].join("\n");

@@ -71,6 +71,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   app.get("/api/scene-examples", async () => deps.sceneExamples ?? []);
 
+  app.get<{ Querystring: { after?: string } }>("/api/labs/log", async (req) => deps.labs.logSince(Number(req.query.after ?? 0)));
+
   app.get("/api/labs/current", async (_req, reply) => {
     const lab = deps.labs.current();
     if (!lab) return reply.status(204).send();
