@@ -54,7 +54,7 @@ pages:
               packet: { path: [f, a], label: lê 41 }
             - say: Antes de A gravar, o processo B também lê 41.
               packet: { path: [f, b], label: lê 41 }
-            - say: A grava 42, e logo depois B grava 42 por cima. Duas visitas viraram uma.
+            - say: A grava 42, e logo depois B grava 42 por cima, então duas visitas contaram como uma.
               packet: { path: [b, f], label: grava 42 }
               set: [{ id: f, sub: "42 (devia ser 43)", tone: erro }]
 

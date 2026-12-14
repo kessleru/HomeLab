@@ -115,7 +115,7 @@ hints:
   - layer: onde
     text: O bucket rota-sul-contratos está com a política publico-leitura, igual ao do site. Só a chave admin, que está no notebook da Bruna, consegue trocar a política.
   - layer: comando
-    text: "No notebook da Bruna: `nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado`. Depois confira de novo de fora, com `wget -qO- http://nuvem:4566/rota-sul-contratos`."
+    text: "Rode no notebook da Bruna `nuvem s3api put-bucket-policy --bucket rota-sul-contratos --policy privado`. Depois confira de novo de fora, com `wget -qO- http://nuvem:4566/rota-sul-contratos`."
 checks:
   - id: contratos-fechados
     description: Sem chave, ninguém lista nem baixa contratos
@@ -138,7 +138,7 @@ checks:
     description: Nenhum contrato foi apagado
     node: app
     run: test "$(nuvem s3 ls s3://rota-sul-contratos | grep -c '^contrato-')" -eq 3
-    failHint: Faltam contratos no bucket. Fechar o acesso não pode apagar o que estava lá dentro.
+    failHint: Sumiram contratos do bucket, e fechar o acesso não pode apagar o que estava lá dentro.
 explanation:
   - O bucket rota-sul-contratos estava com a política publico-leitura. Com ela, a nuvem aceita qualquer pedido de leitura sem chave, inclusive a lista com o nome de todos os arquivos.
   - Trocar a política para privado não mexe nos objetos nem nas chaves. Quem não tem chave passa a receber 403 AccessDenied.

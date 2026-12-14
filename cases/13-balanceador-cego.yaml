@@ -121,18 +121,18 @@ setup:
     run: sleep 1; carga http://10.70.1.10/ 6 > /dev/null 2>&1; true
 hints:
   - layer: metodo
-    text: Meça antes de mexer. Rode a carga no cliente, veja no registro do balanceador quais pedidos falharam e para qual servidor eles foram, e depois descubra por que o balanceador continua escolhendo esse servidor.
+    text: Antes de mexer, rode a carga no cliente, veja no registro do balanceador quais pedidos falharam e para qual servidor eles foram, e depois descubra por que o balanceador continua escolhendo esse servidor.
   - layer: onde
-    text: Os erros vão todos para o 10.70.1.13. A checagem de saúde está rodando e já sabe que o app-3 não responde (veja /var/lib/mini-lb/saudaveis), mas o /etc/mini-lb.conf está com CHECAGEM=nao, então o balanceador ignora o que ela descobriu.
+    text: Todos os pedidos com erro foram para o 10.70.1.13. A checagem de saúde está rodando e já sabe que o app-3 não responde (veja /var/lib/mini-lb/saudaveis), mas o /etc/mini-lb.conf está com CHECAGEM=nao, então o balanceador ignora o que ela descobriu.
   - layer: comando
-    text: "No balanceador: `sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf`. O balanceador relê o arquivo a cada pedido, então não precisa reiniciar. Depois rode a carga de novo no cliente."
+    text: "Rode `sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf` no balanceador. Ele relê o arquivo a cada pedido, então não precisa reiniciar. Depois rode a carga de novo no cliente."
 checks:
   - id: carga-sem-erro
     description: 30 pedidos seguidos, nenhum erro
     node: cliente
     run: carga http://10.70.1.10/ 30
     timeoutSec: 60
-    failHint: Ainda tem pedido com erro. Veja no balanceador, com `tail -n 15 /var/log/mini-lb.log`, para qual servidor os pedidos com 502 foram.
+    failHint: A carga ainda terminou com pedidos com erro. Veja no balanceador, com `tail -n 15 /var/log/mini-lb.log`, para qual servidor os pedidos com 502 foram.
   - id: derruba-app-2
     description: Derrubei o site do app-2 de propósito, para testar a próxima queda
     node: app-2
@@ -171,7 +171,7 @@ mistakes:
   - attempt: Tirar o 10.70.1.13 da lista SERVIDORES
     why: Funciona até a próxima queda de outro servidor, e quando o app-3 voltar alguém precisa lembrar de pôr ele de novo na lista. A checagem de saúde faz essas duas coisas sozinha.
   - attempt: Desligar o mini-lb-saude porque "não está sendo usado"
-    why: Ele é quem descobre quem está vivo. Com CHECAGEM=sim e a checagem parada, a lista de saudáveis congela e o balanceador passa a mandar pedido para quem caiu depois.
+    why: É a checagem que descobre quem está vivo, então com CHECAGEM=sim e a checagem parada, a lista de saudáveis congela e o balanceador passa a mandar pedido para quem caiu depois.
 postmortem:
   questions:
     - Por que ter três servidores não bastou para o site aguentar a queda de um?
