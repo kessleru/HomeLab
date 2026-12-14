@@ -1,0 +1,19 @@
+id: falha
+title: Um pacote que não chega
+about: "fail: true faz o pacote parar antes da última peça e ganhar um X. marks põe uma etiqueta em cima de uma peça só naquele passo."
+scene:
+  height: 230
+  nodes:
+    - { id: cliente, kind: pc, label: Cliente, sub: 10.0.0.5, x: 110, y: 120 }
+    - { id: fw, kind: firewall, label: Firewall, x: 320, y: 120, w: 120 }
+    - { id: web, kind: servidor, label: Web, sub: "10.0.1.10:80", x: 530, y: 120 }
+  links:
+    - { from: cliente, to: fw }
+    - { from: fw, to: web }
+  steps:
+    - say: O cliente tenta abrir o site.
+      packet: { path: [cliente, fw, web], fail: true }
+      marks: [{ on: fw, text: DROP na porta 80, tone: erro }]
+    - say: Depois de apagar a regra errada, o pedido atravessa.
+      packet: { path: [cliente, fw, web] }
+      marks: [{ on: web, text: 200 OK, tone: ok }]

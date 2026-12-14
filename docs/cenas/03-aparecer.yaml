@@ -1,0 +1,21 @@
+id: aparecer
+title: Peças que aparecem e mudam
+about: "hidden esconde peças no começo; show mostra a partir de um passo. set troca o texto ou o tom de uma peça e o efeito continua nos passos seguintes."
+scene:
+  height: 240
+  nodes:
+    - { id: proc, kind: processo, label: relatorio-debug, x: 120, y: 120, w: 170 }
+    - { id: log, kind: arquivo, label: debug.log, sub: 2 MB, x: 330, y: 120, w: 140 }
+    - { id: disco, kind: disco, label: /var/log, sub: 12% usado, x: 530, y: 120, w: 150 }
+  links:
+    - { from: proc, to: log }
+    - { from: log, to: disco }
+  hidden: [log]
+  steps:
+    - say: Um processo começa a rodar.
+    - say: Ele cria um arquivo de log e escreve sem parar.
+      show: [log]
+      packet: { path: [proc, log], label: linha }
+    - say: O arquivo cresce e o disco vai enchendo.
+      set: [{ id: log, sub: 15 MB }, { id: disco, sub: 100% usado, tone: erro }]
+      marks: [{ on: disco, text: No space left on device, tone: erro }]

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import { loadCases } from "@homelab/shared/loader";
-import type { Case } from "@homelab/shared";
+import { caseToLabSpec, type LabSpec } from "@homelab/shared";
 import { LabManager } from "../src/labs.js";
 import { planLab } from "../src/docker/planner.js";
 import { PRELUDE } from "../src/prelude.js";
@@ -10,13 +10,13 @@ import { FakeRuntime } from "./fake-runtime.js";
 const casesDir = fileURLToPath(new URL("../../../cases", import.meta.url));
 const IMAGE = "homelab-sim/node:1";
 
-let cases: Map<string, Case>;
+let cases: Map<string, LabSpec>;
 let runtime: FakeRuntime;
 let labs: LabManager;
 let counter: number;
 
 beforeEach(async () => {
-  cases = new Map((await loadCases(casesDir)).map((c) => [c.id, c]));
+  cases = new Map((await loadCases(casesDir)).map((c) => [c.id, caseToLabSpec(c)]));
   runtime = new FakeRuntime();
   counter = 0;
   labs = new LabManager(runtime, cases, IMAGE, () => `lab${++counter}`);

@@ -11,14 +11,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import Docker from "dockerode";
-import { loadCases } from "@homelab/shared/loader";
-import type { Case } from "@homelab/shared";
+import { loadCases, loadLessons } from "@homelab/shared/loader";
+import { caseToLabSpec, lessonToLabSpec, practiceLabId, type LabSpec, type Lesson } from "@homelab/shared";
 import { DockerRuntime } from "../src/docker/runtime.js";
 import { LabManager } from "../src/labs.js";
 
 const enabled = process.env.DOCKER_IT === "1";
 const image = process.env.HOMELAB_IT_IMAGE ?? "alpine:3.20";
 const casesDir = fileURLToPath(new URL("../../../cases", import.meta.url));
+const lessonsDir = fileURLToPath(new URL("../../../lessons", import.meta.url));
 
 interface Scenario {
   needsIptables?: boolean;
@@ -165,15 +166,34 @@ const scenarios: Record<string, Scenario> = {
   },
 };
 
+/**
+ * Prática das lições: para cada bloco try, o comando que a pessoa rodaria.
+ * O teste confere que cada try falha no começo e passa depois desse comando.
+ */
+const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: string }>>> = {
+  "ip-e-rede": {
+    "pedir-pagina": [{ node: "caixa", run: "wget -qO- http://10.10.1.20/" }],
+    "ver-sem-caminho": [{ node: "caixa", run: "ip route > /tmp/rotas.txt" }],
+    "segundo-ip": [{ node: "caixa", run: "ip addr add 10.10.1.50/24 dev eth0" }],
+  },
+};
+
 describe.runIf(enabled)("casos com Docker de verdade", () => {
   const runtime = new DockerRuntime();
   const docker = new Docker();
-  let cases: Map<string, Case>;
+  let cases: Map<string, LabSpec>;
+  let lessons: Lesson[] = [];
   let labs: LabManager;
 
   beforeAll(async () => {
-    cases = new Map((await loadCases(casesDir)).map((c) => [c.id, c]));
-    labs = new LabManager(runtime, cases, image);
+    cases = new Map((await loadCases(casesDir)).map((c) => [c.id, caseToLabSpec(c)]));
+    lessons = await loadLessons(lessonsDir);
+    const specs = new Map(cases);
+    for (const l of lessons) {
+      const spec = lessonToLabSpec(l);
+      if (spec) specs.set(spec.id, spec);
+    }
+    labs = new LabManager(runtime, specs, image);
     await labs.cleanupAll();
   });
 
@@ -237,6 +257,30 @@ describe.runIf(enabled)("casos com Docker de verdade", () => {
     await labs.destroy(lab.id);
     await expectNothingLeft();
   }, 60_000);
+
+  it("toda lição com prática tem solução para cada try", () => {
+    for (const l of lessons) {
+      const spec = lessonToLabSpec(l);
+      if (!spec) continue;
+      expect(Object.keys(lessonSolutions[l.id] ?? {}).sort(), l.id).toEqual(spec.checks.map((c) => c.id).sort());
+    }
+  });
+
+  for (const [lessonId, tries] of Object.entries(lessonSolutions)) {
+    it(`lição ${lessonId}: cada prática falha antes e passa depois do comando`, async () => {
+      const lab = await labs.start(practiceLabId(lessonId));
+      expect(lab.status).toBe("pronto");
+      for (const [tryId, steps] of Object.entries(tries)) {
+        const before = await labs.checkOne(lab.id, tryId);
+        expect(before.passed, `${tryId} já começa resolvido`).toBe(false);
+        for (const s of steps) await runtime.exec(labs.containerFor(lab.id, s.node), s.run, { timeoutMs: 30_000 });
+        const after = await labs.checkOne(lab.id, tryId);
+        expect(after, tryId).toMatchObject({ passed: true });
+      }
+      await labs.destroy(lab.id);
+      await expectNothingLeft();
+    }, 120_000);
+  }
 
   async function solveFresh(caseId: string, sc: Scenario): Promise<void> {
     const lab = await labs.start(caseId);

@@ -1,4 +1,4 @@
-import { gatewayFor, type Case } from "@homelab/shared";
+import { gatewayFor, type LabSpec } from "@homelab/shared";
 
 export const LABEL_APP = "homelab-sim";
 export const LABEL_LAB = "homelab-sim.lab";
@@ -52,7 +52,7 @@ export function tmpfsOptions(tmpfs: Record<string, string>): Record<string, stri
 }
 
 /** Transforma um caso num plano de redes e containers. Função pura: fácil de testar. */
-export function planLab(c: Case, labId: string, defaultImage: string): LabPlan {
+export function planLab(c: Pick<LabSpec, "id" | "networks" | "nodes">, labId: string, defaultImage: string): LabPlan {
   const base = { [LABEL_APP]: "1", [LABEL_LAB]: labId, "homelab-sim.case": c.id };
 
   const networks: NetworkPlan[] = c.networks.map((n) => ({

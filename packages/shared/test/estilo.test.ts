@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * Olha os casos, a interface, as mensagens do servidor e o README.
  */
 const ROOT = join(__dirname, "../../..");
-const TARGETS = ["cases", "apps/web/src", "apps/server/src", "README.md"];
+const TARGETS = ["cases", "lessons", "apps/web/src", "apps/server/src", "README.md"];
 
 const BANNED: [RegExp, string][] = [
   [/—/, "travessão: troque por vírgula, ponto, dois-pontos ou parênteses"],
@@ -30,6 +30,11 @@ const BANNED: [RegExp, string][] = [
   [/desempenha um papel/i, "frase pronta"],
   [/^\s*além disso,/im, "conectivo de esteira no começo da frase"],
   [/\b(ademais|outrossim|por conseguinte)\b/i, "conectivo formal demais"],
+  [/\bneste? (lição|seção|caso|capítulo),? (você )?(vai|vamos|iremos)\b/i, "texto sobre o texto; diga a coisa"],
+  [/\bvamos (explorar|entender|ver juntos|aprender)\b/i, "anúncio em vez de conteúdo"],
+  [/\bnão é (só|apenas)?\s*[^.,]{1,40}\. É\b/, "fórmula \"não é X. É Y\""],
+  [/\b(seamless|alavancar|potencializar|ecossistema robusto|de ponta)\b/i, "palavra de marketing"],
+  [/\bem outras palavras\b/i, "repetição anunciada; diga uma vez"],
 ];
 
 function files(path: string): string[] {
@@ -61,5 +66,23 @@ describe("estilo dos textos", () => {
       });
     }
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("não repete a mesma frase em lugares diferentes", () => {
+    // Frase longa idêntica em dois lugares quase sempre é texto colado sem revisão.
+    const seen = new Map<string, string>();
+    const repeated: string[] = [];
+    for (const file of all.filter((f) => /\.ya?ml$/.test(f))) {
+      const text = readFileSync(file, "utf8").replace(/^\s*(run|cmd|url|id|node):.*$/gm, "");
+      for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+        const s = sentence.replace(/\s+/g, " ").replace(/^[-\s|>]+/, "").trim();
+        if (s.split(" ").length < 9 || /[$`{}=]/.test(s)) continue;
+        const where = relative(ROOT, file);
+        const prev = seen.get(s);
+        if (prev && prev !== where) repeated.push(`"${s.slice(0, 80)}..." em ${prev} e ${where}`);
+        else seen.set(s, where);
+      }
+    }
+    expect(repeated, repeated.join("\n")).toEqual([]);
   });
 });

@@ -1,0 +1,213 @@
+id: ip-e-rede
+title: Endereço IP, rede e máscara
+area: redes
+level: iniciante
+minutes: 15
+summary: Ler um endereço como 10.10.1.10/24, saber quais máquinas estão na mesma rede e ver isso no terminal.
+practice:
+  networks:
+    - { id: loja, label: Rede da loja, subnet: 10.10.1.0/24 }
+    - { id: estoque, label: Rede do estoque, subnet: 10.10.2.0/24 }
+  nodes:
+    - id: caixa
+      label: PC do caixa
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: loja, ip: 10.10.1.10 }]
+    - id: servidor
+      label: Servidor da loja
+      kind: servidor
+      position: { x: 300, y: 0 }
+      interfaces: [{ network: loja, ip: 10.10.1.20 }]
+    - id: estoque
+      label: PC do estoque
+      kind: pc
+      position: { x: 600, y: 0 }
+      interfaces: [{ network: estoque, ip: 10.10.2.30 }]
+  setup:
+    - node: caixa
+      run: ip route del default 2>/dev/null; true
+    - node: servidor
+      run: |
+        mkdir -p /www
+        echo '<h1>Servidor da loja</h1>' > /www/index.html
+    - node: servidor
+      detach: true
+      run: mini-web 80 /www
+pages:
+  - title: Cada máquina tem um endereço
+    blocks:
+      - type: text
+        md: |
+          Quando o PC do caixa pede a página de preços ao servidor da loja, o pedido sai da placa de rede com dois
+          endereços escritos nele: de onde veio e para onde vai. Esses endereços são os **IPs**.
+
+          Um IPv4 tem quatro números de 0 a 255 separados por ponto, como `10.10.1.10`. Por baixo são 32 bits, mas
+          ninguém escreve 32 zeros e uns; os quatro números são só um jeito de ler esses bits em pedaços de 8.
+      - type: scene
+        caption: Um pedido dentro da mesma rede
+        scene:
+          height: 250
+          zones:
+            - { id: rede, label: "Rede da loja  10.10.1.0/24", x: 40, y: 40, w: 560, h: 170 }
+          nodes:
+            - { id: caixa, kind: pc, label: PC do caixa, sub: 10.10.1.10, x: 160, y: 130, w: 150 }
+            - { id: servidor, kind: servidor, label: Servidor, sub: 10.10.1.20, x: 480, y: 130, w: 150 }
+          links:
+            - { from: caixa, to: servidor }
+          steps:
+            - say: Duas máquinas na mesma rede. Cada uma tem o seu IP, e nenhum se repete dentro da rede.
+              focus: [caixa, servidor]
+            - say: "O caixa manda um pedido. No pacote vai escrito: de `10.10.1.10` para `10.10.1.20`."
+              packet: { path: [caixa, servidor], label: ".10 → .20" }
+            - say: "A resposta volta com os endereços trocados: de `10.10.1.20` para `10.10.1.10`."
+              packet: { path: [servidor, caixa], label: ".20 → .10" }
+      - type: text
+        md: |
+          Para ver o IP de uma máquina Linux, o comando é `ip addr` (ou `ip -br addr`, que mostra uma placa por linha).
+          A saída abaixo é do PC do caixa da máquina de treino:
+      - type: terminal
+        host: caixa
+        lines:
+          - cmd: ip -br addr
+          - out: |
+              lo               UNKNOWN        127.0.0.1/8
+              eth0@if31        UP             10.10.1.10/24
+      - type: text
+        md: |
+          São duas placas. `lo` é a placa de mentira que toda máquina tem para falar com ela mesma: `127.0.0.1` sempre
+          quer dizer "esta máquina". `eth0` é a placa ligada na rede da loja, com o IP `10.10.1.10`. O `/24` no fim
+          é a máscara, e ela é o assunto da próxima página.
+      - type: try
+        id: pedir-pagina
+        task: |
+          No terminal do **PC do caixa**, peça a página do servidor pelo IP dele: `wget -qO- http://10.10.1.20/`.
+          O `-q` tira as mensagens de progresso e o `-O-` mostra a página na tela em vez de salvar num arquivo.
+        node: servidor
+        run: grep -q 'GET / ' /var/log/mini-web.log
+        expect: {}
+        failHint: O servidor ainda não recebeu nenhum pedido. Confira se você está no terminal do PC do caixa e se o IP está certo.
+        done: O pedido saiu do caixa (10.10.1.10), chegou no servidor (10.10.1.20) e ficou anotado no log dele.
+
+  - title: A máscara separa a rede da máquina
+    blocks:
+      - type: text
+        md: |
+          Um IP tem duas partes. O começo diz **em que rede** a máquina está e o fim diz **qual máquina** dentro dessa
+          rede. A máscara é quem diz onde fica o corte.
+
+          Em `10.10.1.10/24`, o `/24` quer dizer que os primeiros 24 bits são da rede. 24 bits são os três primeiros
+          números, então a rede é `10.10.1` e a máquina é o `10` do fim. Arraste a barra abaixo e veja o corte andar.
+      - type: widget
+        widget: mascara
+        caption: Cada quadrado é um bit do IP 10.20.30.40. Os azuis são a parte da rede.
+      - type: text
+        md: |
+          A mesma máscara aparece escrita de dois jeitos. `/24` é a forma curta (conta quantos bits são da rede).
+          `255.255.255.0` é a forma antiga, com um número por pedaço: 255 é um pedaço inteiro de rede, 0 é um pedaço
+          inteiro de máquina. Configuração de roteador e de Windows ainda pede a forma antiga; o Linux e a nuvem usam a curta.
+      - type: table
+        head: [Máscara, Forma antiga, Endereços na rede, Onde aparece]
+        rows:
+          - ["`/24`", "`255.255.255.0`", "256", "rede de casa, de escritório pequeno"]
+          - ["`/16`", "`255.255.0.0`", "65.536", "rede inteira de uma VPC na nuvem"]
+          - ["`/28`", "`255.255.255.240`", "16", "sub-rede pequena, menor que a AWS aceita"]
+          - ["`/32`", "`255.255.255.255`", "1", "regra de firewall para um IP só"]
+
+  - title: Mesma rede ou outra rede
+    blocks:
+      - type: text
+        md: |
+          Antes de mandar qualquer pacote, a máquina faz uma conta: aplica a máscara no próprio IP e no IP de destino.
+          Se a parte da rede der igual, o destino está **na mesma rede** e o pacote vai direto pelo fio. Se der
+          diferente, ela precisa de alguém que saiba levar o pacote para outra rede, o **gateway** (é o assunto da
+          lição de rotas).
+
+          Com `/24`, a conta fica fácil de fazer de cabeça: os três primeiros números iguais, mesma rede.
+      - type: table
+        head: [De, Para, Mesma rede?]
+        rows:
+          - ["`10.10.1.10/24`", "`10.10.1.20`", "Sim. Os dois começam com `10.10.1`"]
+          - ["`10.10.1.10/24`", "`10.10.2.30`", "Não. `10.10.1` e `10.10.2` são redes diferentes"]
+          - ["`10.10.1.10/16`", "`10.10.2.30`", "Sim. Com `/16` só os dois primeiros números contam: `10.10`"]
+      - type: scene
+        caption: O caixa tenta falar com o estoque
+        scene:
+          height: 270
+          zones:
+            - { id: loja, label: "Loja  10.10.1.0/24", x: 30, y: 40, w: 280, h: 190 }
+            - { id: estoque, label: "Estoque  10.10.2.0/24", x: 340, y: 40, w: 280, h: 190 }
+          nodes:
+            - { id: caixa, kind: pc, label: PC do caixa, sub: 10.10.1.10, x: 170, y: 140, w: 150 }
+            - { id: pcestoque, kind: pc, label: PC do estoque, sub: 10.10.2.30, x: 480, y: 140, w: 150 }
+          links:
+            - { from: caixa, to: pcestoque, style: tracejado }
+          steps:
+            - say: "O caixa quer falar com `10.10.2.30`. Ele aplica a máscara /24: a rede de destino é `10.10.2`, a dele é `10.10.1`."
+              marks: [{ on: caixa, text: "10.10.1 ≠ 10.10.2", tone: info }]
+            - say: Redes diferentes e nenhum gateway configurado. O pacote nem sai da placa, e o ping responde na hora "Network is unreachable".
+              packet: { path: [caixa, pcestoque], fail: true }
+              marks: [{ on: caixa, text: Network is unreachable, tone: erro }]
+      - type: terminal
+        host: caixa
+        lines:
+          - cmd: ping -c 2 10.10.1.20
+          - out: |
+              PING 10.10.1.20 (10.10.1.20) 56(84) bytes of data.
+              64 bytes from 10.10.1.20: icmp_seq=1 ttl=64 time=0.094 ms
+              64 bytes from 10.10.1.20: icmp_seq=2 ttl=64 time=0.071 ms
+
+              --- 10.10.1.20 ping statistics ---
+              2 packets transmitted, 2 received, 0% packet loss, time 1032ms
+          - cmd: ping -c 2 10.10.2.30
+          - out: "ping: connect: Network is unreachable"
+      - type: note
+        tone: na-pratica
+        md: |
+          "Network is unreachable" aparece na hora, sem esperar, porque a máquina decidiu sozinha que não tem caminho.
+          Quando o ping fica esperando e termina com "100% packet loss", o caminho existia e alguém no meio
+          (um firewall, uma máquina desligada) não respondeu. São problemas diferentes, e a diferença no tempo já conta qual é.
+      - type: try
+        id: ver-sem-caminho
+        task: |
+          No **PC do caixa**, rode `ip route`. Essa é a lista de caminhos que a máquina conhece. Repare que só aparece a
+          rede `10.10.1.0/24`. Depois rode `ping -c 2 10.10.2.30` e veja a resposta imediata.
+          Para a conferência, salve a lista de caminhos num arquivo: `ip route > /tmp/rotas.txt` (o `>` manda a saída para o arquivo).
+        node: caixa
+        run: grep -q '10.10.1.0/24' /tmp/rotas.txt && ! grep -q default /tmp/rotas.txt
+        expect: {}
+        failHint: Não achei /tmp/rotas.txt com a rota da loja. Rode `ip route > /tmp/rotas.txt` no PC do caixa.
+        done: A única rota do caixa é a da própria rede. Para chegar em 10.10.2.0/24 falta um caminho, que é o que um roteador oferece.
+
+  - title: Endereços com uso reservado
+    blocks:
+      - type: text
+        md: |
+          Nem todo número de uma rede vai para uma máquina. Em `10.10.1.0/24` cabem 256 endereços, de `.0` a `.255`,
+          e dois deles têm uso fixo:
+
+          - `10.10.1.0`, o primeiro, é o nome da própria rede. Aparece em tabela de rotas e em regra de firewall.
+          - `10.10.1.255`, o último, é o **broadcast**: um pacote para ele chega em todas as máquinas da rede.
+
+          Sobram 254 para máquinas. Nos labs deste app, o Docker ainda usa o `.254` como porta de saída da rede, então
+          os casos nunca dão esse IP para uma máquina.
+      - type: table
+        head: [Faixa, Para que serve]
+        rows:
+          - ["`10.0.0.0/8`", "Rede privada. Muito usada em empresa e na nuvem."]
+          - ["`172.16.0.0/12`", "Rede privada. O Docker usa daqui para as redes dele."]
+          - ["`192.168.0.0/16`", "Rede privada. O roteador de casa quase sempre usa `192.168.0.x` ou `192.168.1.x`."]
+          - ["`127.0.0.0/8`", "A própria máquina (`127.0.0.1`, localhost)."]
+          - ["`169.254.0.0/16`", "Endereço automático quando o DHCP falha. Na nuvem, `169.254.169.254` é o serviço de metadados."]
+        caption: IPs privados não andam pela internet. Para sair, passam por NAT no roteador.
+      - type: try
+        id: segundo-ip
+        task: |
+          Uma placa pode ter mais de um IP. No **PC do caixa**, acrescente o `10.10.1.50` na placa `eth0`:
+          `ip addr add 10.10.1.50/24 dev eth0`. Aqui `add` acrescenta sem tirar o que já existe e `dev eth0` diz em
+          qual placa. Depois confira com `ip -br addr`.
+        node: caixa
+        run: ip -4 addr show dev eth0 | grep -q '10.10.1.50/24'
+        expect: {}
+        failHint: A placa eth0 do caixa ainda não tem 10.10.1.50/24. Confira se digitou a máscara junto (/24).
+        done: Agora o caixa responde por dois IPs. Servidores fazem isso para hospedar dois sites ou para mudar de IP sem derrubar ninguém.

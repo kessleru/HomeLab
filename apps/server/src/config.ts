@@ -8,6 +8,8 @@ export const config = {
   /** Só escuta na própria máquina: o lab nunca fica exposto na rede. */
   host: process.env.HOST ?? "127.0.0.1",
   casesDir: resolve(process.env.HOMELAB_CASES_DIR ?? resolve(root, "cases")),
+  lessonsDir: resolve(process.env.HOMELAB_LESSONS_DIR ?? resolve(root, "lessons")),
+  sceneExamplesDir: resolve(root, "docs/cenas"),
   webDist: resolve(root, "apps/web/dist"),
   nodeImage: process.env.HOMELAB_NODE_IMAGE ?? "homelab-sim/node:1",
 };

@@ -2,13 +2,16 @@ import Fastify, { type FastifyInstance } from "fastify";
 import websocket from "@fastify/websocket";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
-import { toPublic, toSummary, type Case, type HealthInfo } from "@homelab/shared";
+import { toLessonSummary, toPublicLesson, toPublic, toSummary, type Case, type HealthInfo, type Lesson } from "@homelab/shared";
+import type { LoadedSceneExample } from "@homelab/shared/loader";
 import type { Runtime } from "./docker/runtime.js";
 import { LabError, LabManager } from "./labs.js";
 import { attachTerminal } from "./terminal.js";
 
 export interface AppDeps {
   cases: Case[];
+  lessons?: Lesson[];
+  sceneExamples?: LoadedSceneExample[];
   runtime: Runtime;
   labs: LabManager;
   image: string;
@@ -58,6 +61,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return toPublic(c);
   });
 
+  const lessons = deps.lessons ?? [];
+  const lessonById = new Map(lessons.map((l) => [l.id, l]));
+  app.get("/api/lessons", async () => lessons.map(toLessonSummary));
+  app.get<{ Params: { id: string } }>("/api/lessons/:id", async (req, reply) => {
+    const l = lessonById.get(req.params.id);
+    if (!l) return reply.status(404).send({ error: "Lição não encontrada." });
+    return toPublicLesson(l);
+  });
+  app.get("/api/scene-examples", async () => deps.sceneExamples ?? []);
+
   app.get("/api/labs/current", async (_req, reply) => {
     const lab = deps.labs.current();
     if (!lab) return reply.status(204).send();
@@ -77,6 +90,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.post<{ Params: { labId: string } }>("/api/labs/:labId/check", async (req) => {
     return deps.labs.check(req.params.labId);
+  });
+
+  app.post<{ Params: { labId: string; checkId: string } }>("/api/labs/:labId/check/:checkId", async (req) => {
+    return deps.labs.checkOne(req.params.labId, req.params.checkId);
   });
 
   app.get<{ Params: { labId: string; nodeId: string } }>(

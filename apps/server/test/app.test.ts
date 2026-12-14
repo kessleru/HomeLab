@@ -1,3 +1,4 @@
+import { caseToLabSpec } from "@homelab/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
@@ -13,7 +14,7 @@ let runtime: FakeRuntime;
 beforeEach(async () => {
   const cases = await loadCases(casesDir);
   runtime = new FakeRuntime();
-  const labs = new LabManager(runtime, new Map(cases.map((c) => [c.id, c])), "homelab-sim/node:1");
+  const labs = new LabManager(runtime, new Map(cases.map((c) => [c.id, caseToLabSpec(c)])), "homelab-sim/node:1");
   app = await buildApp({ cases, runtime, labs, image: "homelab-sim/node:1" });
 });
 
@@ -63,7 +64,7 @@ describe("API", () => {
     expect((await app.inject({ method: "POST", url: "/api/labs", payload: {} })).statusCode).toBe(400);
     const missing = await app.inject({ method: "POST", url: "/api/labs", payload: { caseId: "nada" } });
     expect(missing.statusCode).toBe(404);
-    expect(missing.json()).toEqual({ error: "Caso não encontrado: nada" });
+    expect(missing.json()).toEqual({ error: "Lab não encontrado: nada" });
     const old = await app.inject({ method: "POST", url: "/api/labs/velho/check" });
     expect(old.statusCode).toBe(404);
   });

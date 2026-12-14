@@ -1,4 +1,16 @@
-import type { CaseSummary, CheckResult, HealthInfo, LabState, PublicCase } from "@homelab/shared";
+import type {
+  CaseSummary,
+  CheckResult,
+  HealthInfo,
+  LabState,
+  CheckItemResult,
+  LessonSummary,
+  PublicLesson,
+  PublicCase,
+  SceneExample,
+} from "@homelab/shared";
+
+export type SceneExampleWithSource = SceneExample & { source: string };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -18,6 +30,11 @@ export const api = {
   currentLab: () => request<LabState | undefined>("/api/labs/current"),
   startLab: (caseId: string) => request<LabState>("/api/labs", { method: "POST", body: JSON.stringify({ caseId }) }),
   stopLab: (labId: string) => request<void>(`/api/labs/${labId}`, { method: "DELETE" }),
+  lessons: () => request<LessonSummary[]>("/api/lessons"),
+  lesson: (id: string) => request<PublicLesson>(`/api/lessons/${encodeURIComponent(id)}`),
+  sceneExamples: () => request<SceneExampleWithSource[]>("/api/scene-examples"),
+  checkOne: (labId: string, checkId: string) =>
+    request<CheckItemResult>(`/api/labs/${labId}/check/${encodeURIComponent(checkId)}`, { method: "POST" }),
   check: (labId: string) => request<CheckResult>(`/api/labs/${labId}/check`, { method: "POST" }),
 };
 

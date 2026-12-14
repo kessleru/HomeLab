@@ -116,6 +116,57 @@ export const FlowSchema = z.object({
   success: z.string().min(1),
 });
 
+type Topology = { networks: Network[]; nodes: LabNode[] };
+
+/** Regras de topologia que valem para caso, prática de lição e montador: ids, IPs, sub-redes. */
+export function refineTopology(c: Topology, ctx: z.RefinementCtx): { networkIds: Set<string>; nodeIds: Set<string> } {
+  const networkIds = new Set(c.networks.map((n) => n.id));
+  const nodeIds = new Set<string>();
+  const usedIps = new Set<string>();
+
+  if (networkIds.size !== c.networks.length) {
+    ctx.addIssue({ code: "custom", message: "há redes com o mesmo id", path: ["networks"] });
+  }
+
+  c.nodes.forEach((node, i) => {
+    if (nodeIds.has(node.id)) {
+      ctx.addIssue({ code: "custom", message: `nó repetido: ${node.id}`, path: ["nodes", i, "id"] });
+    }
+    nodeIds.add(node.id);
+    node.interfaces.forEach((iface, j) => {
+      const net = c.networks.find((n) => n.id === iface.network);
+      if (!net) {
+        ctx.addIssue({
+          code: "custom",
+          message: `rede inexistente: ${iface.network}`,
+          path: ["nodes", i, "interfaces", j, "network"],
+        });
+        return;
+      }
+      if (!ipInSubnet(iface.ip, net.subnet)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${iface.ip} fora da sub-rede ${net.subnet}`,
+          path: ["nodes", i, "interfaces", j, "ip"],
+        });
+      }
+      if (iface.ip === gatewayFor(net.subnet)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${iface.ip} é reservado para o Docker nesta sub-rede`,
+          path: ["nodes", i, "interfaces", j, "ip"],
+        });
+      }
+      if (usedIps.has(iface.ip)) {
+        ctx.addIssue({ code: "custom", message: `IP repetido: ${iface.ip}`, path: ["nodes", i, "interfaces", j, "ip"] });
+      }
+      usedIps.add(iface.ip);
+    });
+  });
+
+  return { networkIds, nodeIds };
+}
+
 export const CaseSchema = z
   .object({
     id: slug,
@@ -123,6 +174,8 @@ export const CaseSchema = z
     level: z.enum(LEVELS),
     area: z.enum(AREAS),
     kind: z.enum(KINDS).default("consertar"),
+  /** Lições para fazer antes do lab (ids de lessons/*.yaml). */
+  learn: z.array(z.string()).default([]),
     minutes: z.number().int().positive(),
     /** Verdadeiro quando é um problema comum, não um incidente famoso. */
     classic: z.boolean().default(false),
@@ -152,49 +205,7 @@ export const CaseSchema = z
     }),
   })
   .superRefine((c, ctx) => {
-    const networkIds = new Set(c.networks.map((n) => n.id));
-    const nodeIds = new Set<string>();
-    const usedIps = new Set<string>();
-
-    if (networkIds.size !== c.networks.length) {
-      ctx.addIssue({ code: "custom", message: "há redes com o mesmo id", path: ["networks"] });
-    }
-
-    c.nodes.forEach((node, i) => {
-      if (nodeIds.has(node.id)) {
-        ctx.addIssue({ code: "custom", message: `nó repetido: ${node.id}`, path: ["nodes", i, "id"] });
-      }
-      nodeIds.add(node.id);
-      node.interfaces.forEach((iface, j) => {
-        const net = c.networks.find((n) => n.id === iface.network);
-        if (!net) {
-          ctx.addIssue({
-            code: "custom",
-            message: `rede inexistente: ${iface.network}`,
-            path: ["nodes", i, "interfaces", j, "network"],
-          });
-          return;
-        }
-        if (!ipInSubnet(iface.ip, net.subnet)) {
-          ctx.addIssue({
-            code: "custom",
-            message: `${iface.ip} fora da sub-rede ${net.subnet}`,
-            path: ["nodes", i, "interfaces", j, "ip"],
-          });
-        }
-        if (iface.ip === gatewayFor(net.subnet)) {
-          ctx.addIssue({
-            code: "custom",
-            message: `${iface.ip} é reservado para o Docker nesta sub-rede`,
-            path: ["nodes", i, "interfaces", j, "ip"],
-          });
-        }
-        if (usedIps.has(iface.ip)) {
-          ctx.addIssue({ code: "custom", message: `IP repetido: ${iface.ip}`, path: ["nodes", i, "interfaces", j, "ip"] });
-        }
-        usedIps.add(iface.ip);
-      });
-    });
+    const { networkIds, nodeIds } = refineTopology(c, ctx);
 
     const refs: Array<[string, string, (string | number)[]]> = [
       ...c.setup.map((s, i): [string, string, (string | number)[]] => [s.node, "setup", ["setup", i, "node"]]),
@@ -232,7 +243,7 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 /** Resumo enviado para a lista de casos (sem setup nem checks, para não entregar a resposta). */
 export type CaseSummary = Pick<
   Case,
-  "id" | "title" | "level" | "area" | "kind" | "minutes" | "classic" | "inspiredBy" | "story" | "illustration"
+  "id" | "title" | "level" | "area" | "kind" | "minutes" | "classic" | "inspiredBy" | "story" | "illustration" | "learn"
 >;
 
 /**
@@ -264,8 +275,8 @@ export function toDebrief(c: Case): Debrief {
 }
 
 export function toSummary(c: Case): CaseSummary {
-  const { id, title, level, area, kind, minutes, classic, inspiredBy, story, illustration } = c;
-  return { id, title, level, area, kind, minutes, classic, inspiredBy, story, illustration };
+  const { id, title, level, area, kind, minutes, classic, inspiredBy, story, illustration, learn } = c;
+  return { id, title, level, area, kind, minutes, classic, inspiredBy, story, illustration, learn };
 }
 
 export function toPublic(c: Case): PublicCase {
@@ -305,4 +316,14 @@ export function gatewayFor(subnet: string): string {
   const size = 2 ** (32 - bits);
   const network = ipToInt(base ?? "0.0.0.0") & ((~0 << (32 - bits)) >>> 0);
   return intToIp(network + size - 2);
+}
+
+/**
+ * O que o motor de labs precisa para subir e conferir. Caso, prática de lição e montador viram isto.
+ * `debrief` só existe para casos: é o que aparece quando tudo passa.
+ */
+export type LabSpec = Pick<Case, "id" | "networks" | "nodes" | "setup" | "checks"> & { debrief?: () => Debrief };
+
+export function caseToLabSpec(c: Case): LabSpec {
+  return { id: c.id, networks: c.networks, nodes: c.nodes, setup: c.setup, checks: c.checks, debrief: () => toDebrief(c) };
 }

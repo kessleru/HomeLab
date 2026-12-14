@@ -1,4 +1,5 @@
-import { loadCases } from "@homelab/shared/loader";
+import { checkCaseLessons, loadCases, loadLessons, loadSceneExamples } from "@homelab/shared/loader";
+import { caseToLabSpec, lessonToLabSpec } from "@homelab/shared";
 import { buildApp } from "./app.js";
 import { config } from "./config.js";
 import { DockerRuntime } from "./docker/runtime.js";
@@ -6,8 +7,12 @@ import { LabManager } from "./labs.js";
 
 async function main(): Promise<void> {
   const cases = await loadCases(config.casesDir);
+  const lessons = await loadLessons(config.lessonsDir);
+  checkCaseLessons(cases, lessons);
+  const sceneExamples = await loadSceneExamples(config.sceneExamplesDir);
   const runtime = new DockerRuntime();
-  const labs = new LabManager(runtime, new Map(cases.map((c) => [c.id, c])), config.nodeImage);
+  const specs = [...cases.map(caseToLabSpec), ...lessons.flatMap((l) => lessonToLabSpec(l) ?? [])];
+  const labs = new LabManager(runtime, new Map(specs.map((s) => [s.id, s])), config.nodeImage);
 
   if ((await runtime.status()) === "ok") {
     // Restos de uma execução anterior que caiu sem limpar.
@@ -18,6 +23,8 @@ async function main(): Promise<void> {
 
   const app = await buildApp({
     cases,
+    lessons,
+    sceneExamples,
     runtime,
     labs,
     image: config.nodeImage,

@@ -41,24 +41,32 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 ## Como escrever os textos
 
 O texto não pode ter cara de IA. Fontes: guia "Signs of AI writing" da Wikipedia, guia de estilo da Dynatrace,
-levantamento da Sounday com textos em pt-BR (nov/2026). `packages/shared/test/estilo.test.ts` barra as
-muletas mais óbvias. O resto depende de revisão:
+levantamento da Sounday com textos em pt-BR (nov/2026), Anti-Slop Writing Guide (louisfb01) e o guia de
+"deslop" da Anaconda (out/2026). `packages/shared/test/estilo.test.ts` barra as muletas mais óbvias e frases
+repetidas entre arquivos. O resto depende de revisão, e a revisão é obrigatória:
 
-- Escreva como um colega de plantão mandando mensagem: "você", presente, verbo concreto. Misture frase curta
-  com frase longa; parágrafos de tamanhos diferentes.
-- Detalhe que só quem viveu sabe: a hora, o nome do arquivo, o número que aparece na tela, o comando exato.
-  Nada de "diversos fatores" ou "vários aspectos".
-- Nada de travessão. Use vírgula, ponto, dois-pontos ou parênteses.
-- Nada de frase pronta: "é importante destacar", "vale ressaltar", "por fim", "o segredo está em",
-  "faz toda a diferença", "não é só X, é Y", "crucial", "fundamental", "robusto", "mergulhar", "jornada".
-- Não agrupe de três em três por hábito. Se são dois itens, escreva dois.
-- Não feche parágrafo com resumo ou frase de efeito. Acabou a informação, acabou o parágrafo.
-- Pode ter opinião ("isso é gambiarra", "não faça isso em produção") quando ela ajuda a decidir.
+- **Explique de verdade.** Cada ideia aparece uma vez, na profundidade certa: o que é, um exemplo com números
+  de verdade, e o que dá errado na prática. Não corte a explicação para ficar curto, corte a repetição.
+- **Sem prévia e sem resumo.** Nada de "nesta lição você vai ver" nem de parágrafo final que repete o começo.
+  Título da página diz o assunto; a primeira frase já é conteúdo.
+- **Exemplo concreto sempre.** IP de verdade, nome de arquivo, saída de comando copiada de um lab real, hora,
+  pessoa. Se a frase serviria para qualquer assunto, ela sai.
+- **Conectivo com motivo.** Prefira "porque", "então", "mas" a "além disso". Não picote uma ideia em frases de
+  três palavras para soar firme.
+- **Nada de fórmula de contraste** ("não é X, é Y", "prova A. Não prova B." em sequência) nem de listas de três
+  por hábito. Se são dois itens, escreva dois.
+- **Nada de travessão.** Vírgula, ponto, dois-pontos ou parênteses.
+- **Nada de frase pronta**: "é importante destacar", "vale ressaltar", "por fim", "o segredo está em",
+  "faz toda a diferença", "crucial", "fundamental", "robusto", "mergulhar", "jornada".
+- **Interface:** cada rótulo aparece uma vez por tela; não repita o título num subtítulo; botão diz o que faz.
+- **Fatos de incidentes** só com fonte lida (link no caso). Nada inventado.
+- Pode ter opinião ("isso é gambiarra", "não faça isso em produção") quando ajuda a decidir.
 
 Campos de texto de um caso: `story` (a dor, com pessoa e hora), `objective`, `predict` (pergunta antes de mexer),
 `toolbox` (cada comando com cada flag explicada em linguagem simples), `concept` (+ `more` e `links` para ir além),
 `explanation` (passos do que estava por trás, só aparece depois de resolver), `mistakes` (tentativa comum e por
-que não resolve), `postmortem`. Casos `kind: construir` começam vazios e pedem para montar algo do zero.
+que não resolve), `postmortem`, `learn` (lições que a pessoa faz antes do lab). Casos `kind: construir` começam
+vazios e pedem para montar algo do zero.
 
 ## Armadilhas já encontradas
 

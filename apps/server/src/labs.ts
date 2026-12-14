@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { toDebrief, type Case, type CheckItemResult, type CheckResult, type LabState } from "@homelab/shared";
+import type { Check, CheckItemResult, CheckResult, LabSpec, LabState } from "@homelab/shared";
 import { LABEL_APP, LABEL_LAB, planLab, type LabPlan } from "./docker/planner.js";
 import type { Runtime } from "./docker/runtime.js";
 import { PRELUDE } from "./prelude.js";
@@ -17,7 +17,7 @@ export class LabError extends Error {
 interface ActiveLab {
   state: LabState;
   plan: LabPlan;
-  caseDef: Case;
+  spec: LabSpec;
 }
 
 const SETUP_TIMEOUT_MS = 60_000;
@@ -32,7 +32,7 @@ export class LabManager {
 
   constructor(
     private readonly runtime: Runtime,
-    private readonly cases: Map<string, Case>,
+    private readonly specs: Map<string, LabSpec>,
     private readonly image: string,
     private readonly newId: () => string = () => randomBytes(3).toString("hex"),
   ) {}
@@ -64,8 +64,8 @@ export class LabManager {
 
   start(caseId: string): Promise<LabState> {
     return this.serial(async () => {
-      const caseDef = this.cases.get(caseId);
-      if (!caseDef) throw new LabError(`Caso não encontrado: ${caseId}`, 404);
+      const spec = this.specs.get(caseId);
+      if (!spec) throw new LabError(`Lab não encontrado: ${caseId}`, 404);
 
       const docker = await this.runtime.status();
       if (docker === "permissao") {
@@ -77,7 +77,7 @@ export class LabManager {
       if (docker === "parado") {
         throw new LabError("O Docker não está rodando. Inicie com: sudo systemctl start docker", 503);
       }
-      const images = new Set(caseDef.nodes.map((n) => n.image ?? this.image));
+      const images = new Set(spec.nodes.map((n) => n.image ?? this.image));
       for (const image of images) {
         if (!(await this.runtime.imageExists(image))) {
           throw new LabError(`A imagem ${image} não existe. Rode "npm run image" na pasta do projeto.`, 503);
@@ -87,7 +87,7 @@ export class LabManager {
       if (this.active) await this.teardown(this.active.state.id);
 
       const labId = this.newId();
-      const plan = planLab(caseDef, labId, this.image);
+      const plan = planLab(spec, labId, this.image);
       const state: LabState = {
         id: labId,
         caseId,
@@ -95,7 +95,7 @@ export class LabManager {
         nodes: plan.containers.map((c) => ({ id: c.nodeId, container: c.name, running: false })),
         startedAt: new Date().toISOString(),
       };
-      this.active = { state, plan, caseDef };
+      this.active = { state, plan, spec };
 
       try {
         for (const net of plan.networks) await this.runtime.createNetwork(net);
@@ -103,7 +103,7 @@ export class LabManager {
         for (const c of plan.containers) {
           await this.mustRun(c.name, PRELUDE, `preparar o nó ${c.nodeId}`);
         }
-        for (const [i, step] of caseDef.setup.entries()) {
+        for (const [i, step] of spec.setup.entries()) {
           const container = plan.containers.find((c) => c.nodeId === step.node)!.name;
           if (step.detach) {
             await this.runtime.exec(container, step.run, { detach: true });
@@ -124,7 +124,7 @@ export class LabManager {
         await this.runtime.removeByLabel(`${LABEL_LAB}=${labId}`).catch(() => undefined);
         this.active = undefined;
         if (err instanceof LabError) throw err;
-        throw friendlyDockerError(err as Error, caseDef);
+        throw friendlyDockerError(err as Error, spec);
       }
     });
   }
@@ -156,33 +156,39 @@ export class LabManager {
   async check(labId: string): Promise<CheckResult> {
     const lab = this.get(labId);
     const items: CheckItemResult[] = [];
-    for (const check of lab.caseDef.checks) {
-      const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
-      const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 });
-      const exitOk = !r.timedOut && r.exitCode === check.expect.exitCode;
-      const outOk = check.expect.stdoutIncludes ? r.stdout.includes(check.expect.stdoutIncludes) : true;
-      const passed = exitOk && outOk;
-      items.push({
-        id: check.id,
-        description: check.description,
-        passed,
-        ...(passed
-          ? {}
-          : { message: r.timedOut ? "A verificação demorou demais e foi interrompida." : (check.failHint ?? "Ainda não.") }),
-      });
-    }
+    for (const check of lab.spec.checks) items.push(await this.runCheck(lab, check));
     const passed = items.every((i) => i.passed);
+    const debrief = passed ? lab.spec.debrief?.() : undefined;
+    return { passed, items, checkedAt: new Date().toISOString(), ...(debrief ? { debrief } : {}) };
+  }
+
+  /** Confere uma verificação só (usado pelos blocos "try" das lições). */
+  async checkOne(labId: string, checkId: string): Promise<CheckItemResult> {
+    const lab = this.get(labId);
+    const check = lab.spec.checks.find((c) => c.id === checkId);
+    if (!check) throw new LabError(`Verificação não encontrada: ${checkId}`, 404);
+    return this.runCheck(lab, check);
+  }
+
+  private async runCheck(lab: ActiveLab, check: Check): Promise<CheckItemResult> {
+    const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
+    const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 });
+    const exitOk = !r.timedOut && r.exitCode === check.expect.exitCode;
+    const outOk = check.expect.stdoutIncludes ? r.stdout.includes(check.expect.stdoutIncludes) : true;
+    const passed = exitOk && outOk;
     return {
+      id: check.id,
+      description: check.description,
       passed,
-      items,
-      checkedAt: new Date().toISOString(),
-      ...(passed ? { debrief: toDebrief(lab.caseDef) } : {}),
+      ...(passed
+        ? {}
+        : { message: r.timedOut ? "A verificação demorou demais e foi interrompida." : (check.failHint ?? "Ainda não.") }),
     };
   }
 }
 
 /** Traduz erros comuns do Docker numa instrução do que fazer. */
-export function friendlyDockerError(err: Error, caseDef: Case): LabError {
+export function friendlyDockerError(err: Error, caseDef: Pick<LabSpec, "networks">): LabError {
   const msg = err.message;
   if (/overlap/i.test(msg)) {
     const subnets = caseDef.networks.map((n) => n.subnet).join(", ");

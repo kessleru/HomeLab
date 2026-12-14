@@ -1,0 +1,15 @@
+id: pacote
+title: Um pacote de ida e volta
+about: O básico. Duas peças, uma ligação e dois passos, cada um com um pacote andando pela ligação.
+scene:
+  height: 220
+  nodes:
+    - { id: pc, kind: pc, label: Notebook, sub: 192.168.1.15, x: 150, y: 110, w: 150 }
+    - { id: srv, kind: servidor, label: Servidor, sub: 192.168.1.2, x: 490, y: 110, w: 150 }
+  links:
+    - { from: pc, to: srv, label: Wi-Fi }
+  steps:
+    - say: O notebook pede a página.
+      packet: { path: [pc, srv], label: GET / }
+    - say: O servidor responde com a página.
+      packet: { path: [srv, pc], label: 200 OK }
