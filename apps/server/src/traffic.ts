@@ -11,6 +11,10 @@ const IFACES = `for i in /sys/class/net/*; do n=\${i##*/}; [ "$n" = lo ] && cont
 // O `exec` faz o tcpdump herdar o PID do shell, então o arquivo guarda o PID do próprio tcpdump. Cada sessão
 // mata só o dela: duas sessões seguidas (ligar e desligar rápido, ou o StrictMode do React) não se atrapalham.
 const pidFile = (id: number) => `/tmp/.homelab-captura-${id}.pid`;
+// O tcpdump pode ainda não ter gravado o PID quando a sessão fecha logo depois de abrir: espera até 1 s.
+const killScript = (id: number) =>
+  `for i in 1 2 3 4 5 6 7 8 9 10; do [ -s ${pidFile(id)} ] && break; sleep 0.1; done; ` +
+  `kill $(cat ${pidFile(id)} 2>/dev/null) 2>/dev/null; rm -f ${pidFile(id)}`;
 const tcpdump = (id: number) => `echo $$ > ${pidFile(id)}; exec tcpdump -l -n -e -tt -i any -Q in 2>/dev/null`;
 
 type Send = (m: TrafficMessage) => void;
@@ -135,6 +139,6 @@ export class TrafficHub {
     } catch {
       return; // o lab já foi desligado, e o tcpdump foi junto
     }
-    await Promise.all(targets.map((t) => this.runtime.exec(t.container, `kill $(cat ${pidFile(s.id)}) 2>/dev/null; rm -f ${pidFile(s.id)}`, { timeoutMs: 5000 }).catch(() => undefined)));
+    await Promise.all(targets.map((t) => this.runtime.exec(t.container, killScript(s.id), { timeoutMs: 5000 }).catch(() => undefined)));
   }
 }

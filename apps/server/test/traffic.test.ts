@@ -62,7 +62,7 @@ describe("TrafficHub", () => {
     off1();
     const off2 = hub.subscribe("lab1", () => undefined);
     await new Promise((r) => setTimeout(r, 20));
-    const kills = runtime.execs.filter((c) => c.script.startsWith("kill"));
+    const kills = runtime.execs.filter((c) => c.script.includes("kill $("));
     expect(kills.length).toBeGreaterThan(0);
     expect(kills.every((c) => c.script.includes("captura-1.pid"))).toBe(true);
     off2();

@@ -14,6 +14,14 @@ export async function attachTerminal(socket: WebSocket, runtime: Runtime, contai
     return;
   }
 
+  // A janela pode ter fechado enquanto o shell abria (o StrictMode do React abre e fecha em seguida, em dev).
+  // Sem isto o "close" abaixo nunca dispara e o shell fica para sempre no container.
+  if (socket.readyState !== socket.OPEN) {
+    session.stream.destroy();
+    void session.hangup();
+    return;
+  }
+
   const { stream } = session;
   const decoder = new StringDecoder("utf8");
 

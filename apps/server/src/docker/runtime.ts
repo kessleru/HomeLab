@@ -225,6 +225,8 @@ export class DockerRuntime implements Runtime {
         // Campo 8 de /proc/PID/stat é o grupo que está em primeiro plano no terminal (o `ping`, o `tail -f`).
         // Processos que a pessoa deixou em segundo plano com `( ... &)` sobrevivem, como num SSH de verdade.
         const script = [
+          // O shell pode ainda não ter gravado o PID (a janela fechou logo depois de abrir): espera um pouco.
+          `for i in 1 2 3 4 5 6 7 8 9 10; do [ -s ${pidFile} ] && break; sleep 0.1; done`,
           `p=$(cat ${pidFile} 2>/dev/null) || exit 0`,
           `rm -f ${pidFile}`,
           `[ -d /proc/$p ] || exit 0`,
