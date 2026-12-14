@@ -25,6 +25,7 @@ import { useFlowPlayback, type FlowLogEntry } from "../lib/useFlowPlayback";
 import { useLiveTraffic } from "../lib/useLiveTraffic";
 import { TrafficPanel } from "../components/TrafficPanel";
 import { MachineInspector } from "../components/MachineInspector";
+import { useLabGone } from "../lib/useLabGone";
 import { CaseOverview } from "./CaseOverview";
 import { Topology } from "../components/Topology";
 import { XTerm } from "../components/XTerm";
@@ -158,6 +159,14 @@ export function CaseView({ caseId }: { caseId: string }) {
   const ready = lab?.status === "pronto";
   const [trafficOn, setTrafficOn] = useState(false);
   const [inspecting, setInspecting] = useState<string | null>(null);
+
+  useLabGone(lab?.id, () => {
+    setLab(null);
+    clearSession();
+    setInspecting(null);
+    setTrafficOn(false);
+    setLabError('Este lab foi desligado porque outro caso ou lição subiu no lugar dele (só um roda por vez). Clique em "Subir lab" para continuar.');
+  });
   const toggleInspect = useCallback((nodeId: string) => setInspecting((cur) => (cur === nodeId ? null : nodeId)), []);
   const traffic = useLiveTraffic(caseDef, ready ? lab!.id : null, trafficOn && ready);
   const flowAvailable = Boolean(caseDef?.flow) && (solved || mode === "guiado");

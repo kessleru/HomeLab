@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api } from "../api";
 import { XTerm } from "../components/XTerm";
 import { LabBootLog } from "../components/LabBootLog";
+import { useLabGone } from "../lib/useLabGone";
 import { Inline, Md } from "../lib/md";
 
 /**
@@ -24,6 +25,8 @@ interface PracticeState {
 }
 
 const PracticeContext = createContext<PracticeState | null>(null);
+
+const GONE = "A máquina de treino foi desligada porque outro lab subiu no lugar dela (só um roda por vez). Ligue de novo para continuar.";
 
 export function usePractice(lesson: PublicLesson | undefined): PracticeState | null {
   const [status, setStatus] = useState<Status>("desligada");
@@ -65,6 +68,12 @@ export function usePractice(lesson: PublicLesson | undefined): PracticeState | n
     setLab(undefined);
     setStatus("desligada");
   }, [lab]);
+
+  useLabGone(lab?.id, () => {
+    setLab(undefined);
+    setStatus("erro");
+    setError(GONE);
+  });
 
   const check = useCallback(
     async (tryId: string) => {

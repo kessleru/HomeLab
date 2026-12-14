@@ -20,6 +20,11 @@ export function MachineInspector({ labId, nodeId, name, onClose }: { labId: stri
     seen.current = null;
     setData(null);
     const load = async () => {
+      // Aba escondida não precisa de Raio-X: espera ela voltar em vez de rodar o script na máquina à toa.
+      if (document.visibilityState !== "visible") {
+        if (!stop) setTimeout(() => void load(), REFRESH_MS);
+        return;
+      }
       try {
         const d = await inspectNode(labId, nodeId);
         if (stop) return;
