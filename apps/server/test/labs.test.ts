@@ -105,7 +105,7 @@ describe("LabManager", () => {
     expect(result.passed).toBe(false);
     const failed = result.items.filter((i) => !i.passed);
     expect(failed.map((i) => i.id)).toEqual(["log-preservado"]);
-    expect(failed[0]!.message).toMatch(/sumiu/);
+    expect(failed[0]!.message).toMatch(/não existe mais/);
     expect(JSON.stringify(result)).not.toContain("test -f");
   });
 

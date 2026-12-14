@@ -14,7 +14,7 @@ scene:
     - { from: marta, to: rt, label: ".1" }
     - { from: rt, to: plan, label: ".1" }
   steps:
-    - say: Duas redes e um roteador com uma placa em cada.
+    - say: O roteador tem uma placa em cada uma das duas redes.
     - say: O roteador é a única peça que enxerga as duas redes.
       focus: [rt]
     - say: Com as rotas certas, o pedido da Marta atravessa o roteador.

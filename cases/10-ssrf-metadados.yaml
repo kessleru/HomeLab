@@ -14,20 +14,20 @@ inspiredBy:
     - title: Defense in depth with IMDSv2 (blog de segurança da AWS)
       url: https://aws.amazon.com/blogs/security/defense-in-depth-open-firewalls-reverse-proxies-ssrf-vulnerabilities-ec2-instance-metadata-service
 story: |
-  Sexta, 22h. Um pesquisador de segurança manda e-mail para a Loja Ventania: "o recurso
-  de pré-visualizar links do site de vocês busca qualquer endereço, inclusive os internos.
-  Pedi http://169.254.169.254/... e recebi chaves de acesso da nuvem". O servidor app roda
-  numa máquina de nuvem e, como toda máquina assim, enxerga o serviço de metadados, que
-  entrega credenciais temporárias para quem pedir de dentro. A pré-visualização é usada
-  no site para mostrar o banner da CDN, e não pode simplesmente sair do ar.
+  Numa sexta, às 22h, um pesquisador de segurança manda um e-mail para a Loja Ventania. Ele conta
+  que o recurso de pré-visualizar links do site busca qualquer endereço, inclusive os internos, e
+  que ao pedir http://169.254.169.254/... recebeu chaves de acesso da nuvem. O servidor app roda
+  numa máquina de nuvem e, como toda máquina assim, enxerga o serviço de metadados, que entrega
+  credenciais temporárias para quem pede de dentro dela. A pré-visualização mostra o banner da CDN
+  no site, então não dá para simplesmente tirar o recurso do ar.
 objective: |
-  Fechar o vazamento sem quebrar a pré-visualização da CDN (cdn.loja.local). Duas camadas:
-  o app só busca destinos permitidos, e o serviço de metadados passa a exigir token
-  (como o IMDSv2 da AWS), para que um pedido simples não leve as chaves mesmo se a
-  primeira camada falhar.
+  Feche o vazamento sem quebrar a pré-visualização da CDN (cdn.loja.local), em duas camadas. Na
+  primeira, o app só busca destinos permitidos. Na segunda, o serviço de metadados passa a exigir
+  token (como o IMDSv2 da AWS), para que um pedido simples não leve as chaves mesmo se a primeira
+  camada falhar.
 predict: |
-  Você bloqueia no app o endereço 169.254.169.254. O atacante ainda consegue chegar
-  nos metadados? Pense em outras formas de escrever o mesmo endereço.
+  Imagine que você bloqueia no app o endereço 169.254.169.254. Você acha que o atacante ainda
+  consegue chegar nos metadados? Pense em outras formas de escrever o mesmo endereço.
 toolbox:
   - cmd: wget -qO- "http://10.50.1.10/preview?url=http://cdn.loja.local/banner.txt"
     what: Usa a pré-visualização como um visitante faria. `-q` tira o falatório e `-O-` mostra a resposta. As aspas evitam que o shell interprete o `?`.
@@ -48,18 +48,18 @@ toolbox:
 concept:
   title: SSRF, quando o servidor busca por você
   body: |
-    SSRF (server-side request forgery) é fazer um servidor buscar um endereço escolhido
-    pelo atacante. O perigo está no que o servidor alcança e o atacante não: a rede
-    interna e, na nuvem, o serviço de metadados em 169.254.169.254, que entrega as
-    credenciais da função (role) da máquina para qualquer pedido que venha de dentro dela.
-    Com essas credenciais o atacante age na nuvem com as permissões da máquina.
+    SSRF (server-side request forgery) é fazer um servidor buscar um endereço escolhido pelo
+    atacante. O perigo está no que o servidor alcança e o atacante não alcança, como a rede
+    interna e, na nuvem, o serviço de metadados em 169.254.169.254. Esse serviço entrega as
+    credenciais da função (role) da máquina para qualquer pedido que venha de dentro dela, e com
+    essas credenciais o atacante age na nuvem com as mesmas permissões da máquina.
   more: |
-    Lista do que é permitido (allowlist) é mais segura que lista do que é proibido: o
-    mesmo IP pode ser escrito como 2852039166, 0xA9FEA9FE ou por um nome de DNS que
-    aponta para ele. Na AWS, o IMDSv2 exige um token pedido com PUT e um cabeçalho
-    especial; neste lab o token só exige o cabeçalho, porque a ideia é a mesma, um pedido
-    que um SSRF comum não consegue montar. A terceira camada, que este lab não cobre, é a
-    role da máquina ter só as permissões de que precisa.
+    Uma lista do que é permitido (allowlist) é mais segura que uma lista do que é proibido,
+    porque o mesmo IP pode ser escrito como 2852039166, como 0xA9FEA9FE ou por um nome de DNS
+    que aponta para ele. Na AWS, o IMDSv2 exige um token pedido com PUT e um cabeçalho especial.
+    Neste lab o token só exige o cabeçalho, porque a ideia é a mesma: o pedido precisa de algo
+    que um SSRF comum não consegue montar. Existe ainda uma terceira camada, que este lab não
+    cobre, que é dar à role da máquina só as permissões de que ela precisa.
   links:
     - title: PortSwigger Web Security Academy, SSRF
       url: https://portswigger.net/web-security/ssrf
@@ -208,9 +208,9 @@ setup:
     run: sleep 1
 hints:
   - layer: metodo
-    text: Reproduza o ataque antes de corrigir, para saber quando parou. Depois pense em camadas. O que o app aceita buscar? E o que o serviço de metadados entrega sem pedir prova nenhuma?
+    text: 'Reproduza o ataque antes de corrigir, para saber quando ele parou de funcionar. Depois pense em camadas: o que o app aceita buscar, e o que o serviço de metadados entrega sem pedir prova nenhuma.'
   - layer: onde
-    text: "No app, /etc/preview/app.conf está com a checagem desligada e a lista de permitidos não tem o nome da CDN nova. Na máquina de metadados, /etc/metadados.conf está no modo v1."
+    text: No app, o /etc/preview/app.conf está com a checagem desligada, e a lista de permitidos não tem o nome da CDN nova. Na máquina de metadados, o /etc/metadados.conf está no modo v1.
   - layer: comando
     text: "No app: `echo cdn.loja.local >> /etc/preview/permitidos` e troque para `CHECAR_DESTINO=sim` com `vi /etc/preview/app.conf`. Nos metadados: troque `MODO=v1` por `MODO=v2` em /etc/metadados.conf."
 checks:
@@ -219,47 +219,47 @@ checks:
     node: internet
     run: wget -qO- -T 5 "http://10.50.1.10/preview?url=http://cdn.loja.local/banner.txt"
     expect: { stdoutIncludes: Promoção de Natal }
-    failHint: O banner da CDN parou de aparecer. A pré-visualização precisa continuar buscando cdn.loja.local.
+    failHint: O banner da CDN parou de aparecer, e a pré-visualização precisa continuar buscando cdn.loja.local. Confira se o nome está em /etc/preview/permitidos.
   - id: sem-chave-pelo-ip
     description: Pedir os metadados pela pré-visualização não devolve credenciais
     node: internet
     run: |
       r=$(wget -qO- -T 5 "http://10.50.1.10/preview?url=http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role" 2>/dev/null)
       if printf '%s' "$r" | grep -q SecretAccessKey; then exit 1; fi
-    failHint: A pré-visualização ainda devolve as credenciais da máquina para quem pede de fora.
+    failHint: A pré-visualização ainda devolve as credenciais da máquina para quem pede de fora. Confira se `CHECAR_DESTINO=sim` está em /etc/preview/app.conf.
   - id: sem-chave-por-desvio
     description: Escrever o IP de outro jeito (2852039166) também não funciona
     node: internet
     run: |
       r=$(wget -qO- -T 5 "http://10.50.1.10/preview?url=http://2852039166/latest/meta-data/iam/security-credentials/loja-app-role" 2>/dev/null)
       if printf '%s' "$r" | grep -q SecretAccessKey; then exit 1; fi
-    failHint: Bloquear o endereço 169.254.169.254 não basta. 2852039166 é o mesmo IP escrito como um número só. Libere só o que é permitido em vez de proibir o que é perigoso.
+    failHint: Bloquear o endereço 169.254.169.254 não basta, porque 2852039166 é o mesmo IP escrito como um número só. Libere só o que é permitido em vez de proibir o que é perigoso.
   - id: metadados-exige-token
     description: Um GET simples nos metadados, de dentro do app, não recebe credenciais
     node: app
     run: |
       r=$(wget -qO- -T 3 http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role 2>/dev/null)
       if printf '%s' "$r" | grep -q SecretAccessKey; then exit 1; fi
-    failHint: O serviço de metadados ainda entrega as credenciais sem token. Se amanhã outro bug de SSRF aparecer, as chaves vazam de novo.
+    failHint: O serviço de metadados ainda entrega as credenciais sem token, então, se amanhã aparecer outro bug de SSRF, as chaves vazam de novo. Troque para `MODO=v2` em /etc/metadados.conf.
   - id: metadados-com-token
     description: Quem pede com token continua recebendo as credenciais
     node: app
     run: |
       t=$(wget -qO- -T 3 --header 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token) || exit 1
       wget -qO- -T 3 --header "X-aws-ec2-metadata-token: $t" http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role | grep -q SecretAccessKey
-    failHint: Pedindo do jeito certo, com token, as credenciais não vieram. Os programas legítimos da máquina precisam delas.
+    failHint: Pedindo do jeito certo, com token, as credenciais não vieram, e os programas legítimos da máquina precisam delas. Confira se o serviço de metadados continua rodando.
 explanation:
-  - A pré-visualização busca o endereço que vem na URL. Com CHECAR_DESTINO=nao ela buscava qualquer coisa, inclusive 169.254.169.254, que só a máquina enxerga.
-  - A checagem foi desligada porque o nome da CDN nova (cdn.loja.local) não estava na lista. Desligar resolveu o banner e abriu a porta. A correção certa era só acrescentar o nome.
-  - O serviço de metadados no modo v1 entrega as credenciais da role para qualquer GET que venha de dentro. O pedido da pré-visualização vinha de dentro.
-  - Com a lista de permitidos ligada, o app recusa qualquer destino fora dela, seja 169.254.169.254, 2852039166 ou um nome que aponte para lá. Com o modo v2, mesmo um SSRF que escape precisa de um cabeçalho que ele não consegue mandar.
+  - A pré-visualização busca o endereço que vem na URL, e com CHECAR_DESTINO=nao ela buscava qualquer coisa, inclusive 169.254.169.254, que só a própria máquina enxerga.
+  - Alguém desligou a checagem porque o nome da CDN nova (cdn.loja.local) não estava na lista. Desligar resolveu o banner e abriu a porta, quando o certo era só acrescentar o nome.
+  - No modo v1, o serviço de metadados entrega as credenciais da role para qualquer GET que venha de dentro da máquina, e o pedido da pré-visualização vinha de dentro.
+  - Com a lista de permitidos ligada, o app recusa qualquer destino fora dela, seja 169.254.169.254, 2852039166 ou um nome que aponte para lá. Com o modo v2, mesmo um SSRF que escape dessa lista precisa de um cabeçalho que ele não consegue mandar.
 mistakes:
   - attempt: Bloquear 169.254.169.254 no código ou no firewall do app
-    why: O mesmo IP pode ser escrito como 2852039166, em hexadecimal ou por um nome de DNS que aponte para ele. Lista de proibidos sempre esquece uma forma.
+    why: O mesmo IP pode ser escrito como 2852039166, em hexadecimal ou por um nome de DNS que aponte para ele, e uma lista de proibidos sempre esquece alguma forma.
   - attempt: Desligar o serviço de metadados
-    why: Os programas legítimos da máquina pegam credenciais ali. Sem ele, eles param de funcionar ou alguém coloca chaves fixas em arquivo, o que é pior.
+    why: Os programas legítimos da máquina pegam credenciais ali. Sem ele, ou eles param de funcionar, ou alguém coloca chaves fixas num arquivo, o que é pior.
   - attempt: Religar a checagem sem acrescentar a CDN nova
-    why: Fecha o vazamento e quebra o banner, que foi o motivo de terem desligado. Em uma semana alguém desliga de novo.
+    why: Isso fecha o vazamento e quebra o banner, que foi o motivo de terem desligado a checagem. Em uma semana alguém desliga de novo.
 postmortem:
   questions:
     - Por que a pré-visualização conseguia chegar num endereço que o visitante não alcança?
@@ -267,8 +267,8 @@ postmortem:
     - Se a role da máquina só pudesse ler o bucket de imagens, o que o atacante teria conseguido com as chaves?
   whatTheyDid: |
     Em 2019, uma pessoa de fora usou um firewall de aplicação mal configurado da Capital One,
-    rodando na AWS, para fazer pedidos ao serviço de metadados da máquina e pegar as
-    credenciais da role dela. A role tinha permissão para listar e ler buckets do S3, e
-    foram copiados dados de pedidos de cartão de crédito de cerca de 100 milhões de pessoas
-    nos EUA. Quatro meses depois a AWS lançou o IMDSv2, que exige token. Hoje é comum
-    exigir o IMDSv2 em toda máquina nova.
+    rodando na AWS, para fazer pedidos ao serviço de metadados da máquina e pegar as credenciais
+    da role dela. A role tinha permissão para listar e ler buckets do S3, e foram copiados dados
+    de pedidos de cartão de crédito de cerca de 100 milhões de pessoas nos EUA. Quatro meses
+    depois a AWS lançou o IMDSv2, que exige token, e hoje é comum exigir o IMDSv2 em toda
+    máquina nova.

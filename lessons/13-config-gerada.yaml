@@ -46,7 +46,7 @@ pages:
             - { from: gerador, to: arq }
             - { from: arq, to: proxy }
           steps:
-            - say: O gerador lê o banco e escreve o arquivo. O proxy lê o arquivo.
+            - say: O gerador lê o banco e escreve o arquivo, e o proxy lê esse arquivo.
               packet: { path: [banco, gerador, arq, proxy] }
             - say: Alguém muda uma permissão no banco. A consulta passa a devolver cada linha duas vezes.
               set: [{ id: banco, tone: azul }]
@@ -54,7 +54,7 @@ pages:
             - say: O gerador publica o arquivo com o dobro de linhas, sem conferir nada.
               packet: { path: [gerador, arq], label: 240 linhas }
               set: [{ id: arq, sub: 240 linhas, tone: erro }]
-            - say: O proxy tem um limite de 200. Ele lê o arquivo novo e para. Quem olha de fora vê o proxy caído.
+            - say: Como o proxy tem um limite de 200 linhas, ele lê o arquivo novo e para de atender. Quem olha de fora vê o proxy caído.
               packet: { path: [arq, proxy], fail: true }
               set: [{ id: proxy, tone: erro }]
       - type: text
@@ -68,7 +68,7 @@ pages:
       - type: text
         md: |
           A lição dessa história é tratar arquivo gerado do mesmo jeito que se trata um formulário que o usuário
-          preencheu: ele pode vir errado, e quem publica precisa conferir. Duas defesas, uma em cada ponta:
+          preencheu: ele pode vir errado, e quem publica precisa conferir. Dá para se defender nas duas pontas:
 
           - **Quem gera valida antes de publicar.** Tamanho dentro do esperado, sem linha repetida, formato certo. Se
             falhar, não publica e avisa.

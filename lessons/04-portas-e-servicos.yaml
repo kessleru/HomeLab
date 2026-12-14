@@ -71,7 +71,7 @@ pages:
               packet: { path: [cli, placa, web], label: ":80" }
             - say: "Pedido para a porta 8080: mesmo IP, outro programa."
               packet: { path: [cli, placa, painel], label: ":8080" }
-            - say: "O banco escuta só em `127.0.0.1`, o endereço da própria máquina. Pedido de fora não chega nele."
+            - say: "O banco escuta só em `127.0.0.1`, o endereço da própria máquina, então um pedido que vem de outra máquina não chega nele."
               packet: { path: [cli, placa, banco], label: ":5432", fail: true }
               marks: [{ on: banco, text: só para quem está dentro, tone: info }]
       - type: table
@@ -90,7 +90,7 @@ pages:
       - type: text
         md: |
           A primeira pergunta quando um serviço "não responde" é: tem alguém esperando nessa porta? O comando
-          `ss -ltn` lista as portas abertas para conexão. As letras: `-l` mostra só quem está escutando, `-t` só
+          `ss -ltn` lista as portas abertas para conexão. Cada letra é uma opção: `-l` mostra só quem está escutando, `-t` só
           TCP e `-n` mostra números em vez de nomes. Com `-p` ele mostra também o programa (precisa de root).
       - type: terminal
         host: servidor
@@ -163,4 +163,4 @@ pages:
         run: wget -qO- -T 3 http://10.40.1.10:9000/ | grep -q caneca
         expect: {}
         failHint: O cliente ainda não recebe a página da porta 9000. Confira no servidor com `netstat -tln` se a porta aparece.
-        done: Mesmo IP, porta nova, programa novo. É assim que um servidor hospeda vários serviços.
+        done: O IP continua o mesmo, mas a porta nova leva o pedido a outro programa. É assim que um servidor hospeda vários serviços.

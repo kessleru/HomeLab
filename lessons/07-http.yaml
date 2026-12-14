@@ -33,7 +33,7 @@ pages:
     blocks:
       - type: text
         md: |
-          HTTP é texto. Quando o navegador abre `http://10.42.1.10/destaque.json`, ele abre uma conexão na porta 80 e
+          O HTTP é escrito em texto puro. Quando o navegador abre `http://10.42.1.10/destaque.json`, ele abre uma conexão na porta 80 e
           escreve algumas linhas. O servidor lê, procura o que foi pedido e escreve a resposta, também em linhas de
           texto. Dá para fazer o papel do navegador com o `nc`, digitando o pedido à mão:
       - type: terminal
@@ -67,7 +67,7 @@ pages:
           links:
             - { from: cli, to: web }
           steps:
-            - say: "Pedido: `GET /destaque.json`, com o cabeçalho `Host`."
+            - say: "O cliente manda o pedido `GET /destaque.json` com o cabeçalho `Host`."
               packet: { path: [cli, web], label: GET /destaque.json }
             - say: O servidor acha o arquivo e responde 200 com o conteúdo.
               packet: { path: [web, cli], label: 200 OK }
@@ -144,7 +144,7 @@ pages:
         run: grep -q '200 OK' /tmp/resposta.txt && grep -q 'Doceria Cristal' /tmp/resposta.txt
         expect: {}
         failHint: Não achei a resposta 200 com a página em /tmp/resposta.txt. Confira as aspas simples em volta do pedido.
-        done: Status, cabeçalhos, linha em branco e a página. É o que o navegador recebe toda vez.
+        done: A resposta veio com a linha de status, os cabeçalhos, uma linha em branco e a página, que é o que o navegador recebe toda vez.
       - type: try
         id: pagina-nova
         task: |
@@ -154,7 +154,7 @@ pages:
         run: wget -qO- -T 3 http://10.42.1.10/contato.html | grep -q WhatsApp
         expect: {}
         failHint: O cliente ainda recebe 404 para /contato.html. O arquivo precisa estar em /www no servidor web.
-        done: O servidor só entrega o que existe na pasta dele. Caminho no endereço, arquivo no disco.
+        done: O servidor só entrega o que existe na pasta dele, porque o caminho do endereço vira o nome de um arquivo no disco.
       - type: try
         id: achar-404
         task: |

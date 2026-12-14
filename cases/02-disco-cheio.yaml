@@ -8,17 +8,18 @@ classic: true
 illustration: disco
 story: |
   O suporte manda no grupo um print do sistema de pedidos com a mensagem "No space left on
-  device". Os pedidos novos até entram, mas não sai mais nenhuma linha de log, então quando algo
-  dá errado ninguém tem como investigar. O Diego responde meio sem graça: "acho que deixei um
-  relatório de debug ligado ontem à tarde". O time vai precisar daquele log para entender o que
-  houve, então apagar o arquivo e seguir em frente não serve.
+  device", que quer dizer que o disco encheu. Os pedidos novos continuam entrando, mas o sistema
+  não consegue mais gravar nenhuma linha de log, e sem log ninguém consegue investigar quando algo
+  dá errado. O Diego responde meio sem graça que deixou um relatório de debug ligado ontem à
+  tarde. O time vai precisar daquele log para entender o que houve, então apagar o arquivo e
+  seguir em frente não serve.
 objective: |
   Liberar espaço em /var/log no servidor app, parar o que está enchendo o disco
   e manter o arquivo /var/log/app/debug.log (vazio serve).
 predict: |
   Imagina que você dá um `rm` no log gigante agora, com o programa que escreve nele ainda rodando.
-  O espaço do disco volta? Escreve o que você acha que acontece e por quê. Pode errar, no final
-  você compara.
+  Você acha que o espaço do disco volta? Escreve o que espera que aconteça e por quê, e no final
+  você compara com o que viu.
 toolbox:
   - cmd: df -h
     what: Mostra quanto cada disco montado está usando. `-h` escreve os tamanhos em K, M e G em vez de blocos.
@@ -39,20 +40,20 @@ toolbox:
 concept:
   title: Arquivo apagado ainda ocupa espaço
   body: |
-    Quando você roda `rm` num arquivo, o Linux tira o nome dele da pasta. Os dados só são
-    liberados quando ninguém mais está usando o arquivo, e um processo que abriu o arquivo para
-    escrever continua usando. Então, se o programa que escreve ainda está rodando, o `rm` faz o
-    nome sumir e o espaço continua ocupado do mesmo jeito.
+    Quando você roda `rm` num arquivo, o Linux tira o nome dele da pasta, mas só libera os dados
+    quando ninguém mais está usando o arquivo. Um processo que abriu o arquivo para escrever
+    continua usando, então, se o programa ainda está rodando, o nome some e o espaço continua
+    ocupado do mesmo jeito.
 
-    Por isso a ordem segura é: achar quem escreve (com `ps` ou `pgrep`), parar esse processo e
-    só depois esvaziar o arquivo com `truncate -s 0` ou `: > arquivo`. Esvaziar mantém o arquivo
-    no lugar, com tamanho zero, e devolve o espaço na hora.
+    Por isso a ordem segura começa por achar quem escreve (com `ps` ou `pgrep`) e parar esse
+    processo. Só depois você esvazia o arquivo com `truncate -s 0` ou com `: > arquivo`, que
+    deixa o arquivo no lugar com tamanho zero e devolve o espaço na hora.
   more: |
-    Dá para ver esse arquivo fantasma: `ls -l /proc/<PID>/fd` lista os arquivos que um processo
-    tem abertos, e um arquivo apagado aparece com "(deleted)" no fim da linha. Em servidor de
-    verdade quem evita esse acúmulo é o logrotate, que gira os logs (todo dia ou quando passam
-    de um tamanho), comprime os antigos e apaga os mais velhos. Se o log vai para o journald do
-    systemd, o limite fica na opção SystemMaxUse do /etc/systemd/journald.conf.
+    O comando `ls -l /proc/<PID>/fd` mostra esse arquivo fantasma, porque lista os arquivos que
+    um processo tem abertos, e um arquivo apagado aparece com "(deleted)" no fim da linha. Em
+    servidor de verdade quem evita esse acúmulo é o logrotate, que gira os logs todo dia ou
+    quando passam de um tamanho, comprime os antigos e apaga os mais velhos. Se o log vai para o
+    journald do systemd, o limite fica na opção SystemMaxUse do /etc/systemd/journald.conf.
   links:
     - title: df(1), manual
       url: https://man7.org/linux/man-pages/man1/df.1.html
@@ -90,29 +91,29 @@ setup:
     run: sleep 2
 hints:
   - layer: metodo
-    text: Vai do disco até o processo. Primeiro veja qual disco está cheio, depois qual arquivo ocupa o espaço, e então qual processo está escrevendo nesse arquivo agora.
+    text: 'Siga do disco até o processo: primeiro descubra qual disco está cheio, depois qual arquivo ocupa o espaço, e então qual processo está escrevendo nesse arquivo agora.'
   - layer: onde
     text: "`df -h` mostra os discos cheios e `du -sh /var/log/*` mostra o que pesa. Depois descubra qual processo escreve no arquivo grande."
   - layer: comando
-    text: "`ps aux | grep relatorio` acha o processo; `kill <PID>` para ele; `: > /var/log/app/debug.log` esvazia o arquivo sem apagá-lo."
+    text: 'O `ps aux | grep relatorio` mostra o processo e o número dele (PID). Com o número, `kill <PID>` para o processo, e depois `: > /var/log/app/debug.log` esvazia o arquivo sem apagar.'
 checks:
   - id: escritor-parado
     description: Nenhum processo continua enchendo o log
     node: app
     run: if pgrep -f '[r]elatorio-debug' >/dev/null; then exit 1; else exit 0; fi
-    failHint: Ainda tem um processo escrevendo sem parar. Rode `ps aux | grep [r]elatorio` para achar o PID dele.
+    failHint: Ainda tem um processo escrevendo no log sem parar. Rode `ps aux | grep [r]elatorio` para achar o PID dele e pare com `kill`.
   - id: log-preservado
     description: O arquivo /var/log/app/debug.log ainda existe
     node: app
     run: test -f /var/log/app/debug.log
-    failHint: O arquivo de log sumiu. O time precisava dele para investigar.
+    failHint: O arquivo /var/log/app/debug.log não existe mais, e o time precisava dele para investigar. Recrie com `touch /var/log/app/debug.log` e, da próxima vez, esvazie em vez de apagar.
   - id: espaco-livre
     description: /var/log está com menos de 50% de uso
     node: app
     run: df -P /var/log | awk 'NR==2 { gsub("%", "", $5); exit !($5 < 50) }'
-    failHint: 'O disco continua cheio. Com o processo parado, rode `: > /var/log/app/debug.log` e confira com `df -h /var/log`.'
+    failHint: 'O /var/log ainda está quase cheio. Com o processo parado, rode `: > /var/log/app/debug.log` e confira com `df -h /var/log`.'
 explanation:
-  - O /var/log desse servidor tem só 16 MB. O relatorio-debug, que o Diego esqueceu ligado, escrevia no debug.log uma linha atrás da outra, sem pausa nenhuma, até ocupar tudo.
+  - O /var/log desse servidor tem só 16 MB, e o relatorio-debug que o Diego esqueceu ligado escrevia no debug.log uma linha atrás da outra, sem pausa, até ocupar tudo.
   - Com o disco em 100%, todo programa que tenta gravar ali recebe do kernel o erro ENOSPC, que aparece escrito como "No space left on device". Foi assim que o sistema de pedidos perdeu o log.
   - Parar o processo vem antes de limpar, porque se você esvazia o arquivo com o escritor ligado ele enche tudo de novo em poucos segundos.
   - Com o processo parado, esvaziar o arquivo devolve os 16 MB e deixa o debug.log no lugar para o time abrir depois.
@@ -120,7 +121,7 @@ mistakes:
   - attempt: '`rm /var/log/app/debug.log` com o processo rodando'
     why: O nome some, mas o relatorio-debug continua com o arquivo aberto e escrevendo nele. O `df -h` segue mostrando 100%, e agora você nem acha mais o arquivo para investigar.
   - attempt: Apagar outros logs para abrir espaço
-    why: Ganha uns minutos, só isso. O relatorio-debug continua escrevendo e o disco enche de novo.
+    why: Isso só ganha uns minutos, porque o relatorio-debug continua escrevendo e o disco enche de novo.
   - attempt: '`kill -9` no primeiro processo da lista'
     why: Derruba o processo errado e o disco continua enchendo. Confira o nome e o comando completo na saída do `ps` antes de matar qualquer coisa, e prefira `kill` sem o `-9`, que deixa o programa fechar direito.
 postmortem:

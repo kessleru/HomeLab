@@ -86,7 +86,7 @@ pages:
           steps:
             - say: O nome na pasta e o processo apontam para os mesmos dados no disco.
               packet: { path: [proc, dados], label: escreve }
-            - say: "`rm debug.log` apaga o nome. A pasta fica vazia."
+            - say: "O `rm debug.log` apaga o nome, e a pasta parece vazia."
               hide: [nome]
             - say: Mas o processo continua com o arquivo aberto e escrevendo. Os dados continuam lá, e o df continua em 100%.
               packet: { path: [proc, dados], label: escreve }
@@ -117,7 +117,7 @@ pages:
         run: grep -q '/dados/cache' /tmp/tamanhos.txt && grep -q '/dados/fotos' /tmp/tamanhos.txt
         expect: {}
         failHint: Não achei /tmp/tamanhos.txt com as pastas de /dados.
-        done: O cache de miniaturas antigas ocupa quase três vezes as fotos. Cache se recria; foto de cliente não.
+        done: O cache de miniaturas antigas ocupa quase três vezes as fotos. O cache pode ser apagado porque se recria sozinho, mas foto de cliente não volta.
       - type: try
         id: limpar-cache
         task: |

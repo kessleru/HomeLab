@@ -12,19 +12,19 @@ inspiredBy:
     - title: Cloudflare outage on November 18, 2025 (blog da Cloudflare)
       url: https://blog.cloudflare.com/18-november-2025-outage/
 story: |
-  Quarta-feira, perto do meio-dia, a loja online tá no pico de vendas e todo cliente que abre o
-  site recebe erro. Na frente do site fica um proxy que lê um arquivo de "features" do sistema
-  anti-robô, e esse arquivo é refeito a cada 5 segundos por um gerador que consulta um banco de
-  dados. Ontem à tarde o Paulo mexeu nas permissões desse banco "só para melhorar a segurança". No
-  proxy ninguém tocou. E de vez em quando a loja parece voltar, o que deixa todo mundo mais
-  confuso ainda.
+  A loja online está no pico de vendas de uma quarta-feira, perto do meio-dia, quando todo cliente
+  que abre o site passa a receber erro. Na frente do site fica um proxy que lê um arquivo de
+  "features" do sistema anti-robô, e um gerador refaz esse arquivo a cada 5 segundos consultando
+  um banco de dados. O Paulo mexeu nas permissões desse banco ontem à tarde, dizendo que era só
+  para melhorar a segurança, mas ninguém mexeu no proxy. Para deixar todo mundo mais confuso, de
+  vez em quando a loja parece voltar e cai de novo.
 objective: |
   Colocar a loja de volta no ar para o cliente e mantê-la de pé, com o gerador
   de features ainda rodando (ele precisa continuar atualizando o arquivo).
 predict: |
   Tem uma cópia boa do arquivo de configuração guardada ao lado do atual. Se você puser essa cópia
-  no lugar, o que você acha que acontece com a loja nos 10 segundos seguintes? Pensa no gerador
-  antes de responder.
+  no lugar, o que acha que acontece com a loja nos 10 segundos seguintes? Lembre do gerador antes
+  de responder.
 toolbox:
   - cmd: tail -n 20 /var/log/proxy.log
     what: Mostra as últimas 20 linhas (`-n 20`) do log do proxy. Comece por aqui, programa que para costuma escrever o motivo.
@@ -138,45 +138,45 @@ hints:
   - layer: metodo
     text: Começa pelo sintoma e vai andando para trás. Leia o que o proxy escreveu no log antes de parar, depois compare o arquivo que ele lê com a cópia boa, e por último olhe quem gera esse arquivo.
   - layer: onde
-    text: "Leia /var/log/proxy.log e compare /etc/proxy/features.conf com features.conf.ultima-boa. Depois leia o script do gerador."
+    text: Leia o /var/log/proxy.log e compare o /etc/proxy/features.conf com o features.conf.ultima-boa. Depois disso, leia o script do gerador para ver de onde ele tira as linhas.
   - layer: comando
-    text: "`wc -l /etc/proxy/features.conf` mostra o tamanho. Corrija o caminho do `cat` em /usr/local/bin/gerador-features para ler só o banco default, reinicie o gerador (`pkill -f gerador-features; gerador-features &`) e restaure a versão boa."
+    text: O `wc -l /etc/proxy/features.conf` mostra quantas linhas o arquivo tem. Corrija o caminho do `cat` em /usr/local/bin/gerador-features para ler só o banco default, reinicie o gerador (`pkill -f '[g]erador-features'` e depois `gerador-features > /dev/null 2>&1 &`) e ponha a versão boa no lugar.
 checks:
   - id: loja-responde
     description: A loja responde para o cliente
     node: cliente
     run: wget -qO- -T 3 http://10.40.1.10
     expect: { stdoutIncludes: Loja Online }
-    failHint: O cliente ainda recebe erro ou nada. Veja o fim do log com `tail -n 20 /var/log/proxy.log`.
+    failHint: O cliente ainda recebe erro ou nenhuma resposta. Veja o motivo no fim do log do proxy com `tail -n 20 /var/log/proxy.log`.
   - id: arquivo-estavel
     description: Depois de 7 segundos o arquivo continua dentro do limite
     node: proxy
     run: sleep 7 && test "$(grep -c . /etc/proxy/features.conf)" -le 200
     timeoutSec: 15
-    failHint: O arquivo voltou a passar do limite. O gerador continua produzindo o arquivo errado.
+    failHint: O arquivo passou de novo do limite de 200 linhas, o que mostra que o gerador continua produzindo o arquivo errado. Confira o caminho que o `cat` lê no script do gerador.
   - id: gerador-ativo
     description: O gerador de features continua rodando
     node: proxy
     run: pgrep -f '[g]erador-features' >/dev/null
-    failHint: O gerador parou. Ele precisa continuar atualizando o arquivo; o problema está no que ele lê.
+    failHint: O gerador não está rodando, e ele precisa continuar atualizando o arquivo. Ligue de novo com `gerador-features > /dev/null 2>&1 &` depois de corrigir o que ele lê.
   - id: loja-de-pe
     description: A loja continua no ar depois da espera
     node: cliente
     run: wget -qO- -T 3 http://10.40.1.10
     expect: { stdoutIncludes: Loja Online }
-    failHint: A loja voltou a cair. Confira com `wc -l /etc/proxy/features.conf` se o arquivo passou de 200 linhas de novo.
+    failHint: A loja caiu de novo depois da espera. Confira com `wc -l /etc/proxy/features.conf` se o arquivo passou de 200 linhas outra vez.
 explanation:
   - A mudança de permissão fez o gerador passar a enxergar duas cópias do banco, a `default` e a `r0`. O `cat /var/lib/banco/*/features.txt` do script junta as duas, porque o `*` casa com qualquer pasta.
   - Com isso as 120 features viraram 240, cada uma repetida. E o gerador publica o arquivo a cada 5 segundos sem conferir nada.
   - O proxy tem um limite fixo de 200 features. Ao ler 240 ele entra em pânico e para de atender, e para o cliente isso é a loja fora do ar.
-  - Pôr o arquivo bom no lugar aguenta no máximo 5 segundos, até o gerador escrever por cima. A correção é fazer o gerador ler só o banco `default`. Com o arquivo certo, o proxy volta sozinho.
+  - Pôr o arquivo bom no lugar aguenta no máximo 5 segundos, até o gerador escrever por cima. A correção é fazer o gerador ler só o banco `default`, e com o arquivo certo o proxy volta a atender sozinho.
 mistakes:
   - attempt: Copiar features.conf.ultima-boa por cima do arquivo
     why: A loja volta por alguns segundos e cai de novo quando o gerador roda. Na Cloudflare a queda também ia e voltava, por outro motivo (só parte do banco gerava o arquivo ruim), e foi isso que fez o time desconfiar de ataque.
   - attempt: Parar o gerador
     why: O arquivo para de quebrar, mas as regras do anti-robô congelam no estado de agora. Por isso a verificação exige o gerador rodando.
   - attempt: Subir o limite do proxy para 300
-    why: Esconde o defeito sem consertar. O arquivo continua com tudo duplicado, e quando o banco crescer mais um pouco a loja cai de novo.
+    why: Subir o limite só esconde o defeito, porque o arquivo continua com tudo duplicado. Quando o banco crescer mais um pouco, a loja cai de novo.
 postmortem:
   questions:
     - Qual foi a cadeia de causas, da mudança de permissão até o erro para o cliente?

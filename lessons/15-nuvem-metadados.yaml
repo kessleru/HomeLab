@@ -64,7 +64,7 @@ pages:
           steps:
             - say: De fora, o atacante não alcança o endereço de metadados. Ele só existe dentro da máquina.
               packet: { path: [at, meta], fail: true }
-            - say: "Mas o app tem uma função de pré-visualizar links. O atacante manda: \"pré-visualize http://169.254.169.254/...\""
+            - say: "Mas o app tem uma função de pré-visualizar links. O atacante pede para ela \"pré-visualizar http://169.254.169.254/...\""
               packet: { path: [at, app], label: "?url=169.254..." }
             - say: O app faz o pedido de dentro da máquina, e o serviço de metadados responde com as credenciais.
               packet: { path: [app, meta, app], label: credenciais }

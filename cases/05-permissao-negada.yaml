@@ -7,17 +7,17 @@ learn: [usuarios-permissoes]
 classic: true
 illustration: cadeado
 story: |
-  Segunda, 9h. A Estampa Viva faz camiseta com foto que o cliente manda pelo site.
-  Desde a atualização de sábado, todo upload falha. O log do sistema diz
-  "Permission denied" e os pedidos estão parados na fila. O técnico do fim de semana
-  deixou um recado: "se der problema de permissão, é só dar chmod 777 que resolve".
+  A Estampa Viva faz camiseta com a foto que o cliente manda pelo site, e desde a atualização de
+  sábado todo upload falha. A Bia abre o log na segunda de manhã e encontra "Permission denied" em
+  cada tentativa, enquanto os pedidos se acumulam parados na fila. O técnico do fim de semana
+  deixou um recado dizendo que, se der problema de permissão, é só dar `chmod 777` que resolve.
 objective: |
   Fazer os uploads voltarem a gravar em /srv/loja/uploads sem deixar a pasta
   gravável por qualquer usuário da máquina.
 predict: |
-  O programa de upload roda como o usuário app e a pasta pertence ao root,
-  com permissão 755. Quem consegue escrever nessa pasta hoje? E o que muda
-  com o chmod 777 do recado?
+  O programa de upload roda como o usuário app, e a pasta pertence ao root com permissão 755. Quem
+  você acha que consegue escrever nessa pasta hoje? E o que muda se você seguir o recado e der o
+  `chmod 777`?
 toolbox:
   - cmd: tail -n 5 /var/log/loja/upload.log
     what: Mostra as últimas 5 linhas (`-n 5`) do log de uploads.
@@ -38,18 +38,18 @@ toolbox:
 concept:
   title: Dono, grupo e o resto do mundo
   body: |
-    Todo arquivo e pasta no Linux tem um dono, um grupo e três conjuntos de permissões:
-    para o dono, para quem está no grupo e para todo o resto. Em `rwxr-xr-x` (755),
-    só o dono escreve. Numa pasta, escrever significa criar e apagar arquivos dentro
-    dela. Um programa roda como algum usuário, e é com as permissões desse usuário
-    que ele esbarra.
+    Todo arquivo e toda pasta no Linux têm um dono, um grupo e três conjuntos de permissões: um
+    para o dono, um para quem está no grupo e um para todo o resto. Em `rwxr-xr-x` (que é o
+    755), só o dono tem o `w`, então só ele escreve. Numa pasta, escrever quer dizer criar e
+    apagar arquivos dentro dela. Como todo programa roda como algum usuário, ele esbarra nas
+    permissões desse usuário, e não nas suas.
   more: |
-    O 777 resolve o sintoma dando escrita para todo usuário da máquina, inclusive um
-    processo invadido de outro serviço. Por isso ele é o primeiro item de quase toda
-    lista de auditoria. Se dois programas precisam escrever na mesma pasta, o caminho
-    é um grupo em comum e 770 (ou 2770, que faz os arquivos novos herdarem o grupo).
-    Em servidores com SELinux ou AppArmor existe ainda uma segunda camada de
-    permissão por cima desta; quando o `ls -l` parece certo e o erro continua, é lá que se olha.
+    O 777 resolve o sintoma porque dá escrita para todo usuário da máquina, inclusive para um
+    processo invadido de outro serviço, e por isso ele é o primeiro item de quase toda lista de
+    auditoria. Quando dois programas precisam escrever na mesma pasta, o caminho é criar um
+    grupo em comum e usar 770, ou 2770 para os arquivos novos herdarem o grupo da pasta. Em
+    servidores com SELinux ou AppArmor existe ainda uma segunda camada de permissão por cima
+    desta, e é lá que se olha quando o `ls -l` parece certo e o erro continua.
   links:
     - title: chmod(1), manual
       url: https://man7.org/linux/man-pages/man1/chmod.1.html
@@ -96,17 +96,17 @@ setup:
     run: sleep 1
 hints:
   - layer: metodo
-    text: Descubra quem está tentando escrever e onde. Depois compare o usuário do programa com o dono e as permissões da pasta.
+    text: Descubra quem está tentando escrever e em qual pasta. Depois compare o usuário do programa com o dono e as permissões dessa pasta.
   - layer: onde
-    text: O log em /var/log/loja mostra a pasta que falha. Veja com que usuário o recebe-uploads roda e quem é dono de /srv/loja/uploads.
+    text: O log em /var/log/loja mostra a pasta que falha. Veja com qual usuário o recebe-uploads roda e quem é o dono de /srv/loja/uploads.
   - layer: comando
-    text: "`ls -ld /srv/loja/uploads` mostra root como dono. `chown app:app /srv/loja/uploads` entrega a pasta para o usuário do programa, sem abrir para os outros."
+    text: O `ls -ld /srv/loja/uploads` mostra que o dono é o root. O `chown app:app /srv/loja/uploads` entrega a pasta para o usuário do programa sem abrir a escrita para os outros.
 checks:
   - id: app-grava
     description: O usuário app consegue gravar em /srv/loja/uploads
     node: app
     run: su -s /bin/sh app -c 'touch /srv/loja/uploads/.verificacao && rm /srv/loja/uploads/.verificacao'
-    failHint: O usuário app ainda não consegue criar arquivos na pasta.
+    failHint: O usuário app ainda não consegue criar arquivos na pasta. Teste do jeito que o programa enxerga com `su -s /bin/sh app -c 'touch /srv/loja/uploads/teste'` e confira o dono com `ls -ld /srv/loja/uploads`.
   - id: sem-escrita-para-todos
     description: Outros usuários da máquina não podem gravar na pasta
     node: app
@@ -116,26 +116,26 @@ checks:
     description: Fotos novas estão chegando na pasta
     node: app
     run: sleep 3 && ls /srv/loja/uploads | grep -q '^pedido-'
-    failHint: Nenhuma foto nova apareceu. O recebe-uploads continua rodando? Veja o log.
+    failHint: Nenhuma foto nova apareceu na pasta. Confira se o recebe-uploads continua rodando com `ps -o user,pid,args` e leia o fim do log com `tail -n 5 /var/log/loja/upload.log`.
 explanation:
-  - O recebe-uploads roda como o usuário app. Isso é bom, porque se alguém invadir o programa ganha só o que o app pode fazer.
-  - A atualização de sábado recriou /srv/loja/uploads como root com 755. Nesse modo só o dono (root) cria arquivos ali. O app caía no "resto do mundo", que só lê.
-  - Trocar o dono da pasta para app devolve a escrita só para quem precisa. As permissões continuam 755.
+  - O recebe-uploads roda como o usuário app, e isso é bom, porque se alguém invadir o programa ganha só o que o app pode fazer.
+  - A atualização de sábado recriou /srv/loja/uploads como root com 755. Nesse modo só o dono (root) cria arquivos ali, e o app caía no "resto do mundo", que só pode ler.
+  - Trocar o dono da pasta para app devolve a escrita só para quem precisa dela, e as permissões continuam 755.
   - O 777 do recado também faria os uploads voltarem, mas qualquer processo da máquina passaria a poder apagar ou trocar as fotos dos clientes.
 mistakes:
-  - attempt: "`chmod 777 /srv/loja/uploads`"
-    why: Funciona e abre a pasta para todo usuário da máquina. Um serviço invadido qualquer pode trocar as fotos ou encher o disco.
+  - attempt: '`chmod 777 /srv/loja/uploads`'
+    why: Os uploads voltam, mas a pasta fica aberta para todo usuário da máquina, e um serviço invadido qualquer passa a poder trocar as fotos ou encher o disco.
   - attempt: Rodar o recebe-uploads como root
-    why: Some o erro e some a proteção. Qualquer falha no programa vira acesso de root à máquina inteira.
-  - attempt: "`chown app /srv/loja` (a pasta de cima)"
-    why: A permissão que vale para criar o arquivo é a da pasta onde ele vai ficar, /srv/loja/uploads. A de cima só precisa deixar entrar.
+    why: O erro some junto com a proteção, porque qualquer falha no programa vira acesso de root à máquina inteira.
+  - attempt: '`chown app /srv/loja` (a pasta de cima)'
+    why: A permissão que vale para criar o arquivo é a da pasta onde ele vai ficar, que é /srv/loja/uploads. A pasta de cima só precisa deixar o app entrar.
 postmortem:
   questions:
     - Com qual usuário o programa tentava escrever, e por que ele não podia?
     - O que exatamente o 777 libera que o chown não libera?
     - O que a atualização de sábado deveria ter conferido ao recriar a pasta?
   whatTheyDid: |
-    Acontece em toda atualização que recria pasta como root. O jeito comum de evitar
-    é a própria ferramenta de deploy declarar dono e permissão da pasta (no Ansible,
-    `owner`, `group` e `mode`; no systemd, `StateDirectory=`), em vez de alguém
-    lembrar de rodar chown depois.
+    Isso acontece em toda atualização que recria a pasta como root. O jeito comum de evitar é a
+    própria ferramenta de deploy declarar o dono e a permissão da pasta (no Ansible com `owner`,
+    `group` e `mode`, e no systemd com `StateDirectory=`), em vez de depender de alguém lembrar
+    de rodar o chown depois.

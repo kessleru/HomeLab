@@ -142,7 +142,7 @@ pages:
         run: su -s /bin/sh app -c 'touch /srv/relatorios/.conferencia && rm /srv/relatorios/.conferencia' && test "$(stat -c %a /srv/relatorios)" = 755
         expect: {}
         failHint: O usuário app ainda não consegue criar arquivos em /srv/relatorios, ou a permissão deixou de ser 755.
-        done: O app escreve, os outros continuam só lendo. Nada de 777.
+        done: Agora o app escreve na pasta e os outros usuários continuam só lendo, sem precisar de 777.
       - type: try
         id: proteger-segredo
         task: |
@@ -153,7 +153,7 @@ pages:
         run: test "$(stat -c %a /etc/agencia/segredo.env)" = 600
         expect: {}
         failHint: A permissão de /etc/agencia/segredo.env ainda não é 600. Confira com `ls -l /etc/agencia/`.
-        done: Agora só o root lê a senha. Arquivo com segredo é 600, sempre.
+        done: Agora só o root lê a senha. Use 600 em todo arquivo que guarda segredo.
       - type: try
         id: pasta-da-equipe
         task: |

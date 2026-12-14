@@ -44,8 +44,7 @@ pages:
           - out: "hosts:     files dns"
       - type: text
         md: |
-          `files` é o arquivo `/etc/hosts`, uma lista fixa escrita à mão. `dns` é perguntar a um servidor DNS. Primeiro
-          o arquivo, depois o servidor. Se o nome aparece no `/etc/hosts`, o DNS nem é consultado.
+          `files` é o arquivo `/etc/hosts`, uma lista fixa escrita à mão. `dns` é perguntar a um servidor DNS. Ou seja, a máquina olha primeiro o arquivo e só depois pergunta ao servidor. Se o nome aparece no `/etc/hosts`, o DNS nem é consultado.
       - type: scene
         caption: Onde o cliente procura vitrine.local
         scene:
@@ -61,7 +60,7 @@ pages:
             - { from: cli, to: dns }
             - { from: cli, to: vit }
           steps:
-            - say: "Primeiro lugar: o arquivo `/etc/hosts` da própria máquina. Se o nome está lá, acabou a busca."
+            - say: "O primeiro lugar onde a máquina procura é o arquivo `/etc/hosts` dela mesma, e se o nome está lá a busca acaba ali."
               packet: { path: [cli, hosts], label: vitrine.local? }
             - say: Não achou no arquivo, então pergunta ao servidor DNS configurado.
               packet: { path: [cli, dns], label: vitrine.local? }

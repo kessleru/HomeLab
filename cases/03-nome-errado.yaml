@@ -32,17 +32,17 @@ flow:
   from: caixa
   to: web
   stopsAt: lan
-  reason: O /etc/hosts do caixa transforma padaria.local em 10.30.1.99, o servidor antigo. Ninguém responde nesse endereço.
+  reason: O /etc/hosts do caixa transforma padaria.local em 10.30.1.99, o endereço do servidor antigo, e ninguém responde mais nesse endereço.
   success: padaria.local vira 10.30.1.20 e a página chega.
 concept:
   title: Como um nome vira um IP
   body: |
-    Pacote só anda com IP, então antes de falar com padaria.local o caixa precisa
-    descobrir o número desse nome. No Linux a busca segue a ordem da linha `hosts:` do
-    /etc/nsswitch.conf, que quase sempre é: primeiro o arquivo /etc/hosts, depois o DNS.
-    Se o nome aparece no /etc/hosts, o DNS nem é consultado. Por isso uma linha esquecida
-    ali manda o caixa para o endereço velho mesmo com o DNS certinho. O `ping` e o
-    `getent hosts` mostram qual IP o nome virou nesta máquina.
+    Pacote só anda com IP, então antes de falar com padaria.local o caixa precisa descobrir o
+    número desse nome. No Linux essa busca segue a ordem escrita na linha `hosts:` do
+    /etc/nsswitch.conf, e quase sempre ela manda olhar primeiro o arquivo /etc/hosts e só depois
+    perguntar ao DNS. Quando o nome aparece no /etc/hosts, o DNS nem é consultado. É por isso
+    que uma linha esquecida ali manda o caixa para o endereço velho mesmo com o DNS certinho. O
+    `ping` e o `getent hosts` mostram qual IP o nome virou nesta máquina.
   more: |
     O /etc/hosts é o avô do DNS: nos anos 70 havia um arquivo HOSTS.TXT único para a
     ARPANET inteira, baixado de tempos em tempos. Hoje ele serve para exceções, como
@@ -81,11 +81,11 @@ setup:
     run: 'echo "10.30.1.99 padaria.local   # servidor antigo" >> /etc/hosts'
 hints:
   - layer: metodo
-    text: Compare os dois caminhos. Se pelo IP funciona e pelo nome não, o problema está em transformar o nome em IP.
+    text: Compare os dois caminhos que a Carla testou. Se pelo IP a página abre e pelo nome não, o servidor está bem e o problema está em transformar o nome em IP.
   - layer: onde
     text: Veja qual IP o nome padaria.local está virando no PC do caixa e de onde vem essa resposta.
   - layer: comando
-    text: "`ping -c 1 padaria.local` mostra o IP usado. `cat /etc/hosts` mostra as entradas locais; corrija a linha com `vi /etc/hosts`."
+    text: O `ping -c 1 padaria.local` mostra qual IP o nome virou, e o `cat /etc/hosts` mostra as entradas fixas da máquina. Corrija a linha errada com `vi /etc/hosts`.
 checks:
   - id: nome-abre
     description: http://padaria.local abre no PC do caixa
@@ -94,15 +94,15 @@ checks:
     expect: { stdoutIncludes: Padaria Pão Quente }
     failHint: O nome ainda não leva ao servidor novo.
 explanation:
-  - Alguém tinha posto no /etc/hosts do caixa a linha `10.30.1.99 padaria.local`, apontando para o servidor antigo. Provavelmente num teste, meses atrás, e ninguém tirou.
+  - Alguém tinha posto no /etc/hosts do caixa a linha `10.30.1.99 padaria.local`, que aponta para o servidor antigo. Provavelmente foi num teste, meses atrás, e ninguém tirou depois.
   - O Linux olha o /etc/hosts antes de perguntar ao DNS (a ordem está na linha `hosts:` do /etc/nsswitch.conf), então essa linha ganhava toda vez.
-  - O servidor antigo foi desligado na segunda. Ninguém responde em 10.30.1.99, e o navegador fica esperando uma resposta que não vem até desistir.
-  - Os celulares não têm essa linha e perguntam direto ao DNS, que já sabia do servidor novo. Por isso só o caixa sofria.
+  - Como o servidor antigo foi desligado na segunda, ninguém responde em 10.30.1.99, e o navegador fica esperando uma resposta que não vem até desistir.
+  - Os celulares não têm essa linha e perguntam direto ao DNS, que já sabia do servidor novo, e é por isso que só o caixa sofria.
 mistakes:
   - attempt: Reiniciar o servidor web novo
     why: Ele estava funcionando o tempo todo, tanto que pelo IP abria. O pedido do caixa nem chegava nele, ia para 10.30.1.99.
   - attempt: Adicionar uma segunda linha `10.30.1.20 padaria.local` no fim do arquivo
-    why: O Linux lê o arquivo de cima para baixo e usa a primeira linha que tem o nome. A linha velha está mais acima, então continua ganhando. Apague ou corrija a linha velha.
+    why: O Linux lê o arquivo de cima para baixo e usa a primeira linha que tem o nome. Como a linha velha está mais acima, ela continua ganhando, então o certo é apagar ou corrigir essa linha.
   - attempt: Passar a usar o IP no lugar do nome
     why: Funciona hoje e quebra na próxima troca de servidor, porque aí o IP muda de novo. E num site de verdade o certificado HTTPS é emitido para o nome, então pelo IP o navegador reclama.
 postmortem:

@@ -12,18 +12,19 @@ inspiredBy:
     - title: Postmortem of database outage of January 31 (blog do GitLab)
       url: https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/
 story: |
-  Quinta, 17h40. A contabilidade da Farmácia Boa Saúde pede para restaurar o backup de
-  ontem: alguém importou uma planilha errada por cima dos pedidos. O log de backup está
-  impecável, uma linha "backup concluído" a cada execução há três meses. Você abre a
-  pasta /backups e todos os arquivos têm 0 bytes. Os pedidos ainda estão no banco, por
-  sorte. A partir de agora o backup tem que funcionar e, quando falhar, tem que gritar.
+  A contabilidade da Farmácia Boa Saúde liga às 17h40 de uma quinta pedindo para restaurar o
+  backup de ontem, porque alguém importou uma planilha errada por cima dos pedidos. O log de
+  backup parece impecável, com uma linha "backup concluído" em cada execução dos últimos três
+  meses. Só que, quando você abre a pasta /backups, todos os arquivos têm 0 bytes. Por sorte os
+  pedidos ainda estão no banco, mas a partir de agora o backup precisa funcionar e, quando falhar,
+  precisa avisar alto.
 objective: |
-  No servidor db: fazer o backup-diario gerar uma cópia completa do banco e, quando
-  der errado (destino que não existe, programa de dump falhando), sair com erro e
+  No servidor db, faça o backup-diario gerar uma cópia completa do banco. Quando algo der errado
+  (um destino que não existe, o programa de dump falhando), o script precisa sair com erro e
   escrever uma linha com ERRO em /var/log/backup.log. O agendador precisa continuar ligado.
 predict: |
-  O log diz "backup concluído" e o arquivo sai com 0 bytes. Que pedaço de um
-  script de shell consegue esconder um erro desse jeito?
+  O log diz "backup concluído" e o arquivo sai com 0 bytes. Que pedaço de um script de shell você
+  acha que consegue esconder um erro desse jeito?
 toolbox:
   - cmd: ls -lh /backups
     what: Lista os backups com detalhes (`-l`) e tamanho legível (`-h`). Olhe a coluna de tamanho.
@@ -44,16 +45,16 @@ toolbox:
 concept:
   title: Erro engolido não é erro tratado
   body: |
-    Em shell, cada comando termina com um código de saída: 0 é sucesso. Três hábitos
-    comuns escondem falhas: mandar os erros para `2>/dev/null`, terminar com `|| true`
-    e escrever "concluído" sem conferir nada. Juntos, eles produzem um script que
-    nunca reclama.
+    Em shell, todo comando termina com um código de saída, e 0 quer dizer sucesso. Três hábitos
+    comuns escondem falhas: mandar as mensagens de erro para `2>/dev/null`, terminar a linha com
+    `|| true` e escrever "concluído" sem conferir nada. Quando os três aparecem juntos, o script
+    nunca reclama de nada, mesmo quando tudo dá errado.
   more: |
-    `set -e` faz o script parar no primeiro comando que falhar, e `set -u` acusa variável
-    não definida. Mesmo assim, só um teste de restauração prova que o backup serve: copiar
-    o arquivo para outro lugar, restaurar e conferir. Muita empresa agenda isso todo mês.
-    E o aviso de falha precisa chegar em alguém. No GitLab, os e-mails de erro existiam,
-    mas eram rejeitados pelo servidor de destino.
+    O `set -e` faz o script parar no primeiro comando que falhar, e o `set -u` acusa variável
+    que não foi definida. Mesmo assim, só um teste de restauração prova que o backup serve, ou
+    seja, copiar o arquivo para outro lugar, restaurar e conferir os dados, e muita empresa
+    agenda isso todo mês. O aviso de falha também precisa chegar em alguém: no GitLab os e-mails
+    de erro existiam, mas o servidor de destino rejeitava todos.
   links:
     - title: Postmortem do GitLab (seção Broken recovery procedures)
       url: https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/
@@ -123,9 +124,9 @@ setup:
     run: sleep 1
 hints:
   - layer: metodo
-    text: Não confie no log. Confira o resultado (o arquivo), depois rode o script mostrando cada passo e veja qual comando falha sem ninguém saber.
+    text: Não confie no log, confira o resultado, que é o arquivo de backup. Depois rode o script mostrando cada passo (`sh -x`) e veja qual comando falha sem ninguém saber.
   - layer: onde
-    text: "No /usr/local/bin/backup-diario, a linha do dump manda os erros para /dev/null e termina com `|| true`. E qual versão de dump ela chama?"
+    text: No /usr/local/bin/backup-diario, a linha do dump manda os erros para /dev/null e termina com `|| true`. Repare também em qual versão de dump ela chama.
   - layer: comando
     text: "Troque por `dump-v10`, tire o `2>/dev/null || true` e use `if ! dump-v10 > \"$arquivo\"; then echo \"$(date) ERRO ...\" >> /var/log/backup.log; exit 1; fi` antes da linha de concluído."
 checks:
@@ -135,17 +136,17 @@ checks:
     run: |
       ultimo=$(for f in $(ls -t /backups/*.bkp 2>/dev/null); do [ -s "$f" ] && echo "$f" && break; done)
       [ -n "$ultimo" ] && cmp -s "$ultimo" /var/lib/banco/pedidos.db
-    failHint: O arquivo de backup mais novo não bate com o banco. Rode o backup-diario de novo depois de corrigir e confira com cmp.
+    failHint: O arquivo de backup mais novo não bate com o banco. Rode o backup-diario de novo depois de corrigir e compare os dois arquivos com `cmp`.
   - id: destino-ruim-falha
     description: Com um destino que não existe, o backup sai com erro
     node: db
     run: if BACKUP_DIR=/nao/existe backup-diario >/dev/null 2>&1; then exit 1; else exit 0; fi
-    failHint: O backup-diario terminou com sucesso mesmo sem conseguir gravar. Quem chama o script (o cron) precisa receber um código diferente de 0.
+    failHint: O backup-diario terminou com sucesso mesmo sem conseguir gravar. Quem chama o script (o cron) precisa receber um código diferente de 0, então use `exit 1` quando algo falhar.
   - id: falha-no-log
     description: Uma falha deixa uma linha com ERRO no log
     node: db
     run: BACKUP_DIR=/nao/existe backup-diario >/dev/null 2>&1; tail -n 3 /var/log/backup.log | grep -q ERRO
-    failHint: Depois de uma falha, as últimas linhas do log não falam em ERRO.
+    failHint: Depois de uma falha, as últimas linhas do log não falam em ERRO. Escreva a linha com `echo "$(date) ERRO ..." >> /var/log/backup.log` antes do `exit 1`.
   - id: dump-quebrado-falha
     description: Se o programa de dump falhar, o backup também falha
     node: db
@@ -156,33 +157,33 @@ checks:
       rc=$?
       cp /tmp/versao.bak /var/lib/banco/VERSAO
       [ "$rc" -ne 0 ]
-    failHint: Simulei o banco numa versão que o dump não lê e o backup-diario saiu com sucesso. O erro do dump ainda está sendo engolido.
+    failHint: Simulei o banco numa versão que o dump não lê, e o backup-diario saiu com sucesso, o que mostra que o erro do dump ainda está sendo engolido.
   - id: agendador-ativo
     description: O agendador de backup continua rodando
     node: db
     run: pgrep -f '[a]gendador-backup' >/dev/null
-    failHint: O agendador parou. Ligue de novo com agendador-backup > /dev/null 2>&1 &
+    failHint: O agendador parou de rodar. Ligue de novo com `agendador-backup > /dev/null 2>&1 &`.
 explanation:
-  - O script foi escrito quando o banco era versão 9 e chamava o dump-v9. Quando o banco foi atualizado para a 10, o dump-v9 passou a recusar e sair com erro.
-  - A mensagem de erro ia para `2>/dev/null` e o código de saída era apagado pelo `|| true`. O `>` já tinha criado o arquivo vazio antes do dump rodar, por isso os backups tinham 0 bytes.
-  - A linha de "concluído" era escrita sempre, sem conferir nada. O log mostrava o que o script queria dizer, não o que aconteceu.
+  - O script foi escrito quando o banco era da versão 9 e chamava o dump-v9. Quando o banco foi atualizado para a versão 10, o dump-v9 passou a recusar o arquivo e sair com erro.
+  - A mensagem de erro ia para `2>/dev/null`, e o código de saída era apagado pelo `|| true`. Como o `>` já tinha criado o arquivo vazio antes do dump rodar, os backups ficavam com 0 bytes.
+  - A linha de "concluído" era escrita sempre, sem conferir nada, então o log mostrava o que o script queria dizer e não o que tinha acontecido.
   - A correção usa o dump certo e deixa a falha subir. Se o dump ou a gravação dão errado, o script escreve ERRO no log e sai com código 1, que é o que o cron e qualquer monitor sabem ler.
 mistakes:
   - attempt: Trocar dump-v9 por dump-v10 e mais nada
-    why: Os backups voltam hoje. Na próxima atualização do banco a mesma falha silenciosa volta, porque o `2>/dev/null || true` continua lá.
+    why: Os backups voltam a funcionar hoje, mas na próxima atualização do banco a mesma falha silenciosa volta, porque o `2>/dev/null || true` continua lá.
   - attempt: Copiar /var/lib/banco/pedidos.db para /backups na mão
-    why: Gera um backup bom agora e nenhum amanhã. O agendador continua produzindo arquivos vazios.
+    why: Isso gera um backup bom agora e nenhum amanhã, porque o agendador continua produzindo arquivos vazios.
   - attempt: Colocar `set -e` no começo e manter o `|| true`
-    why: O `|| true` transforma a falha em sucesso antes do `set -e` ver qualquer coisa. O script continua passando direto.
+    why: O `|| true` transforma a falha em sucesso antes de o `set -e` ver qualquer coisa, então o script continua passando direto.
 postmortem:
   questions:
     - Que três coisas no script juntas esconderam a falha por meses?
     - Por que o arquivo de backup existia com 0 bytes em vez de não existir?
     - Como você descobriria, sem esperar um desastre, que o backup parou de funcionar?
   whatTheyDid: |
-    No GitLab, um engenheiro apagou o diretório do banco principal achando que estava no
-    secundário. Ao procurar os backups, o bucket do S3 estava vazio: o pg_dump era da
-    versão 9.2 e o banco era 9.6, e os e-mails de erro do cron eram rejeitados. Restauraram
-    a partir de uma cópia de 6 horas antes que existia no ambiente de staging e perderam os
-    dados desse intervalo. Depois disso passaram a testar restauração e a tratar falha de
-    backup como alerta.
+    No GitLab, em 2017, um engenheiro apagou o diretório do banco principal achando que estava
+    no secundário. Quando o time foi buscar os backups, o bucket do S3 estava vazio, porque o
+    pg_dump era da versão 9.2 e o banco era 9.6, e os e-mails de erro do cron eram rejeitados.
+    Eles restauraram a partir de uma cópia de 6 horas antes que existia no ambiente de staging e
+    perderam os dados desse intervalo. Depois disso passaram a testar a restauração e a tratar
+    falha de backup como alerta.

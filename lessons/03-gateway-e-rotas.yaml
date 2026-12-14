@@ -71,7 +71,7 @@ pages:
           steps:
             - say: "O roteador tem duas placas: `172.20.1.1` no primeiro andar e `172.20.2.1` no segundo. É a única máquina que enxerga as duas redes."
               focus: [rt]
-            - say: "O notebook compara: `172.20.2.20` não está na rede dele. Então entrega o pacote ao gateway, `172.20.1.1`."
+            - say: "O notebook compara os endereços e vê que `172.20.2.20` não está na rede dele, então entrega o pacote ao gateway, `172.20.1.1`."
               packet: { path: [nb, rt], label: para .2.20 }
             - say: O roteador olha o destino, vê que ele está na rede da outra placa e entrega direto.
               packet: { path: [rt, imp], label: para .2.20 }
@@ -145,7 +145,7 @@ pages:
             - { from: nb, to: rt }
             - { from: rt, to: imp }
           steps:
-            - say: O notebook já sabe que o segundo andar fica depois do roteador. O ping sai.
+            - say: Agora o notebook sabe que o segundo andar fica depois do roteador, e o ping sai por ele.
               packet: { path: [nb, rt, imp], label: ping }
             - say: "O servidor tenta responder para `172.20.1.10` e não tem rota. A resposta não sai, e o ping do notebook fica esperando até dar 100% de perda."
               packet: { path: [imp, rt], fail: true, label: resposta }

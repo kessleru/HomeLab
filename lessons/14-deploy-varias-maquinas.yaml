@@ -107,7 +107,7 @@ pages:
               app-2 versao=6
       - type: text
         md: |
-          O `for` repete o comando trocando `$s` por cada nome da lista. Duas linhas, e o app-2 já se entrega. Em 1º de
+          O `for` repete o comando trocando `$s` por cada nome da lista. Com essas duas linhas o app-2 já aparece como diferente. Em 1º de
           agosto de 2012 a Knight Capital perdeu mais de 460 milhões de dólares em 45 minutos porque um de oito
           servidores ficou com o código antigo depois de um deploy. A SEC apontou falta de controle sobre deploy;
           uma conferência como esta teria mostrado o servidor diferente antes da abertura do pregão.

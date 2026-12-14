@@ -64,7 +64,7 @@ pages:
     blocks:
       - type: text
         md: |
-          Ninguém "fecha" um processo de fora. O que se faz é mandar um **sinal**, e o processo reage. Os que você vai
+          Não existe um jeito de fechar um processo por fora; o que você faz é mandar um **sinal**, e o processo reage. Os que você vai
           usar:
       - type: table
         head: [Sinal, Como mandar, O que acontece]

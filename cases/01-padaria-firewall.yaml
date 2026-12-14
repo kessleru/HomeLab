@@ -116,19 +116,19 @@ hints:
   - layer: onde
     text: O ping do cliente até 10.10.2.10 funciona, mas a porta 80 não responde. Olhe as regras de firewall do próprio servidor web.
   - layer: comando
-    text: "No servidor web: `iptables -L INPUT -n --line-numbers` lista as regras numeradas. `iptables -D INPUT 2` apaga a regra número 2."
+    text: No servidor web, `iptables -L INPUT -n --line-numbers` lista as regras com o número de cada uma, e `iptables -D INPUT 2` apaga a regra de número 2 (confira o número antes, porque ele muda depois que você apaga uma).
 checks:
   - id: site-abre
     description: O site abre no PC do cliente
     node: cliente
     run: wget -qO- -T 3 http://padaria.local
     expect: { stdoutIncludes: Padaria Pão Quente }
-    failHint: O cliente ainda não recebe a página. No servidor web, rode `iptables -L INPUT -n -v --line-numbers` e veja qual regra pega a porta 80.
+    failHint: O cliente ainda não recebe a página da padaria. No servidor web, rode `iptables -L INPUT -n -v --line-numbers` e veja qual regra está pegando a porta 80.
   - id: painel-fechado
     description: O painel administrativo (porta 8080) continua fechado para a rede
     node: cliente
     run: if wget -q -T 2 -O /dev/null http://padaria.local:8080; then exit 1; else exit 0; fi
-    failHint: O painel ficou exposto. Desligar o firewall inteiro resolve o site, mas abre o que devia ficar fechado.
+    failHint: O painel da porta 8080 ficou aberto para a rede. Isso acontece quando o firewall inteiro é apagado com `iptables -F`, então recoloque a regra com `iptables -A INPUT -p tcp --dport 8080 -j DROP`.
 explanation:
   - O nome padaria.local virava 10.10.2.10, que é o IP certo, e o ping ia e voltava. Então o nome e o caminho até o servidor estavam bons.
   - No servidor havia duas regras DROP na cadeia INPUT, uma para a porta 8080 e outra para a 80. A da 8080 era o que o técnico queria, esconder o painel administrativo. A da 80 entrou junto, com toda a cara de comando copiado e colado com a porta trocada.
@@ -138,17 +138,18 @@ mistakes:
   - attempt: '`iptables -F`'
     why: O `-F` apaga todas as regras da cadeia de uma vez. O site volta, mas o painel administrativo fica aberto para qualquer um na rede, que era justamente o que o técnico queria evitar.
   - attempt: Reiniciar o servidor web
-    why: O programa estava rodando o tempo todo. O pacote era descartado pelo kernel antes de chegar nele, então reiniciar o programa não muda nada.
+    why: O programa estava rodando o tempo todo, e o pacote era descartado pelo kernel antes de chegar nele. Por isso reiniciar o programa não muda nada.
   - attempt: Procurar o problema no roteador
-    why: O ping atravessava o roteador numa boa. Quando o ping passa e a porta não, o primeiro lugar para olhar é o firewall da máquina de destino.
+    why: O ping atravessava o roteador sem problema nenhum, então o caminho estava bom. Quando o ping passa e a porta não responde, o primeiro lugar para olhar é o firewall da máquina de destino.
 postmortem:
   questions:
     - O que exatamente bloqueava o site?
     - Por que o ping funcionava se o site não abria?
     - Que cuidado teria evitado o problema na mudança de ontem à noite?
   whatTheyDid: |
-    Isso acontece direto em empresa pequena: alguém mexe no firewall à noite e não testa. O
-    conserto certo é apagar só a regra errada. Para não repetir, depois de qualquer mudança no
-    firewall teste a porta na hora (um `nc -zv 10.10.2.10 80` resolve) e anote o que mudou e
-    quando, num lugar que o próximo técnico vai ler. Dentro da rede interna, muita gente troca
-    DROP por REJECT para o erro aparecer na hora em vez de virar espera.
+    Em empresa pequena isso acontece direto, porque alguém mexe no firewall à noite e vai embora
+    sem testar. O conserto certo é apagar só a regra errada. Para não repetir, teste a porta
+    logo depois de qualquer mudança no firewall (um `nc -zv 10.10.2.10 80` já resolve) e anote o
+    que mudou e quando, num lugar que o próximo técnico vai ler. Dentro da rede interna muita
+    gente usa REJECT em vez de DROP, porque aí o erro aparece na hora em vez de virar uma espera
+    sem fim.

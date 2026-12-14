@@ -8,17 +8,17 @@ learn: [http, nomes-dns]
 classic: true
 illustration: vitrine
 story: |
-  A dona Lurdes abriu um brechó no bairro e quer um site simples antes do sábado,
-  quando sai a matéria no jornal da cidade. Você ganhou um servidor zerado, só com
-  a lista de peças que o neto dela digitou em /home/lurdes/pecas.txt. O PC da loja
-  vai abrir o site por http://brecho.local.
+  A dona Lurdes abriu um brechó no bairro e quer um site simples no ar antes do sábado, que é
+  quando sai a matéria sobre a loja no jornal da cidade. Você recebeu um servidor zerado, que só
+  tem a lista de peças que o neto dela digitou em /home/lurdes/pecas.txt, e o PC da loja vai abrir
+  o site pelo endereço http://brecho.local.
 objective: |
-  No servidor: uma página inicial com o nome "Brechó da Vó Lurdes", uma página
-  /pecas.html com todas as peças da lista e um endereço /saude que responde "ok".
-  No PC da loja: http://brecho.local precisa abrir.
+  No servidor, monte uma página inicial com o nome "Brechó da Vó Lurdes", uma página /pecas.html
+  com todas as peças da lista e um endereço /saude que responde "ok". No PC da loja, faça
+  http://brecho.local abrir.
 predict: |
-  Quando alguém digita http://brecho.local no PC da loja, o que precisa existir
-  (e em qual das duas máquinas) para a página aparecer?
+  Quando alguém digita http://brecho.local no PC da loja, o que você acha que precisa existir para
+  a página aparecer? E cada coisa dessas fica em qual das duas máquinas?
 toolbox:
   - cmd: mkdir -p /srv/brecho
     what: Cria a pasta do site. `-p` cria as pastas do caminho que faltarem e não reclama se já existir.
@@ -37,16 +37,18 @@ toolbox:
 concept:
   title: O que existe entre digitar o endereço e ver a página
   body: |
-    Para http://brecho.local abrir, três coisas precisam funcionar em sequência. O PC
-    transforma o nome em IP (DNS ou /etc/hosts). Depois abre uma conexão na porta 80
-    desse IP, e algum programa tem que estar escutando ali. Esse programa então lê o
-    caminho pedido (/, /pecas.html) e devolve o arquivo certo, ou um 404.
+    Para http://brecho.local abrir, três coisas precisam funcionar em sequência. Primeiro o PC
+    transforma o nome em IP, consultando o /etc/hosts ou o DNS. Depois ele abre uma conexão na
+    porta 80 desse IP, e algum programa precisa estar escutando ali. Por último esse programa lê
+    o caminho pedido (como `/` ou `/pecas.html`) e devolve o arquivo certo, ou responde 404
+    quando o arquivo não existe.
   more: |
-    O /saude é o que balanceadores de carga e monitores consultam a cada poucos segundos
-    para saber se o servidor está vivo. Ele deve ser barato e não depender de nada
-    lento; se o /saude cai, o balanceador tira o servidor da roda. Outra coisa que
-    você vai ver em servidor de verdade: o log de acesso (aqui, /var/log/mini-web.log)
-    é a primeira coisa que se abre quando alguém diz "o site não carrega".
+    O /saude é o endereço que balanceadores de carga e monitores consultam a cada poucos
+    segundos para saber se o servidor está vivo. Por isso ele precisa ser barato e não pode
+    depender de nada lento, já que, se o /saude cai, o balanceador tira o servidor da roda.
+    Outra coisa que você vai ver em servidor de verdade é o log de acesso (aqui, o
+    /var/log/mini-web.log), que é a primeira coisa que se abre quando alguém diz que o site não
+    carrega.
   links:
     - title: MDN, o que é um servidor web
       url: https://developer.mozilla.org/pt-BR/docs/Learn/Common_questions/Web_mechanics/What_is_a_web_server
@@ -55,8 +57,8 @@ flow:
   from: loja
   to: servidor
   stopsAt: loja
-  reason: O PC da loja nem sabe quem é brecho.local. Ainda não existe DNS nem linha no /etc/hosts para esse nome.
-  success: brecho.local vira 10.80.1.10, o mini-web responde e a página do brechó aparece.
+  reason: O PC da loja ainda não sabe qual IP corresponde a brecho.local, porque não existe DNS nem linha no /etc/hosts para esse nome, então o pedido nem sai da máquina.
+  success: O nome brecho.local vira 10.80.1.10, o mini-web responde e a página do brechó aparece.
 networks:
   - id: rede
     label: Rede do brechó
@@ -81,18 +83,18 @@ setup:
       printf '%s\n' 'Jaqueta jeans anos 80' 'Vestido de bolinha' 'Vitrola Philips' 'Bolsa de couro caramelo' > /home/lurdes/pecas.txt
 hints:
   - layer: metodo
-    text: Monte de trás para frente. Primeiro a página existe no disco? Depois o servidor responde para ele mesmo? Só então o PC da loja chega nele pelo nome.
+    text: Monte de trás para frente. Primeiro confira se a página existe no disco, depois se o servidor responde para ele mesmo, e só então se o PC da loja chega nele pelo nome.
   - layer: onde
-    text: No servidor, crie a pasta do site com index.html, pecas.html e saude, e ligue o mini-web. No PC da loja, falta ensinar o nome brecho.local.
+    text: No servidor, crie a pasta do site com index.html, pecas.html e saude, e ligue o mini-web. No PC da loja, ainda falta ensinar qual IP corresponde ao nome brecho.local.
   - layer: comando
-    text: "Servidor: `mkdir -p /srv/brecho`, crie os arquivos com `echo ... >`, depois `mini-web 80 /srv/brecho > /dev/null 2>&1 &`. Loja: `echo '10.80.1.10 brecho.local' >> /etc/hosts`."
+    text: No servidor, rode `mkdir -p /srv/brecho`, crie os arquivos com `echo ... >` e depois ligue `mini-web 80 /srv/brecho > /dev/null 2>&1 &`. No PC da loja, rode `echo '10.80.1.10 brecho.local' >> /etc/hosts`.
 checks:
   - id: inicial
     description: http://brecho.local abre no PC da loja com o nome do brechó
     node: loja
     run: wget -qO- -T 3 http://brecho.local/
     expect: { stdoutIncludes: Brechó da Vó Lurdes }
-    failHint: O PC da loja ainda não recebe a página inicial. Teste por partes, primeiro no próprio servidor com wget http://127.0.0.1/.
+    failHint: O PC da loja ainda não recebe a página inicial. Teste por partes, começando pelo próprio servidor com `wget -qO- http://127.0.0.1/`.
   - id: pecas
     description: /pecas.html lista todas as peças de /home/lurdes/pecas.txt
     node: loja
@@ -101,30 +103,30 @@ checks:
       for p in 'Jaqueta jeans anos 80' 'Vestido de bolinha' 'Vitrola Philips' 'Bolsa de couro caramelo'; do
         printf '%s' "$pagina" | grep -qF "$p" || exit 1
       done
-    failHint: A página de peças não existe ou falta alguma peça da lista.
+    failHint: A página de peças não existe ou está faltando alguma peça da lista. Compare com `cat /home/lurdes/pecas.txt` e refaça a página a partir do arquivo.
   - id: saude
     description: /saude responde ok
     node: loja
     run: test "$(wget -qO- -T 3 http://brecho.local/saude | tr -d '[:space:]')" = ok
-    failHint: O endereço /saude precisa devolver só a palavra ok.
+    failHint: O endereço /saude precisa devolver só a palavra ok. Crie com `echo ok > /srv/brecho/saude`.
 explanation:
-  - O PC da loja transforma brecho.local em 10.80.1.10 pela linha que você colocou no /etc/hosts dele. Sem isso o pedido nem sai da máquina.
-  - Com o IP, o PC abre conexão na porta 80 do servidor. O mini-web estava escutando ali porque você o ligou em segundo plano.
-  - O mini-web pega o caminho do pedido e procura o arquivo na pasta. `/` vira index.html, `/pecas.html` e `/saude` são os arquivos com esses nomes. Qualquer outro caminho volta 404, e cada pedido fica anotado no log.
-  - A página de peças veio da lista em pecas.txt. Se o neto da dona Lurdes acrescentar uma peça, basta rodar de novo o mesmo laço para refazer a página.
+  - O PC da loja transforma brecho.local em 10.80.1.10 pela linha que você colocou no /etc/hosts dele. Sem essa linha o pedido nem sai da máquina.
+  - Com o IP em mãos, o PC abre uma conexão na porta 80 do servidor, e o mini-web estava escutando ali porque você o ligou em segundo plano.
+  - 'O mini-web pega o caminho do pedido e procura o arquivo na pasta: `/` vira index.html, e `/pecas.html` e `/saude` são os arquivos com esses nomes. Qualquer outro caminho volta 404, e cada pedido fica anotado no log.'
+  - A página de peças saiu da lista em pecas.txt, então, se o neto da dona Lurdes acrescentar uma peça, basta rodar de novo o mesmo laço para refazer a página.
 mistakes:
   - attempt: Colocar brecho.local no /etc/hosts do servidor
-    why: Quem precisa achar o nome é quem pede. O servidor não pergunta nada a ninguém; o PC da loja continua sem saber o IP.
+    why: Quem precisa descobrir o IP do nome é quem faz o pedido. O servidor não pergunta nada a ninguém, e o PC da loja continua sem saber o IP.
   - attempt: Ligar o mini-web sem o `&` e fechar o terminal
-    why: O programa fica preso ao terminal e morre junto com ele. Em servidor de verdade quem mantém o processo de pé é o systemd.
+    why: Sem o `&` o programa fica preso ao terminal e morre junto com ele quando você fecha. Em servidor de verdade quem mantém o processo de pé é o systemd.
   - attempt: Digitar as peças à mão no HTML
-    why: Passa na verificação hoje. Na semana que vem a lista muda e a página fica desatualizada sem ninguém perceber.
+    why: A verificação passa hoje, mas na semana que vem a lista muda e a página fica desatualizada sem ninguém perceber.
 postmortem:
   questions:
     - Em que ordem as coisas acontecem entre digitar o endereço e ver a página?
     - O que você olharia primeiro se a dona Lurdes ligasse dizendo que o site não abre?
     - Para que serve um endereço como /saude?
   whatTheyDid: |
-    Um site assim, na vida real, ficaria num nginx ou Caddy com HTTPS (o Caddy pede o
-    certificado sozinho), o nome cadastrado no DNS do domínio em vez do /etc/hosts e o
-    servidor web como serviço do systemd, para voltar sozinho depois de um reboot.
+    Na vida real, um site assim ficaria num nginx ou num Caddy com HTTPS (o Caddy pede o
+    certificado sozinho). O nome estaria cadastrado no DNS do domínio em vez do /etc/hosts, e o
+    servidor web rodaria como serviço do systemd, para voltar sozinho depois de um reboot.

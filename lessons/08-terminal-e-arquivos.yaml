@@ -111,7 +111,7 @@ pages:
         md: |
           Para ler um arquivo, escolha o comando pelo tamanho dele:
 
-          - `cat arquivo` despeja tudo na tela. Bom para arquivo curto.
+          - `cat arquivo` despeja tudo na tela, o que funciona bem para arquivo curto.
           - `less arquivo` abre com rolagem; `/palavra` procura, `q` sai.
           - `head -n 20 arquivo` mostra as 20 primeiras linhas e `tail -n 20` as 20 últimas.
           - `tail -f arquivo` fica mostrando as linhas novas que chegam. É assim que se acompanha um log ao vivo (Ctrl+C sai).
@@ -169,7 +169,7 @@ pages:
         run: test "$(grep -c 'ERRO banco' /tmp/erros-banco.txt)" = 2 && ! grep -q estoque /tmp/erros-banco.txt
         expect: {}
         failHint: O arquivo /tmp/erros-banco.txt precisa ter só as duas linhas de erro do banco.
-        done: Duas linhas, às 14:00:16 e 14:00:21. O erro de estoque ficou de fora porque é outro problema.
+        done: O grep achou duas linhas, às 14:00:16 e às 14:00:21. O erro de estoque ficou de fora porque é outro problema.
       - type: try
         id: pasta-release
         task: Crie a pasta da próxima versão do site com as de cima de uma vez só, `/srv/loja/releases/2026-12-13`.

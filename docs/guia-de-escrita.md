@@ -73,8 +73,8 @@ O objetivo é a pessoa **entender**, não ler pouco. Corte repetição e enfeite
 - **Seja verdadeiro.** Simplificar é escolher o que dizer, não dizer algo falso. Se o lab simplifica algo
   (o token de metadados sem PUT, o `ip_forward` que já vem ligado), diga que simplifica.
 - **Frases com até umas 20 palavras na média**, na ordem direta (quem faz, o que faz, em quê), voz ativa,
-  verbo em vez de substantivo ("configure" em vez de "realize a configuração"). Uma frase longa de vez em
-  quando é bem-vinda, se a ideia pede; o problema é todas iguais.
+  verbo em vez de substantivo ("configure" em vez de "realize a configuração"). Média não é teto: uma frase
+  longa e bem ligada é melhor que três picotadas (veja "Frase inteira, sem comer palavra").
 
 ## Exemplos de verdade
 
@@ -113,6 +113,56 @@ própria máquina. Regras do Diátaxis para tutorial que valem aqui:
   parabéns.
 - O `failHint` diz o que conferir, com o comando. Nada de "tente novamente".
 
+## Frase inteira, sem comer palavra
+
+Este é o vício que mais apareceu nos textos do projeto, e quem lê percebe na hora. Exemplos reais que tivemos de
+refazer:
+
+| Truncado | Inteiro |
+| --- | --- |
+| "Nos celulares dos clientes, tudo normal." | "Nos celulares dos clientes o site abre normalmente." |
+| "O estranho: digitando o IP, a página abre na hora." | "Se ela digita o IP do servidor novo, a página abre na hora." |
+| "Sábado, 6h50. A dona Cida liga." | "A dona Cida liga às 6h50 de um sábado." |
+| "Ontem o Paulo mexeu no banco. No proxy ninguém tocou." | "O Paulo mexeu nas permissões do banco ontem à tarde, mas ninguém mexeu no proxy." |
+| "Esconde o defeito sem consertar." | "Subir o limite só esconde o defeito, porque o arquivo continua com tudo duplicado." |
+
+**Por que isso acontece.** Três motivos se somam:
+
+1. **Compressão.** Modelos ajustados para seguir instruções escrevem num estilo cheio de substantivos e com
+   informação apertada, mesmo quando pedem tom de conversa (Reinhart et al., PNAS 2025). O resultado é bloco de
+   substantivo sem verbo ("tudo normal", "rede pronta") e artigo engolido. Os guias anti-IA chamam isso de
+   *over-compression* e mandam escrever a frase de volta, com verbo e artigo.
+2. **Encenação.** Frase curtinha solta ("No proxy ninguém tocou.", "O estranho:") existe para criar batida e
+   suspense, não para dar informação. O guia do humanizer descreve isso como pedir que o leitor pare num ponto
+   em vez de acrescentar algo a ele. Funciona na primeira vez e vira tique na terceira.
+3. **Correção demais.** Regras como "frase curta" e "sem conectivo vazio", aplicadas com força, picotam o texto.
+   O guia de sinais de IA do hrih.si lista isso como vício novo: fragmento no lugar de toda frase longa, e
+   "porque" e "então" apagados até o raciocínio cair. Em português isso tem nome na aula de redação: **texto
+   truncado**, quando a frase termina de forma abrupta ou fica sem ligação clara com a anterior.
+
+**A regra.**
+
+- Toda frase tem **sujeito e verbo**, em ordem direta (quem faz, o que faz, em quê). Os guias de linguagem
+  simples do governo pedem exatamente isso.
+- Ideia que depende da anterior **se liga a ela** com o conectivo que diz a relação (porque, mas, então, por
+  isso, se), em vez de ficar sozinha depois de um ponto.
+- **Frase curta só quando traz um fato novo.** "O ping passa." traz. "Nada." não traz.
+- **Varie o tamanho pelo sentido**, não por regra. Texto humano alterna frase curta e frase longa; texto de modelo
+  tende a ficar todo no mesmo tamanho (estudos de "burstiness", como o da TextPulse com 60 mil textos). Não force
+  a variação: escreva cada frase do tamanho que a ideia pede.
+- Abra a história pelo que acontece, com a pessoa fazendo algo ("A dona Cida liga às 6h50 de um sábado"), e não
+  por um fragmento de dia e hora. Se todo caso abre com "Segunda, 9h.", vira fórmula.
+- Leia em voz alta. Se você não falaria aquela frase para um colega na mesa do lado, reescreva.
+
+**Ferramenta.** `scripts/revisar-frases.py` usa o spaCy (analisador de gramática do português) para listar frase
+sem verbo, frase curta solta em texto corrido e dois-pontos de efeito. O etiquetador às vezes erra (marca "Mostra"
+como substantivo), então a lista é para revisar com calma, não um teste que reprova:
+
+```sh
+pip install spacy && python -m spacy download pt_core_news_md
+node scripts/textos.mjs > /tmp/textos.json && python3 scripts/revisar-frases.py /tmp/textos.json
+```
+
 ## O que soa artificial (e o que fazer no lugar)
 
 Isto vem dos guias de "AI slop" (Wikipedia, Dynatrace, Anti-Slop Guide, skills humanizer, stop-slop, unslop e
@@ -127,6 +177,8 @@ deslop). O teste automático pega parte; a revisão pega o resto.
 | Resumo que repete | "Em resumo, o IP identifica a máquina." | Apague. |
 | Sinônimo girando | gateway, depois portão, depois roteador padrão | O mesmo termo sempre. |
 | Frases picadas | "O pacote sai. Chega. Some." | Junte com o conectivo: "O pacote sai e chega, mas a resposta some." |
+| Frase sem verbo | "Nos celulares, tudo normal." | "Nos celulares o site abre normalmente." |
+| Dois-pontos de suspense | "O estranho: pelo IP abre." | "Pelo IP, a página abre na hora." |
 | Importância inflada | "um conceito fundamental", "crucial" | Mostre o efeito: "sem isso, a resposta não volta". |
 | Generalidade | "em muitos casos", "diversos fatores" | O caso, o fator, o número. |
 | Fato inventado | "estudos mostram", porcentagem sem fonte | Fonte lida, ou tire. |
@@ -208,6 +260,8 @@ Leia o texto em voz alta, inteiro. Depois confira:
 - [ ] A prática diz o que a pessoa vai ver e como saber se deu errado?
 - [ ] Nenhuma frase serviria igual para outro assunto?
 - [ ] Nenhuma frase repete outra com palavras diferentes?
+- [ ] Toda frase tem sujeito e verbo, e as ideias que dependem uma da outra estão ligadas por conectivo?
+- [ ] Rodei o `scripts/revisar-frases.py` e olhei cada frase marcada?
 - [ ] Sem travessão, sem trio por hábito, sem contraste fabricado, sem fecho de efeito?
 - [ ] Os fatos de incidente têm link para uma fonte que eu li?
 - [ ] Releio amanhã, ou alguém fora da área leu e entendeu?
@@ -236,3 +290,11 @@ Leia o texto em voz alta, inteiro. Depois confira:
 - Sinha e Kapur, [When problem solving followed by instruction works](https://journals.sagepub.com/doi/full/10.3102/00346543211019105) (2021)
 - Keuning et al., [Automated feedback generation for programming exercises](https://dl.acm.org/doi/10.1145/3231711) (2018)
 - Exemplos de voz: resumos e resoluções do [Responde Aí](https://www.respondeai.com.br/conteudo/programacao/python/numeros/1935)
+- Reinhart et al., [Do LLMs write like humans? Variation in grammatical and rhetorical styles](https://www.pnas.org/doi/full/10.1073/pnas.2422455122), PNAS (2025)
+- [humanizer](https://github.com/blader/humanizer/blob/main/SKILL.md) (encenação, frases de efeito) e
+  [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing/blob/main/references/patterns.md) (fragmentos sem sujeito)
+- [Signs of AI writing, and how to fix each one](https://hrih.si/articles/signs-of-ai-writing) (hrih.si, nov/2026), seção sobre correção demais
+- TextPulse, [Sentence-length burstiness in AI rewriting](https://textpulse.ai/research/ai-burstiness-sentence-length) (2026)
+- Corrija-me, [O que é truncamento de texto na redação](https://www.corrijame.com.br/redacao-dissertativa/o-que-e-truncamento-de-texto-na-redacao-e-como-evita-lo)
+- Guias de linguagem simples: [Enap](https://repositorio.enap.gov.br/bitstream/1/5258/1/Guia-para-revisa%CC%83o-de-documentos.pdf),
+  [Goiás (Expresso)](https://goias.gov.br/administracao/wp-content/uploads/sites/27/2022/11/DiretrizesDaLinguagemSimplesAplicadaEXPRESSO-2025.07.17.pdf)

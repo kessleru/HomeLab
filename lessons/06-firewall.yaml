@@ -158,7 +158,7 @@ pages:
         run: iptables -C INPUT -p tcp --dport 8080 -j DROP
         expect: {}
         failHint: Não achei a regra de DROP para a porta 8080 na cadeia INPUT. Liste com `iptables -L INPUT -n --line-numbers`.
-        done: Painel fechado para todo mundo, inclusive para o admin. Falta abrir uma exceção.
+        done: O painel agora está fechado para todo mundo, inclusive para o admin, e no próximo passo você abre uma exceção para ele.
       - type: try
         id: abrir-admin
         task: |
@@ -172,7 +172,7 @@ pages:
           [ -n "$a" ] && [ -n "$d" ] && [ "$a" -lt "$d" ]
         expect: {}
         failHint: A exceção do admin precisa existir e ficar acima do DROP. Confira a ordem com `iptables -L INPUT -n --line-numbers`.
-        done: O admin casa com a regra 1 e entra; todo o resto cai no DROP. A ordem fez o trabalho.
+        done: O admin casa com a regra 1 e entra; todo o resto cai no DROP. Quem fez esse trabalho foi a ordem das regras.
       - type: try
         id: salvar-regras
         task: |
