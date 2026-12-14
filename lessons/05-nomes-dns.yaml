@@ -1,0 +1,172 @@
+id: nomes-dns
+title: Nomes, DNS e o /etc/hosts
+area: redes
+level: iniciante
+minutes: 15
+summary: Saber de onde vem o IP de um nome, em que ordem a máquina procura e como conferir a resposta que os programas estão usando.
+requires: [ip-e-rede]
+practice:
+  networks:
+    - { id: rede, label: Rede da loja, subnet: 10.30.1.0/24 }
+  nodes:
+    - id: cliente
+      label: Cliente
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.30.1.10 }]
+    - id: vitrine
+      label: Servidor da vitrine
+      kind: servidor
+      position: { x: 300, y: 0 }
+      interfaces: [{ network: rede, ip: 10.30.1.20 }]
+  setup:
+    - node: vitrine
+      run: |
+        mkdir -p /www
+        echo '<h1>Vitrine de dezembro</h1>' > /www/index.html
+    - node: vitrine
+      detach: true
+      run: mini-web 80 /www
+pages:
+  - title: Nome para gente, número para a rede
+    blocks:
+      - type: text
+        md: |
+          O pacote só sabe andar com IP. Quando você digita `vitrine.local`, alguém precisa transformar esse nome em
+          número antes de qualquer pacote sair. Isso se chama **resolver** o nome, e o Linux procura a resposta em
+          lugares diferentes, numa ordem definida.
+
+          A ordem fica na linha `hosts:` do arquivo `/etc/nsswitch.conf`. Quase sempre é esta:
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: grep hosts /etc/nsswitch.conf
+          - out: "hosts:     files dns"
+      - type: text
+        md: |
+          `files` é o arquivo `/etc/hosts`, uma lista fixa escrita à mão. `dns` é perguntar a um servidor DNS. Primeiro
+          o arquivo, depois o servidor. Se o nome aparece no `/etc/hosts`, o DNS nem é consultado.
+      - type: scene
+        caption: Onde o cliente procura vitrine.local
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: cli, kind: pc, label: Cliente, sub: 10.30.1.10, x: 110, y: 150, w: 150 }
+            - { id: hosts, kind: arquivo, label: /etc/hosts, x: 360, y: 70, w: 150 }
+            - { id: dns, kind: servidor, label: Servidor DNS, sub: 127.0.0.11, x: 360, y: 230, w: 170 }
+            - { id: vit, kind: servidor, label: Vitrine, sub: 10.30.1.20, x: 590, y: 150, w: 150 }
+          links:
+            - { from: cli, to: hosts }
+            - { from: cli, to: dns }
+            - { from: cli, to: vit }
+          steps:
+            - say: "Primeiro lugar: o arquivo `/etc/hosts` da própria máquina. Se o nome está lá, acabou a busca."
+              packet: { path: [cli, hosts], label: vitrine.local? }
+            - say: Não achou no arquivo, então pergunta ao servidor DNS configurado.
+              packet: { path: [cli, dns], label: vitrine.local? }
+            - say: "O DNS responde `10.30.1.20`. Só agora o pedido HTTP sai, já com o número."
+              packet: { path: [cli, vit], label: GET / }
+              marks: [{ on: dns, text: "10.30.1.20", tone: ok }]
+
+  - title: O servidor DNS
+    blocks:
+      - type: text
+        md: |
+          O endereço do servidor DNS fica em `/etc/resolv.conf`. Em casa costuma ser o roteador; em empresa, um servidor
+          interno; na nuvem, um IP fixo da própria rede. Dentro dos labs deste app quem responde é o DNS embutido do
+          Docker, em `127.0.0.11`, que conhece cada máquina pelo nome.
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: cat /etc/resolv.conf
+          - out: |
+              nameserver 127.0.0.11
+              options ndots:0
+          - cmd: nslookup vitrine
+          - out: |
+              Server:		127.0.0.11
+              Address:	127.0.0.11:53
+
+              Non-authoritative answer:
+              Name:	vitrine
+              Address: 10.30.1.20
+      - type: text
+        md: |
+          O DNS guarda mais do que "nome vira IP". Os tipos de registro que você vai encontrar primeiro:
+      - type: table
+        head: [Registro, Guarda, Exemplo]
+        rows:
+          - ["`A`", "O IPv4 de um nome", "`loja.com.br` → `203.0.113.10`"]
+          - ["`AAAA`", "O IPv6 de um nome", "`loja.com.br` → `2001:db8::10`"]
+          - ["`CNAME`", "Um apelido para outro nome", "`www.loja.com.br` → `loja.com.br`"]
+          - ["`MX`", "Quem recebe e-mail do domínio", "`loja.com.br` → `mx.provedor.com`"]
+          - ["`TXT`", "Texto livre, muito usado para provar que o domínio é seu", "`v=spf1 include:...`"]
+      - type: note
+        tone: na-pratica
+        md: |
+          Toda resposta de DNS vem com um **TTL**, o tempo em segundos que ela pode ficar guardada em cache. Com TTL
+          de 3600, trocar o IP de um site leva até uma hora para chegar em todo mundo. Quem vai migrar servidor baixa
+          o TTL para 60 alguns dias antes, troca, e depois sobe de novo.
+
+  - title: O /etc/hosts ganha de tudo
+    blocks:
+      - type: text
+        md: |
+          Como o arquivo vem antes do DNS, uma linha no `/etc/hosts` muda o destino de um nome só naquela máquina.
+          Isso é útil para testar um servidor novo antes de mudar o DNS de verdade: você aponta o nome para o IP novo
+          no seu notebook e navega normalmente.
+
+          O problema é esquecer a linha lá. Meses depois o servidor antigo é desligado, o DNS já aponta para o novo, e
+          só aquela máquina continua indo para o IP velho. Ninguém lembra da linha, porque ninguém olha esse arquivo.
+      - type: text
+        md: |
+          Para saber qual IP os programas estão usando de verdade, pergunte do mesmo jeito que eles perguntam:
+          `getent hosts nome`. Ele segue a ordem do `nsswitch.conf`. O `nslookup` pergunta direto ao DNS e **pula**
+          o `/etc/hosts`, então os dois podem responder coisas diferentes, e essa diferença já é a pista.
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: getent hosts vitrine
+          - out: "10.30.1.20        vitrine  vitrine"
+      - type: note
+        tone: cuidado
+        md: |
+          Dentro de um container Docker, o `/etc/hosts` é montado pelo Docker de um jeito que o `sed -i` não consegue
+          editar. Use um editor (`vi`, `nano`) ou reescreva o arquivo com `cat novo > /etc/hosts`.
+
+  - title: Dê um nome para a vitrine
+    blocks:
+      - type: text
+        md: |
+          A dona da loja quer abrir a vitrine digitando `vitrine.local` no PC do cliente. Esse nome não existe no DNS
+          do lab, então a saída é o `/etc/hosts` do cliente.
+      - type: try
+        id: nome-nao-existe
+        task: |
+          No **cliente**, veja o que acontece hoje: `getent hosts vitrine.local; echo $?`. O `$?` mostra o código de
+          saída do último comando: 0 é achou, qualquer outro número é não achou. Salve o resultado com
+          `getent hosts vitrine.local > /tmp/antes.txt; echo $? >> /tmp/antes.txt`.
+        node: cliente
+        run: test -f /tmp/antes.txt && tail -n 1 /tmp/antes.txt | grep -qv '^0$'
+        expect: {}
+        failHint: Não achei /tmp/antes.txt com o código de saída. Rode os dois comandos no cliente, nessa ordem.
+        done: O nome ainda não existe em lugar nenhum, então o getent sai com erro e nenhum IP.
+      - type: try
+        id: nome-no-hosts
+        task: |
+          Acrescente a linha no `/etc/hosts` do **cliente**: `echo '10.30.1.20 vitrine.local' >> /etc/hosts`.
+          O `>>` acrescenta no fim sem apagar o resto. Confira com `getent hosts vitrine.local`.
+        node: cliente
+        run: getent hosts vitrine.local | grep -q '^10.30.1.20'
+        expect: {}
+        failHint: getent ainda não devolve 10.30.1.20 para vitrine.local. Confira a linha com `cat /etc/hosts`.
+        done: O cliente agora resolve o nome sozinho, sem DNS. Só nesta máquina; as outras continuam sem saber.
+      - type: try
+        id: abrir-pelo-nome
+        task: No **cliente**, abra a vitrine pelo nome com `wget -qO- http://vitrine.local/`.
+        node: cliente
+        run: wget -qO- -T 3 http://vitrine.local/ | grep -q 'Vitrine de dezembro'
+        expect: {}
+        failHint: A página não veio. Se o getent responde certo, confira se o endereço tem o http:// e o nome igual.
+        done: Nome resolvido pelo /etc/hosts, pedido para 10.30.1.20, página de volta.

@@ -1,0 +1,166 @@
+id: portas-e-servicos
+title: Portas e serviços
+area: redes
+level: iniciante
+minutes: 15
+summary: Descobrir quais programas estão esperando conexão numa máquina e diferenciar "recusado", "sem resposta" e "sem caminho".
+requires: [ip-e-rede]
+practice:
+  networks:
+    - { id: rede, label: Rede da loja, subnet: 10.40.1.0/24 }
+  nodes:
+    - id: cliente
+      label: Cliente
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.40.1.30 }]
+    - id: servidor
+      label: Servidor
+      kind: servidor
+      position: { x: 300, y: 0 }
+      interfaces: [{ network: rede, ip: 10.40.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /www /painel /novidades
+        echo '<h1>Loja</h1>' > /www/index.html
+        echo '<h1>Painel administrativo</h1>' > /painel/index.html
+        echo 'Lançamento: caneca térmica' > /novidades/index.html
+    - node: servidor
+      detach: true
+      run: mini-web 80 /www
+    - node: servidor
+      detach: true
+      run: mini-web 8080 /painel
+    - node: servidor
+      detach: true
+      run: nc -lk -s 127.0.0.1 -p 5432 -e /bin/cat
+pages:
+  - title: O IP chega na máquina, a porta chega no programa
+    blocks:
+      - type: text
+        md: |
+          Um servidor só, com um IP só, costuma rodar vários programas que recebem conexão: o site, um painel de
+          administração, o banco de dados. Para o pedido chegar no programa certo, ele leva um segundo número além do
+          IP, a **porta**. É um número de 1 a 65535, e cada programa que espera conexão reserva uma porta para ele.
+
+          Quando você digita `http://10.40.1.10/`, o navegador completa sozinho com a porta 80, que é a do HTTP.
+          `http://10.40.1.10:8080/` vai para outro programa na mesma máquina.
+      - type: scene
+        caption: Três programas no mesmo servidor
+        scene:
+          width: 680
+          height: 330
+          zones:
+            - { id: srv, label: "Servidor  10.40.1.10", x: 270, y: 30, w: 390, h: 280 }
+          nodes:
+            - { id: cli, kind: pc, label: Cliente, sub: 10.40.1.30, x: 120, y: 170, w: 150 }
+            - { id: web, kind: processo, label: site, sub: porta 80, x: 520, y: 95, w: 160 }
+            - { id: painel, kind: processo, label: painel, sub: porta 8080, x: 520, y: 175, w: 160 }
+            - { id: banco, kind: banco, label: banco, sub: "127.0.0.1:5432", x: 520, y: 255, w: 176 }
+            - { id: placa, kind: caixa, label: eth0, sub: 10.40.1.10, x: 340, y: 175, w: 120 }
+          links:
+            - { from: cli, to: placa }
+            - { from: placa, to: web }
+            - { from: placa, to: painel }
+            - { from: placa, to: banco, style: tracejado }
+          steps:
+            - say: Três programas esperando conexão na mesma máquina, cada um na sua porta.
+              focus: [web, painel, banco]
+            - say: "Pedido para `10.40.1.10:80`: o IP leva até a placa, a porta 80 leva até o site."
+              packet: { path: [cli, placa, web], label: ":80" }
+            - say: "Pedido para a porta 8080: mesmo IP, outro programa."
+              packet: { path: [cli, placa, painel], label: ":8080" }
+            - say: "O banco escuta só em `127.0.0.1`, o endereço da própria máquina. Pedido de fora não chega nele."
+              packet: { path: [cli, placa, banco], label: ":5432", fail: true }
+              marks: [{ on: banco, text: só para quem está dentro, tone: info }]
+      - type: table
+        head: [Porta, Quem costuma usar]
+        rows:
+          - ["22", "SSH, acesso remoto ao terminal"]
+          - ["80 e 443", "HTTP e HTTPS (sites)"]
+          - ["5432", "PostgreSQL"]
+          - ["3306", "MySQL e MariaDB"]
+          - ["6379", "Redis"]
+          - ["3000, 5173, 8080", "Programas em desenvolvimento (Node, Vite, painéis)"]
+        caption: Os números são convenção. Nada impede um site na porta 9000; só que aí quem acessa precisa digitar a porta.
+
+  - title: Quem está escutando
+    blocks:
+      - type: text
+        md: |
+          A primeira pergunta quando um serviço "não responde" é: tem alguém esperando nessa porta? O comando
+          `ss -ltn` lista as portas abertas para conexão. As letras: `-l` mostra só quem está escutando, `-t` só
+          TCP e `-n` mostra números em vez de nomes. Com `-p` ele mostra também o programa (precisa de root).
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: ss -ltn
+          - out: |
+              State   Recv-Q  Send-Q   Local Address:Port    Peer Address:Port
+              LISTEN  0       50             0.0.0.0:80           0.0.0.0:*
+              LISTEN  0       50             0.0.0.0:8080         0.0.0.0:*
+              LISTEN  0       50           127.0.0.1:5432         0.0.0.0:*
+      - type: text
+        md: |
+          A coluna que importa é **Local Address:Port**, e o endereço antes dos dois-pontos diz de onde o programa
+          aceita conexão:
+
+          - `0.0.0.0:80` quer dizer "em todas as placas". Qualquer um que chegue na máquina pode conectar.
+          - `127.0.0.1:5432` quer dizer "só pela placa interna". Só programas da própria máquina conectam.
+
+          Banco de dados escutando em `127.0.0.1` é o padrão seguro quando o site e o banco estão na mesma máquina.
+          Quando você muda para `0.0.0.0` para outro servidor acessar, o firewall passa a ser a única proteção.
+      - type: note
+        tone: dica
+        md: |
+          Em máquinas mais antigas ou com BusyBox, o mesmo resultado sai de `netstat -tln`. As colunas mudam um pouco,
+          mas a leitura é igual.
+      - type: try
+        id: listar-portas
+        task: |
+          No **servidor**, liste as portas que estão esperando conexão e salve num arquivo para a conferência:
+          `netstat -tln > /tmp/portas.txt` (com `-t` para TCP, `-l` para quem escuta e `-n` para números).
+          Abra o arquivo com `cat /tmp/portas.txt` e ache as três portas.
+        node: servidor
+        run: grep -q ':8080' /tmp/portas.txt && grep -q '127.0.0.1:5432' /tmp/portas.txt
+        expect: {}
+        failHint: Não achei /tmp/portas.txt com as portas do servidor. Rode o comando no terminal do servidor.
+        done: "Três programas: 80 e 8080 abertos para a rede (0.0.0.0) e o 5432 só para a própria máquina (127.0.0.1)."
+
+  - title: Recusado, sem resposta ou sem caminho
+    blocks:
+      - type: text
+        md: |
+          Quando uma conexão falha, o jeito como ela falha diz onde procurar. Vale decorar estas três, porque você vai
+          ver todas elas na mesma semana:
+      - type: table
+        head: [O que aparece, Quanto demora, O que aconteceu]
+        rows:
+          - ["`Connection refused`", "Na hora", "A máquina existe e respondeu, mas nenhum programa escuta nessa porta (ou escuta só em 127.0.0.1)."]
+          - ["`timed out` ou 100% de perda", "Espera até desistir", "Alguém no caminho descartou o pacote sem responder. Quase sempre firewall com DROP, ou máquina desligada."]
+          - ["`Network is unreachable`", "Na hora", "A sua máquina nem tem rota para o destino. O pacote não saiu."]
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: nc -zv -w 2 10.40.1.10 8080
+          - out: 10.40.1.10 (10.40.1.10:8080) open
+          - cmd: nc -zv -w 2 10.40.1.10 5432
+          - out: "nc: 10.40.1.10 (10.40.1.10:5432): Connection refused"
+      - type: text
+        md: |
+          O `nc -zv` é o teste mais curto de "a porta abre?": `-z` só testa a conexão sem mandar dados, `-v` conta o
+          resultado e `-w 2` desiste depois de 2 segundos. O banco recusou porque escuta só em `127.0.0.1`: a máquina
+          respondeu na hora "aqui ninguém atende de fora".
+      - type: try
+        id: novo-servico
+        task: |
+          Suba um terceiro site no **servidor**, na porta 9000, servindo a pasta `/novidades`:
+          `mini-web 9000 /novidades > /dev/null 2>&1 &`. O `&` no fim deixa o programa rodando em segundo plano e o
+          `> /dev/null 2>&1` joga fora o que ele escreveria no terminal. Depois, no **cliente**, abra
+          `http://10.40.1.10:9000/`.
+        node: cliente
+        run: wget -qO- -T 3 http://10.40.1.10:9000/ | grep -q caneca
+        expect: {}
+        failHint: O cliente ainda não recebe a página da porta 9000. Confira no servidor com `netstat -tln` se a porta aparece.
+        done: Mesmo IP, porta nova, programa novo. É assim que um servidor hospeda vários serviços.

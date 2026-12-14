@@ -1,0 +1,186 @@
+id: firewall
+title: Firewall com iptables
+area: redes
+level: intermediario
+minutes: 20
+summary: Ler e escrever regras de firewall no Linux, entender a ordem das regras e a diferença entre DROP e REJECT.
+requires: [portas-e-servicos]
+practice:
+  networks:
+    - { id: rede, label: Rede do escritório, subnet: 10.41.1.0/24 }
+  nodes:
+    - id: cliente
+      label: PC de um cliente
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.41.1.30 }]
+    - id: admin
+      label: PC do admin
+      kind: pc
+      position: { x: 0, y: 160 }
+      interfaces: [{ network: rede, ip: 10.41.1.40 }]
+    - id: servidor
+      label: Servidor
+      kind: servidor
+      position: { x: 300, y: 80 }
+      interfaces: [{ network: rede, ip: 10.41.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /www /painel
+        echo '<h1>Site</h1>' > /www/index.html
+        echo '<h1>Painel</h1>' > /painel/index.html
+    - node: servidor
+      detach: true
+      run: mini-web 80 /www
+    - node: servidor
+      detach: true
+      run: mini-web 8080 /painel
+pages:
+  - title: O firewall fica dentro do kernel
+    blocks:
+      - type: text
+        md: |
+          No Linux, o firewall não é um programa rodando à parte: é uma parte do kernel chamada **netfilter**, que olha
+          cada pacote e decide o que fazer com ele. O `iptables` é o comando que escreve as regras que o netfilter segue
+          (o `nftables` é o sucessor, com a mesma ideia).
+
+          As regras ficam em listas chamadas **cadeias**, e qual cadeia olha o pacote depende do caminho dele:
+      - type: table
+        head: [Cadeia, Olha os pacotes que..., Exemplo]
+        rows:
+          - ["`INPUT`", "chegam para esta máquina", "alguém abrindo o site deste servidor"]
+          - ["`OUTPUT`", "saem desta máquina", "este servidor baixando uma atualização"]
+          - ["`FORWARD`", "passam por esta máquina rumo a outra", "um roteador repassando de uma rede para outra"]
+      - type: scene
+        caption: Um pedido chegando ao servidor
+        scene:
+          width: 680
+          height: 260
+          zones:
+            - { id: srv, label: Servidor 10.41.1.10, x: 250, y: 40, w: 410, h: 190 }
+          nodes:
+            - { id: cli, kind: pc, label: Cliente, sub: 10.41.1.30, x: 110, y: 140, w: 150 }
+            - { id: input, kind: firewall, label: INPUT, sub: regras em ordem, x: 380, y: 140, w: 176 }
+            - { id: site, kind: processo, label: site, sub: porta 80, x: 570, y: 140, w: 140 }
+          links:
+            - { from: cli, to: input }
+            - { from: input, to: site }
+          steps:
+            - say: O pedido chega na placa do servidor. Antes de qualquer programa ver, ele passa pela cadeia INPUT.
+              packet: { path: [cli, input], label: ":80" }
+            - say: Nenhuma regra mandou descartar, então a política da cadeia (ACCEPT) deixa passar e o site recebe.
+              packet: { path: [input, site], label: ":80" }
+              marks: [{ on: input, text: ACCEPT, tone: ok }]
+
+  - title: A primeira regra que casa decide
+    blocks:
+      - type: text
+        md: |
+          A cadeia é lida de cima para baixo. Na primeira regra que casa com o pacote, a decisão é tomada e o resto
+          nem é lido. Se nenhuma casa, vale a **política** da cadeia (`ACCEPT` ou `DROP`), que aparece no cabeçalho.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: iptables -L INPUT -n -v --line-numbers
+          - out: |
+              Chain INPUT (policy ACCEPT 120 packets, 9840 bytes)
+              num   pkts bytes target     prot opt in     out     source               destination
+              1       14   840 ACCEPT     6    --  *      *       10.41.1.40           0.0.0.0/0            tcp dpt:8080
+              2        9   540 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080
+      - type: text
+        md: |
+          Como ler: a regra 1 aceita TCP para a porta 8080 vindo de `10.41.1.40`. A regra 2 descarta TCP para a 8080
+          vindo de qualquer lugar. O admin passa pela 1 e nunca chega na 2; todo o resto cai na 2. Se a ordem fosse
+          trocada, a regra de DROP pegaria também o admin, e a de ACCEPT nunca seria lida.
+
+          A coluna `pkts` conta quantos pacotes cada regra já pegou. Ela sobe a cada tentativa, e é a forma mais rápida
+          de provar qual regra está agindo.
+      - type: table
+        head: [Pedaço, Quer dizer]
+        rows:
+          - ["`-A INPUT`", "Acrescenta no fim da cadeia"]
+          - ["`-I INPUT`", "Insere no começo (ou na posição dada: `-I INPUT 2`)"]
+          - ["`-D INPUT 2`", "Apaga a regra número 2"]
+          - ["`-p tcp --dport 8080`", "Casa com TCP para a porta 8080"]
+          - ["`-s 10.41.1.40`", "Casa com pacotes vindos desse IP (aceita rede: `10.41.1.0/24`)"]
+          - ["`-j DROP`", "O que fazer quando casa: `ACCEPT`, `DROP` ou `REJECT`"]
+          - ["`-C INPUT ...`", "Só confere se a regra existe, sem mudar nada"]
+
+  - title: DROP ou REJECT
+    blocks:
+      - type: text
+        md: |
+          As duas bloqueiam, mas o cliente percebe de jeitos diferentes. Com `DROP`, o pacote some e o cliente espera
+          uma resposta até desistir (o navegador fica carregando). Com `REJECT`, o servidor responde "recusado" na hora.
+      - type: scene
+        caption: O mesmo bloqueio visto do cliente
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: c1, kind: pc, label: Cliente, x: 110, y: 90, w: 130 }
+            - { id: f1, kind: firewall, label: DROP, x: 340, y: 90, w: 120 }
+            - { id: s1, kind: servidor, label: Servidor, x: 560, y: 90, w: 140 }
+            - { id: c2, kind: pc, label: Cliente, x: 110, y: 220, w: 130 }
+            - { id: f2, kind: firewall, label: REJECT, x: 340, y: 220, w: 130 }
+            - { id: s2, kind: servidor, label: Servidor, x: 560, y: 220, w: 140 }
+          links:
+            - { from: c1, to: f1 }
+            - { from: f1, to: s1 }
+            - { from: c2, to: f2 }
+            - { from: f2, to: s2 }
+          steps:
+            - say: Com DROP o pacote é descartado em silêncio. O cliente espera, espera, e só desiste no timeout.
+              packet: { path: [c1, f1, s1], fail: true }
+              marks: [{ on: c1, text: carregando..., tone: info }]
+            - say: Com REJECT o firewall devolve uma recusa na hora, e o cliente mostra "Connection refused".
+              packet: { path: [f2, c2], label: recusado }
+              marks: [{ on: c2, text: Connection refused, tone: erro }]
+      - type: text
+        md: |
+          Para a internet, `DROP` entrega menos informação a quem está varrendo portas. Na rede interna, `REJECT`
+          economiza o tempo de quem está depurando, porque o erro aparece na hora. Os dois são escolhas válidas; o
+          importante é saber qual está em uso quando o sintoma aparece.
+
+  - title: Feche o painel para todos, menos o admin
+    blocks:
+      - type: text
+        md: |
+          O servidor de treino tem o site na porta 80 e um painel na 8080, ambos abertos para qualquer um. O painel
+          deve ficar acessível só para o PC do admin (`10.41.1.40`). Os comandos vão no terminal do **servidor**.
+      - type: try
+        id: fechar-painel
+        task: |
+          Descarte qualquer conexão na porta 8080: `iptables -A INPUT -p tcp --dport 8080 -j DROP`. Teste no
+          **PC de um cliente** com `wget -qO- -T 3 http://10.41.1.10:8080/` e repare que ele fica esperando.
+        node: servidor
+        run: iptables -C INPUT -p tcp --dport 8080 -j DROP
+        expect: {}
+        failHint: Não achei a regra de DROP para a porta 8080 na cadeia INPUT. Liste com `iptables -L INPUT -n --line-numbers`.
+        done: Painel fechado para todo mundo, inclusive para o admin. Falta abrir uma exceção.
+      - type: try
+        id: abrir-admin
+        task: |
+          Abra a porta 8080 só para o admin. A regra precisa vir **antes** do DROP, então use `-I` em vez de `-A`:
+          `iptables -I INPUT -s 10.41.1.40 -p tcp --dport 8080 -j ACCEPT`. Teste no **PC do admin**.
+        node: servidor
+        run: |
+          iptables -C INPUT -s 10.41.1.40 -p tcp --dport 8080 -j ACCEPT || exit 1
+          a=$(iptables -L INPUT -n --line-numbers | awk '/ACCEPT.*10\.41\.1\.40.*dpt:8080/ {print $1; exit}')
+          d=$(iptables -L INPUT -n --line-numbers | awk '/DROP.*dpt:8080/ {print $1; exit}')
+          [ -n "$a" ] && [ -n "$d" ] && [ "$a" -lt "$d" ]
+        expect: {}
+        failHint: A exceção do admin precisa existir e ficar acima do DROP. Confira a ordem com `iptables -L INPUT -n --line-numbers`.
+        done: O admin casa com a regra 1 e entra; todo o resto cai no DROP. A ordem fez o trabalho.
+      - type: try
+        id: salvar-regras
+        task: |
+          Regras de iptables somem quando a máquina reinicia. Salve as atuais num arquivo:
+          `iptables-save > /etc/iptables.rules`. Na volta, `iptables-restore < /etc/iptables.rules` carrega de novo
+          (nas distribuições, o pacote `iptables-persistent` ou o serviço do `nftables` fazem isso no boot).
+        node: servidor
+        run: grep -q 'dport 8080' /etc/iptables.rules
+        expect: {}
+        failHint: Não achei /etc/iptables.rules com as regras da porta 8080.
+        done: As regras estão num arquivo de texto, que dá para guardar no git e revisar antes de aplicar.

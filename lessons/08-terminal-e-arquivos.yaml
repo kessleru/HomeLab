@@ -1,0 +1,180 @@
+id: terminal-e-arquivos
+title: Terminal, pastas e arquivos
+area: linux
+level: iniciante
+minutes: 20
+summary: Andar pelas pastas de um servidor Linux, saber onde ficam configuração e log, e ler, procurar e copiar arquivos sem medo.
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.43.1.0/24 }
+  nodes:
+    - id: servidor
+      label: Servidor da loja
+      kind: servidor
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.43.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        mkdir -p /etc/loja /var/log/loja /srv/loja/public
+        printf 'porta=8080\nbanco=10.43.1.50\nlimite_pedidos=200\n' > /etc/loja/app.conf
+        echo '<h1>Loja</h1>' > /srv/loja/public/index.html
+        {
+          echo '13:58:02 INFO pedido 4410 recebido'
+          echo '14:00:15 INFO pedido 4411 recebido'
+          echo '14:00:16 ERRO banco 10.43.1.50 não respondeu em 5s'
+          echo '14:00:21 ERRO banco 10.43.1.50 não respondeu em 5s'
+          echo '14:00:40 INFO pedido 4412 recebido'
+          echo '14:01:02 ERRO pedido 4412 sem estoque para o item 88'
+          echo '14:02:30 INFO pedido 4413 recebido'
+        } > /var/log/loja/app.log
+pages:
+  - title: Onde você está
+    blocks:
+      - type: text
+        md: |
+          O terminal sempre está "dentro" de uma pasta, o **diretório atual**. Quase todo comando age nela se você não
+          disser outra. Três comandos bastam para andar:
+
+          - `pwd` mostra onde você está.
+          - `ls` lista o que tem aqui (`ls -l` mostra detalhes, `ls -a` inclui os arquivos escondidos, que começam com ponto).
+          - `cd pasta` entra numa pasta; `cd ..` volta uma; `cd` sozinho volta para a sua pasta pessoal.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: pwd
+          - out: /root
+          - cmd: cd /var/log/loja
+          - cmd: ls -l
+          - out: |
+              total 4
+              -rw-r--r--    1 root     root           321 Dec 13 14:02 app.log
+          - cmd: cd ..
+          - cmd: pwd
+          - out: /var/log
+      - type: text
+        md: |
+          Um caminho que começa com `/` é **absoluto**: vale de qualquer lugar (`/var/log/loja/app.log`). Sem a barra é
+          **relativo** ao diretório atual (`loja/app.log`, se você estiver em `/var/log`). O `~` é atalho para a sua
+          pasta pessoal: `/root` para o root, `/home/maria` para a Maria.
+      - type: note
+        tone: dica
+        md: |
+          Aperte Tab no meio de um nome e o terminal completa sozinho. Duas vezes Tab mostra as opções. Isso evita erro
+          de digitação em caminho longo e mostra rápido o que existe numa pasta.
+
+  - title: Cada coisa na sua pasta
+    blocks:
+      - type: text
+        md: |
+          Linux não tem `C:` nem `D:`. Tudo fica numa árvore só que começa em `/`, e cada pasta de cima tem um papel
+          combinado entre as distribuições. Saber esse mapa encurta muito qualquer investigação: configuração está em
+          `/etc`, log está em `/var/log`, e assim por diante.
+      - type: table
+        head: [Pasta, O que tem, Exemplo]
+        rows:
+          - ["`/etc`", "Configuração do sistema e dos programas", "`/etc/hosts`, `/etc/nginx/nginx.conf`"]
+          - ["`/var/log`", "Logs", "`/var/log/nginx/access.log`"]
+          - ["`/var/lib`", "Dados que os programas guardam", "`/var/lib/postgresql/`"]
+          - ["`/srv`", "Arquivos servidos por este servidor (sites, uploads)", "`/srv/loja/public/`"]
+          - ["`/home`", "Pastas pessoais dos usuários", "`/home/maria`"]
+          - ["`/root`", "Pasta pessoal do root", ""]
+          - ["`/tmp`", "Temporários; costuma ser limpa no reboot", "`/tmp/teste.txt`"]
+          - ["`/usr/local/bin`", "Programas e scripts instalados à mão", "`/usr/local/bin/backup-diario`"]
+          - ["`/proc`", "Arquivos de mentira que mostram o estado do kernel", "`/proc/sys/net/ipv4/ip_forward`"]
+      - type: scene
+        caption: Onde procurar quando a loja dá erro
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: raiz, kind: pasta, label: /, x: 340, y: 60, w: 100 }
+            - { id: etc, kind: pasta, label: /etc/loja, sub: app.conf, x: 120, y: 200, w: 160 }
+            - { id: log, kind: pasta, label: /var/log/loja, sub: app.log, x: 340, y: 200, w: 176 }
+            - { id: srv, kind: pasta, label: /srv/loja, sub: public/, x: 560, y: 200, w: 160 }
+          links:
+            - { from: raiz, to: etc }
+            - { from: raiz, to: log }
+            - { from: raiz, to: srv }
+          steps:
+            - say: Três pastas para uma mesma aplicação, cada uma com um papel.
+            - say: Quando algo quebra, o log conta o que aconteceu e a que horas.
+              focus: [log]
+            - say: "A configuração diz com quem a aplicação fala: banco, porta, limites."
+              focus: [etc]
+            - say: E os arquivos que o site entrega ficam separados de tudo isso.
+              focus: [srv]
+
+  - title: Ler e procurar
+    blocks:
+      - type: text
+        md: |
+          Para ler um arquivo, escolha o comando pelo tamanho dele:
+
+          - `cat arquivo` despeja tudo na tela. Bom para arquivo curto.
+          - `less arquivo` abre com rolagem; `/palavra` procura, `q` sai.
+          - `head -n 20 arquivo` mostra as 20 primeiras linhas e `tail -n 20` as 20 últimas.
+          - `tail -f arquivo` fica mostrando as linhas novas que chegam. É assim que se acompanha um log ao vivo (Ctrl+C sai).
+
+          E para procurar dentro de arquivos, `grep`:
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: grep ERRO /var/log/loja/app.log
+          - out: |
+              14:00:16 ERRO banco 10.43.1.50 não respondeu em 5s
+              14:00:21 ERRO banco 10.43.1.50 não respondeu em 5s
+              14:01:02 ERRO pedido 4412 sem estoque para o item 88
+          - cmd: grep -c ERRO /var/log/loja/app.log
+          - out: "3"
+          - cmd: grep -rn 10.43.1.50 /etc/loja
+          - out: "/etc/loja/app.conf:2:banco=10.43.1.50"
+      - type: text
+        md: |
+          O `-c` conta as linhas em vez de mostrar. O `-r` procura em todos os arquivos de uma pasta e o `-n` mostra o
+          número da linha. O último comando liga o erro do log à configuração: o IP do banco que não respondeu está na
+          linha 2 do `app.conf`.
+
+  - title: Criar, copiar e apagar
+    blocks:
+      - type: table
+        head: [Comando, Faz]
+        rows:
+          - ["`mkdir -p /srv/loja/releases/v2`", "Cria a pasta e as de cima que faltarem (`-p`)"]
+          - ["`cp app.conf app.conf.bak`", "Copia. Faça isto antes de editar qualquer configuração"]
+          - ["`mv velho.txt novo.txt`", "Move ou renomeia"]
+          - ["`rm arquivo`", "Apaga. Não existe lixeira no terminal"]
+          - ["`rm -r pasta`", "Apaga a pasta e tudo dentro (`-r`, recursivo)"]
+      - type: note
+        tone: cuidado
+        md: |
+          `rm -rf` com uma variável vazia ou um espaço a mais já apagou servidor inteiro. Antes de apagar algo
+          importante, rode `ls` no mesmo caminho e leia o que aparece. E edite configuração sempre depois de um `cp`
+          para `.bak`: desfazer vira um `cp` de volta.
+      - type: try
+        id: backup-conf
+        task: |
+          Antes de mexer na configuração da loja, faça a cópia de segurança: `cp /etc/loja/app.conf /etc/loja/app.conf.bak`.
+        node: servidor
+        run: cmp -s /etc/loja/app.conf /etc/loja/app.conf.bak
+        expect: {}
+        failHint: Não achei /etc/loja/app.conf.bak igual ao original.
+        done: Se a edição der errado, `cp /etc/loja/app.conf.bak /etc/loja/app.conf` desfaz.
+      - type: try
+        id: erros-do-banco
+        task: |
+          Separe só os erros do banco num arquivo para mandar ao time: `grep 'ERRO banco' /var/log/loja/app.log > /tmp/erros-banco.txt`.
+          O `>` manda o que apareceria na tela para dentro do arquivo.
+        node: servidor
+        run: test "$(grep -c 'ERRO banco' /tmp/erros-banco.txt)" = 2 && ! grep -q estoque /tmp/erros-banco.txt
+        expect: {}
+        failHint: O arquivo /tmp/erros-banco.txt precisa ter só as duas linhas de erro do banco.
+        done: Duas linhas, às 14:00:16 e 14:00:21. O erro de estoque ficou de fora porque é outro problema.
+      - type: try
+        id: pasta-release
+        task: Crie a pasta da próxima versão do site com as de cima de uma vez só, `/srv/loja/releases/2026-12-13`.
+        node: servidor
+        run: test -d /srv/loja/releases/2026-12-13
+        expect: {}
+        failHint: A pasta /srv/loja/releases/2026-12-13 ainda não existe. O `-p` do mkdir cria as pastas do caminho que faltarem.
+        done: Uma pasta por versão é o começo de um deploy que dá para desfazer trocando um link.

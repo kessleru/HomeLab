@@ -1,0 +1,167 @@
+id: http
+title: HTTP por dentro
+area: web
+level: iniciante
+minutes: 20
+summary: Ler um pedido e uma resposta HTTP, entender os códigos de status mais comuns e conversar com um servidor web à mão.
+requires: [portas-e-servicos]
+practice:
+  networks:
+    - { id: rede, label: Rede da loja, subnet: 10.42.1.0/24 }
+  nodes:
+    - id: cliente
+      label: Cliente
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.42.1.30 }]
+    - id: web
+      label: Servidor web
+      kind: servidor
+      position: { x: 300, y: 0 }
+      interfaces: [{ network: rede, ip: 10.42.1.10 }]
+  setup:
+    - node: web
+      run: |
+        mkdir -p /www
+        echo '<h1>Doceria Cristal</h1>' > /www/index.html
+        echo '{"bolo":"cenoura","preco":38}' > /www/destaque.json
+    - node: web
+      detach: true
+      run: mini-web 80 /www
+pages:
+  - title: Um pedido, uma resposta
+    blocks:
+      - type: text
+        md: |
+          HTTP é texto. Quando o navegador abre `http://10.42.1.10/destaque.json`, ele abre uma conexão na porta 80 e
+          escreve algumas linhas. O servidor lê, procura o que foi pedido e escreve a resposta, também em linhas de
+          texto. Dá para fazer o papel do navegador com o `nc`, digitando o pedido à mão:
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: "printf 'GET /destaque.json HTTP/1.0\\r\\nHost: 10.42.1.10\\r\\n\\r\\n' | nc 10.42.1.10 80"
+          - out: |
+              HTTP/1.0 200 OK
+              Content-Type: application/json
+              Connection: close
+
+              {"bolo":"cenoura","preco":38}
+      - type: text
+        md: |
+          O pedido tem uma linha principal e cabeçalhos:
+
+          - `GET /destaque.json HTTP/1.0` diz o **método** (GET é "me dá"), o **caminho** e a versão.
+          - `Host: 10.42.1.10` diz que site você quer. Um servidor pode hospedar vários sites no mesmo IP e decide qual
+            responder por este cabeçalho.
+          - Uma linha em branco fecha o pedido.
+
+          A resposta começa com o **status** (`200 OK`), vêm os cabeçalhos dela, uma linha em branco e o conteúdo.
+      - type: scene
+        caption: O que vai e o que volta
+        scene:
+          width: 680
+          height: 230
+          nodes:
+            - { id: cli, kind: pc, label: Cliente, sub: 10.42.1.30, x: 130, y: 120, w: 150 }
+            - { id: web, kind: servidor, label: Servidor web, sub: "10.42.1.10:80", x: 540, y: 120, w: 176 }
+          links:
+            - { from: cli, to: web }
+          steps:
+            - say: "Pedido: `GET /destaque.json`, com o cabeçalho `Host`."
+              packet: { path: [cli, web], label: GET /destaque.json }
+            - say: O servidor acha o arquivo e responde 200 com o conteúdo.
+              packet: { path: [web, cli], label: 200 OK }
+            - say: "Pedido de um caminho que não existe: `GET /promocao`."
+              packet: { path: [cli, web], label: GET /promocao }
+            - say: "Resposta 404. O servidor está bem; foi o caminho que não existe."
+              packet: { path: [web, cli], label: 404 Not Found }
+              marks: [{ on: cli, text: "404", tone: erro }]
+
+  - title: O status conta quem errou
+    blocks:
+      - type: text
+        md: |
+          O primeiro dígito do status separa os casos. 2 é deu certo, 3 é "vá para outro lugar", 4 é **erro de quem
+          pediu** e 5 é **erro de quem respondeu**. Numa investigação, isso já diz de que lado começar.
+      - type: table
+        head: [Status, Quer dizer, Onde olhar primeiro]
+        rows:
+          - ["`200 OK`", "Deu certo", "Nada a fazer"]
+          - ["`301` / `302`", "O conteúdo mudou de endereço (o cabeçalho `Location` diz para onde)", "Links antigos, http virando https"]
+          - ["`401` / `403`", "Precisa se identificar / identificado mas sem permissão", "Login, token, permissão de arquivo no servidor"]
+          - ["`404 Not Found`", "Esse caminho não existe", "O endereço digitado, o arquivo no disco"]
+          - ["`500`", "O programa do servidor quebrou ao responder", "O log da aplicação"]
+          - ["`502 Bad Gateway`", "Um proxy na frente não conseguiu resposta do programa de trás", "O programa de trás está de pé? Na porta certa?"]
+          - ["`503`", "O servidor está sobrecarregado ou em manutenção", "Carga, limite de conexões"]
+          - ["`504`", "O proxy cansou de esperar o programa de trás", "Consulta lenta, programa travado"]
+      - type: note
+        tone: na-pratica
+        md: |
+          Quase todo site sério tem um **proxy reverso** na frente (nginx, Caddy, um balanceador da nuvem). O cliente
+          fala com o proxy e o proxy fala com o programa. Por isso 502 e 504 são tão comuns: o proxy está bem e é ele
+          que avisa que o programa de trás não respondeu.
+
+  - title: Olhar os cabeçalhos
+    blocks:
+      - type: text
+        md: |
+          No dia a dia ninguém digita pedido com `nc`. Para ver a resposta inteira, incluindo cabeçalhos, use
+          `curl -i` (o `-i` inclui os cabeçalhos na saída) ou `wget -S` (o `-S` mostra os cabeçalhos que o servidor
+          mandou). A imagem do projeto tem os dois.
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: curl -i http://10.42.1.10/promocao
+          - out: |
+              HTTP/1.0 404 Not Found
+              Content-Type: text/plain; charset=utf-8
+              Connection: close
+
+              não encontrado: /promocao
+      - type: text
+        md: |
+          Do lado do servidor, o **log de acesso** anota cada pedido com hora, caminho e status. É o primeiro arquivo
+          a abrir quando alguém diz "o site não carrega": se o pedido nem aparece no log, ele não chegou; se aparece com
+          404 ou 500, chegou e o problema está aqui.
+      - type: terminal
+        host: web
+        lines:
+          - cmd: tail -n 3 /var/log/mini-web.log
+          - out: |
+              14:02:11 porta=80 GET /destaque.json HTTP/1.0 -> 200
+              14:02:40 porta=80 GET /promocao HTTP/1.1 -> 404
+              14:03:05 porta=80 GET / HTTP/1.1 -> 200
+
+  - title: Converse com o servidor
+    blocks:
+      - type: try
+        id: pedido-a-mao
+        task: |
+          No **cliente**, faça o pedido à mão e guarde a resposta:
+          `printf 'GET / HTTP/1.0\r\nHost: doceria\r\n\r\n' | nc 10.42.1.10 80 > /tmp/resposta.txt`.
+          O `printf` escreve o pedido com as quebras de linha que o HTTP exige (`\r\n`) e o `|` entrega esse texto ao `nc`.
+        node: cliente
+        run: grep -q '200 OK' /tmp/resposta.txt && grep -q 'Doceria Cristal' /tmp/resposta.txt
+        expect: {}
+        failHint: Não achei a resposta 200 com a página em /tmp/resposta.txt. Confira as aspas simples em volta do pedido.
+        done: Status, cabeçalhos, linha em branco e a página. É o que o navegador recebe toda vez.
+      - type: try
+        id: pagina-nova
+        task: |
+          No **servidor web**, crie uma página de contato: `echo 'WhatsApp (34) 99999-0000' > /www/contato.html`.
+          Depois abra no **cliente** com `wget -qO- http://10.42.1.10/contato.html`.
+        node: cliente
+        run: wget -qO- -T 3 http://10.42.1.10/contato.html | grep -q WhatsApp
+        expect: {}
+        failHint: O cliente ainda recebe 404 para /contato.html. O arquivo precisa estar em /www no servidor web.
+        done: O servidor só entrega o que existe na pasta dele. Caminho no endereço, arquivo no disco.
+      - type: try
+        id: achar-404
+        task: |
+          Peça no **cliente** um caminho que não existe, como `wget -qO- http://10.42.1.10/cardapio`, e depois ache o
+          pedido no log do **servidor web**: `grep 404 /var/log/mini-web.log`.
+        node: web
+        run: grep -q 'GET /cardapio.* 404' /var/log/mini-web.log
+        expect: {}
+        failHint: O log ainda não tem um 404 para /cardapio. O pedido precisa sair do cliente para 10.42.1.10.
+        done: O pedido chegou, o servidor respondeu e anotou. Erro 4xx é do lado de quem pediu, e o log prova.

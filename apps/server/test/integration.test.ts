@@ -176,7 +176,55 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
     "ver-sem-caminho": [{ node: "caixa", run: "ip route > /tmp/rotas.txt" }],
     "segundo-ip": [{ node: "caixa", run: "ip addr add 10.10.1.50/24 dev eth0" }],
   },
+  "dividir-rede": {
+    "rede-do-ip": [{ node: "admin", run: "echo 192.168.10.192 > /tmp/rede.txt" }],
+    "plano-estoque": [{ node: "admin", run: "ip addr add 192.168.10.66/26 dev eth0" }],
+  },
+  "gateway-e-rotas": {
+    "rota-ida": [{ node: "notebook", run: "ip route add 172.20.2.0/24 via 172.20.1.1" }],
+    "rota-volta": [{ node: "impressora", run: "ip route add 172.20.1.0/24 via 172.20.2.1" }],
+    "fila-abre": [{ node: "notebook", run: "wget -qO- http://172.20.2.20/" }],
+  },
+  "portas-e-servicos": {
+    "listar-portas": [{ node: "servidor", run: "netstat -tln > /tmp/portas.txt" }],
+    "novo-servico": [{ node: "servidor", run: "mini-web 9000 /novidades > /dev/null 2>&1 &" }],
+  },
+  "nomes-dns": {
+    "nome-nao-existe": [{ node: "cliente", run: "getent hosts vitrine.local > /tmp/antes.txt; echo $? >> /tmp/antes.txt" }],
+    "nome-no-hosts": [{ node: "cliente", run: "echo '10.30.1.20 vitrine.local' >> /etc/hosts" }],
+    "abrir-pelo-nome": [{ node: "cliente", run: "wget -qO- http://vitrine.local/" }],
+  },
+  firewall: {
+    "fechar-painel": [{ node: "servidor", run: "iptables -A INPUT -p tcp --dport 8080 -j DROP" }],
+    "abrir-admin": [{ node: "servidor", run: "iptables -I INPUT -s 10.41.1.40 -p tcp --dport 8080 -j ACCEPT" }],
+    "salvar-regras": [{ node: "servidor", run: "iptables-save > /etc/iptables.rules" }],
+  },
+  http: {
+    "pedido-a-mao": [
+      { node: "cliente", run: "printf 'GET / HTTP/1.0\\r\\nHost: doceria\\r\\n\\r\\n' | nc 10.42.1.10 80 > /tmp/resposta.txt" },
+    ],
+    "pagina-nova": [{ node: "web", run: "echo 'WhatsApp (34) 99999-0000' > /www/contato.html" }],
+    "achar-404": [{ node: "cliente", run: "wget -qO- http://10.42.1.10/cardapio; true" }],
+  },
+  "terminal-e-arquivos": {
+    "backup-conf": [{ node: "servidor", run: "cp /etc/loja/app.conf /etc/loja/app.conf.bak" }],
+    "erros-do-banco": [{ node: "servidor", run: "grep 'ERRO banco' /var/log/loja/app.log > /tmp/erros-banco.txt" }],
+    "pasta-release": [{ node: "servidor", run: "mkdir -p /srv/loja/releases/2026-12-13" }],
+  },
+  "usuarios-permissoes": {
+    "relatorios-do-app": [{ node: "servidor", run: "chown app:app /srv/relatorios" }],
+    "proteger-segredo": [{ node: "servidor", run: "chmod 600 /etc/agencia/segredo.env" }],
+    "pasta-da-equipe": [
+      {
+        node: "servidor",
+        run: "addgroup equipe && addgroup maria equipe && addgroup joao equipe && chgrp equipe /srv/compartilhado && chmod 2770 /srv/compartilhado",
+      },
+    ],
+  },
 };
+
+/** Lições cuja prática usa iptables: só rodam com a imagem do projeto. */
+const LESSONS_WITH_IPTABLES = new Set(["firewall"]);
 
 describe.runIf(enabled)("casos com Docker de verdade", () => {
   const runtime = new DockerRuntime();
@@ -267,12 +315,14 @@ describe.runIf(enabled)("casos com Docker de verdade", () => {
   });
 
   for (const [lessonId, tries] of Object.entries(lessonSolutions)) {
-    it(`lição ${lessonId}: cada prática falha antes e passa depois do comando`, async () => {
+    it.skipIf(LESSONS_WITH_IPTABLES.has(lessonId) && image.startsWith("alpine"))(`lição ${lessonId}: cada prática falha antes e passa depois do comando`, async () => {
       const lab = await labs.start(practiceLabId(lessonId));
       expect(lab.status).toBe("pronto");
-      for (const [tryId, steps] of Object.entries(tries)) {
+      for (const tryId of Object.keys(tries)) {
         const before = await labs.checkOne(lab.id, tryId);
         expect(before.passed, `${tryId} já começa resolvido`).toBe(false);
+      }
+      for (const [tryId, steps] of Object.entries(tries)) {
         for (const s of steps) await runtime.exec(labs.containerFor(lab.id, s.node), s.run, { timeoutMs: 30_000 });
         const after = await labs.checkOne(lab.id, tryId);
         expect(after, tryId).toMatchObject({ passed: true });

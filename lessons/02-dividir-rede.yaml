@@ -1,0 +1,168 @@
+id: dividir-rede
+title: Dividir uma rede em sub-redes
+area: redes
+level: iniciante
+minutes: 20
+summary: Cortar uma rede /24 em pedaços, calcular rede, broadcast e quantas máquinas cabem, e planejar a rede de uma empresa pequena.
+requires: [ip-e-rede]
+practice:
+  networks:
+    - { id: empresa, label: Rede da empresa, subnet: 192.168.10.0/24 }
+  nodes:
+    - id: admin
+      label: Máquina do admin
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: empresa, ip: 192.168.10.200 }]
+pages:
+  - title: Por que cortar uma rede
+    blocks:
+      - type: text
+        md: |
+          A Café Serra Alta usa a rede `192.168.10.0/24` para tudo: os 30 computadores do escritório, o servidor de
+          planilhas do estoque e o Wi-Fi que os clientes usam na sala de espera. Tudo na mesma rede quer dizer que o
+          celular de um visitante está a um ping do servidor com a planilha de pedidos.
+
+          Dividir a rede em **sub-redes** separa esses grupos. Cada grupo ganha um pedaço do intervalo de endereços,
+          e o tráfego entre um pedaço e outro passa obrigatoriamente por um roteador, onde dá para pôr regra:
+          "Wi-Fi de visitante só sai para a internet".
+      - type: scene
+        caption: Uma rede só, depois três
+        scene:
+          width: 680
+          height: 320
+          zones:
+            - { id: tudo, label: "192.168.10.0/24  (tudo junto)", x: 20, y: 30, w: 640, h: 260 }
+            - { id: esc, label: "Escritório  .0/26", x: 30, y: 60, w: 200, h: 220 }
+            - { id: est, label: "Estoque  .64/26", x: 240, y: 60, w: 200, h: 220, tone: azul }
+            - { id: wifi, label: "Visitantes  .128/26", x: 450, y: 60, w: 200, h: 220 }
+          nodes:
+            - { id: pc, kind: pc, label: Escritório, sub: 192.168.10.20, x: 130, y: 190, w: 168 }
+            - { id: srv, kind: servidor, label: Planilhas, sub: 192.168.10.70, x: 340, y: 190, w: 168 }
+            - { id: cel, kind: pc, label: Celular, sub: 192.168.10.140, x: 550, y: 190, w: 168 }
+          links:
+            - { from: cel, to: srv, style: tracejado }
+          hidden: [esc, est, wifi]
+          steps:
+            - say: Com uma rede só, o celular de um visitante fala direto com o servidor de planilhas.
+              packet: { path: [cel, srv], label: ping }
+            - say: "Dividida em três sub-redes, cada grupo fica num pedaço. Os endereços continuam dentro de `192.168.10.0/24`."
+              show: [esc, est, wifi]
+              hide: [tudo]
+            - say: Agora o celular e o servidor estão em redes diferentes. Sem um roteador que permita, o pedido não passa.
+              packet: { path: [cel, srv], fail: true }
+              marks: [{ on: cel, text: rede diferente, tone: erro }]
+      - type: note
+        tone: na-pratica
+        md: |
+          Na nuvem acontece o mesmo com outro nome. Uma VPC da AWS recebe um bloco como `10.0.0.0/16`, e você corta
+          em subnets: as públicas (com saída para a internet) para o balanceador, as privadas para o banco de dados.
+
+  - title: Cada bit a mais corta pela metade
+    blocks:
+      - type: text
+        md: |
+          Uma `/24` tem 8 bits para máquinas, ou seja, 2⁸ = 256 endereços. Passar para `/25` tira um desses bits
+          das máquinas e entrega para a rede. Sobram 7 bits: 2⁷ = 128 endereços, e cabem duas `/25` dentro da `/24`.
+          Cada bit a mais corta pela metade de novo.
+
+          Brinque com o quadro abaixo. Cada quadradinho é um endereço de `192.168.10.0` a `192.168.10.255`.
+      - type: widget
+        widget: sub-rede
+      - type: text
+        md: |
+          Repare em duas coisas enquanto muda o número de pedaços:
+
+          - Toda sub-rede começa num múltiplo do tamanho dela. Uma `/26` tem 64 endereços, então elas começam em `.0`,
+            `.64`, `.128` e `.192`. Não existe `/26` começando em `.50`.
+          - Toda sub-rede perde dois endereços: o primeiro (o nome da rede) e o último (o broadcast). Uma `/30` tem 4
+            endereços e só 2 servem para máquinas, que é exatamente o que um cabo entre dois roteadores precisa.
+      - type: table
+        head: [Máscara, Endereços, Para máquinas, Começos possíveis dentro de uma /24]
+        rows:
+          - ["`/24`", "256", "254", "`.0`"]
+          - ["`/25`", "128", "126", "`.0` e `.128`"]
+          - ["`/26`", "64", "62", "`.0`, `.64`, `.128`, `.192`"]
+          - ["`/27`", "32", "30", "de 32 em 32: `.0`, `.32`, `.64`..."]
+          - ["`/28`", "16", "14", "de 16 em 16"]
+          - ["`/30`", "4", "2", "de 4 em 4"]
+
+  - title: Achar a sub-rede de um IP
+    blocks:
+      - type: text
+        md: |
+          Pergunta que aparece toda semana: o IP `192.168.10.70/26` está em qual sub-rede? Dá para responder sem
+          converter nada para binário.
+
+          1. O tamanho da `/26` é 64.
+          2. Divida o último número pelo tamanho e descarte o resto: 70 ÷ 64 = 1, sobra 6.
+          3. Multiplique de volta: 1 × 64 = **64**. A rede é `192.168.10.64`.
+          4. O broadcast é a rede mais o tamanho menos um: 64 + 64 − 1 = **127**.
+
+          Então `192.168.10.70/26` vive em `192.168.10.64/26`, junto com as máquinas de `.65` a `.126`.
+          Um `192.168.10.130` com a mesma máscara já está em outra sub-rede (`.128/26`).
+      - type: terminal
+        host: admin
+        lines:
+          - cmd: ipcalc -nb 192.168.10.70/26
+          - out: |
+              BROADCAST=192.168.10.127
+              NETWORK=192.168.10.64
+          - cmd: ipcalc -nb 192.168.10.130/26
+          - out: |
+              BROADCAST=192.168.10.191
+              NETWORK=192.168.10.128
+      - type: text
+        md: |
+          O `ipcalc` faz a conta por você: `-n` pede a rede e `-b` pede o broadcast. Ele existe em quase todo Linux
+          (no Alpine vem no BusyBox). Use para conferir, mas saiba fazer de cabeça: em entrevista e em incidente
+          ninguém espera você instalar programa.
+      - type: try
+        id: rede-do-ip
+        task: |
+          Calcule de cabeça a rede de `192.168.10.200/27` (a máquina do admin) e escreva a resposta num arquivo:
+          `echo 192.168.10.X > /tmp/rede.txt`, trocando o X. Depois confira com `ipcalc -n 192.168.10.200/27`.
+        node: admin
+        run: test "$(tr -d ' \n' < /tmp/rede.txt)" = 192.168.10.192
+        expect: {}
+        failHint: "Ainda não. Uma /27 tem 32 endereços: divida 200 por 32, descarte o resto e multiplique de volta."
+        done: "200 ÷ 32 = 6 (sobra 8), e 6 × 32 = 192. A máquina do admin vive em 192.168.10.192/27, que vai até o broadcast .223."
+
+  - title: Planejar a rede de uma empresa
+    blocks:
+      - type: text
+        md: |
+          Planejar é decidir os pedaços antes de ligar as máquinas, porque mudar IP depois dá trabalho em cada
+          impressora, câmera e servidor. Comece pelo grupo maior e deixe folga: setor que tem 30 máquinas hoje vai ter
+          40 no ano que vem.
+
+          Para a Café Serra Alta, com `192.168.10.0/24`:
+      - type: table
+        head: [Sub-rede, Para quem, Máquinas hoje, Cabem, Gateway]
+        rows:
+          - ["`192.168.10.0/26`", "Escritório", "30", "62", "`192.168.10.1`"]
+          - ["`192.168.10.64/26`", "Estoque e servidores", "6", "62", "`192.168.10.65`"]
+          - ["`192.168.10.128/26`", "Wi-Fi de visitantes", "até 40", "62", "`192.168.10.129`"]
+          - ["`192.168.10.192/26`", "Reserva", "0", "62", "(ainda não)"]
+      - type: text
+        md: |
+          Três convenções que poupam confusão: o gateway de cada sub-rede é o **primeiro** IP utilizável; servidores
+          e impressoras ficam com IPs fixos no começo da faixa; e o DHCP distribui o resto. Anote o plano num lugar que
+          o time consulta (um README do repositório de infraestrutura serve), porque daqui a um ano ninguém lembra
+          por que o estoque é `.64`.
+      - type: note
+        tone: cuidado
+        md: |
+          Na AWS, cada subnet perde 5 endereços em vez de 2 (o primeiro, os três seguintes e o último). Uma `/28`
+          de 16 endereços deixa só 11 para máquinas. No Google Cloud são 4.
+      - type: try
+        id: plano-estoque
+        task: |
+          O estoque vai ganhar uma impressora com IP fixo, logo depois do gateway. Ponha esse IP na máquina do admin
+          para testar o plano: `ip addr add 192.168.10.66/26 dev eth0` (o `add` acrescenta o IP na placa `eth0`
+          sem tirar o que ela já tem).
+        node: admin
+        run: ip -4 addr show dev eth0 | grep -q '192.168.10.66/26'
+        expect: {}
+        failHint: A placa eth0 ainda não tem 192.168.10.66/26. Confira o comando, com a máscara /26 junto do IP.
+        done: "Com /26, a máquina sabe que .65 a .126 estão na mesma sub-rede e que qualquer outro endereço precisa passar pelo gateway .65."
