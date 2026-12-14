@@ -2,10 +2,10 @@ import type { Area, CaseSummary, LessonSummary } from "@homelab/shared";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { lessonProgress } from "../lesson/LessonPlayer";
-import { areaName, levelName } from "../lib/labels";
+import { areaName, hasLessonProgress, levelName, resetLessonProgress } from "../lib/labels";
 import { AreaIcon } from "../components/AreaIcon";
 import { ClayLoading } from "../components/ClayLoading";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 
 const AREA_ORDER: Area[] = ["redes", "linux", "web", "deploy", "nuvem", "arquitetura"];
 
@@ -14,6 +14,8 @@ export function Learn() {
   const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Muda depois de recomeçar, para as barras de progresso lerem o armazenamento de novo.
+  const [, setResets] = useState(0);
 
   useEffect(() => {
     api.lessons().then(setLessons, (e: Error) => setError(e.message));
@@ -30,7 +32,10 @@ export function Learn() {
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           Início
         </a>
-        <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Aprender</h1>
+          {hasLessonProgress() && <ResetLessons onReset={() => setResets((n) => n + 1)} />}
+        </div>
         {AREA_ORDER.filter((a) => lessons.some((l) => l.area === a)).map((area) => (
           <section key={area} className="mt-10">
             <h2 className="flex items-center gap-3 text-[17px] font-semibold">
@@ -71,6 +76,47 @@ export function Learn() {
           </section>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Recomeçar pede confirmação no próprio lugar: apagar o progresso sem querer não tem volta. */
+function ResetLessons({ onReset }: { onReset: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-muted ring-1 ring-line transition hover:text-ink hover:ring-ink/25"
+      >
+        <RotateCcw className="size-3.5" aria-hidden="true" />
+        Recomeçar as lições
+      </button>
+    );
+  }
+  return (
+    <div role="alertdialog" aria-label="Recomeçar as lições" className="flex items-center gap-2 text-[13px]">
+      <span className="text-ink/75">Apagar as páginas lidas? Casos resolvidos continuam.</span>
+      <button
+        type="button"
+        autoFocus
+        onClick={() => {
+          resetLessonProgress();
+          setAsking(false);
+          onReset();
+        }}
+        className="rounded-full bg-fail px-3 py-1.5 font-medium text-white transition hover:bg-fail/90"
+      >
+        Apagar
+      </button>
+      <button
+        type="button"
+        onClick={() => setAsking(false)}
+        className="rounded-full px-3 py-1.5 text-muted ring-1 ring-line transition hover:text-ink"
+      >
+        Cancelar
+      </button>
     </div>
   );
 }

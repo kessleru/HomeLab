@@ -31,7 +31,41 @@ export const prefs = {
       /* sem armazenamento: segue sem lembrar */
     }
   },
+  /** Chaves guardadas (sem o prefixo `homelab:`). */
+  keys(): string[] {
+    try {
+      return Object.keys(localStorage)
+        .filter((k) => k.startsWith("homelab:"))
+        .map((k) => k.slice("homelab:".length));
+    } catch {
+      return [];
+    }
+  },
+  remove(key: string): void {
+    try {
+      localStorage.removeItem(`homelab:${key}`);
+    } catch {
+      /* sem armazenamento: nada a apagar */
+    }
+  },
 };
+
+/** Chaves do progresso das lições: páginas lidas por lição (`licao:`), onde a pessoa parou lendo uma lição
+ * (`leitura:`) e as lições dentro de um caso (`caso:<id>:pagina` e `caso:<id>:vistas`). */
+export function isLessonProgressKey(key: string): boolean {
+  return key.startsWith("licao:") || key.startsWith("leitura:") || /^caso:.+:(pagina|vistas)$/.test(key);
+}
+
+/** Apaga só o progresso das lições; casos resolvidos, anotações e preferências ficam. */
+export function resetLessonProgress(): number {
+  const keys = prefs.keys().filter(isLessonProgressKey);
+  for (const k of keys) prefs.remove(k);
+  return keys.length;
+}
+
+export function hasLessonProgress(): boolean {
+  return prefs.keys().some(isLessonProgressKey);
+}
 
 /** Junta as quebras de linha do YAML num parágrafo só; linha em branco continua separando parágrafos. */
 export function prose(text: string): string {

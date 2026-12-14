@@ -24,7 +24,7 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
   nó e manda os pacotes por WebSocket (`/api/labs/:id/traffic`); `inspect.ts` é o Raio-X (`/nodes/:id/inspect`).
   O `check` devolve `debrief` (explicação, erros comuns, porquê do fluxo) só quando
   tudo passa; `toPublic` nunca manda isso.
-- `apps/web`: `components/Logo` (casa de pontos, também em `public/logo.svg`), `components/AreaIcon` (ícones de massinha), `components/ClayLoading` (espera com os personagens passando o pacote; CSS `clay-*` em `styles.css`), `pages/CaseList`, `pages/CaseOverview` (primeira tela do caso), `pages/CaseView` (lições ou lab; canvas,
+- `apps/web`: `components/Logo` (casa de pontos; o favicon `public/logo.svg` é a mesma casa em quadradinhos brancos sobre fundo escuro, sem a porta azul, para ler em 16 px em aba clara e escura), `components/AreaIcon` (ícones de massinha), `components/ClayLoading` (espera com os personagens passando o pacote; CSS `clay-*` em `styles.css`), `pages/CaseList`, `pages/CaseOverview` (primeira tela do caso), `pages/CaseView` (lições ou lab; canvas,
   modo mosaico, barra de ferramentas, Tráfego ao vivo, Raio-X), `lib/terminalBus` (botão Colar →
   terminal em foco),
   `components/Topology` (React Flow: máquinas, redes, janelas de terminal ligadas por fio, pacote animado),
