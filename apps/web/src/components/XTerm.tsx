@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import type { TerminalClientMessage } from "@homelab/shared";
 import { terminalUrl } from "../api";
+import { markFocused, registerTerminal } from "../lib/terminalBus";
 
 /** Um terminal de verdade dentro do container, via WebSocket. Ajusta o tamanho sozinho. */
 export function XTerm({ labId, nodeId, autoFocus = true }: { labId: string; nodeId: string; autoFocus?: boolean }) {
@@ -61,6 +62,13 @@ export function XTerm({ labId, nodeId, autoFocus = true }: { labId: string; node
       if (ev.code !== 1000) term.writeln(`\r\n\x1b[90m[conexão encerrada]\x1b[0m`);
     };
     const input = term.onData((data) => send({ type: "input", data }));
+    // Texto vindo de fora (botão "Colar" da caixa de ferramentas): entra como se a pessoa tivesse digitado.
+    const unregister = registerTerminal(nodeId, (text) => {
+      send({ type: "input", data: text });
+      term.focus();
+    });
+    const onFocusIn = () => markFocused(nodeId);
+    el.addEventListener("focusin", onFocusIn);
 
     const ro = new ResizeObserver(() => sendSize());
     ro.observe(el);
@@ -69,6 +77,8 @@ export function XTerm({ labId, nodeId, autoFocus = true }: { labId: string; node
 
     return () => {
       el.removeEventListener("mousedown", focus);
+      el.removeEventListener("focusin", onFocusIn);
+      unregister();
       ro.disconnect();
       input.dispose();
       ws.close(1000);

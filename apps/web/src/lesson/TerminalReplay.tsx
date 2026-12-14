@@ -1,5 +1,6 @@
 import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { pasteToTerminal, usePasteTarget } from "../lib/terminalBus";
 
 type Line = { cmd: string } | { out: string };
 
@@ -17,6 +18,7 @@ const OUT_MS = 22;
  */
 export function TerminalReplay({ host, user, lines, caption }: { host: string; user: string; lines: Line[]; caption?: string }) {
   const [shown, setShown] = useState<Shown[]>([]);
+  const pasteTarget = usePasteTarget();
   const [typing, setTyping] = useState("");
   const [done, setDone] = useState(false);
   const [run, setRun] = useState(0);
@@ -105,9 +107,21 @@ export function TerminalReplay({ host, user, lines, caption }: { host: string; u
       <pre className="min-h-[5.5rem] overflow-x-auto px-4 py-3 font-mono text-[12.8px] leading-[1.6] text-[#E6E8EC]">
         {shown.map((s, i) =>
           s.kind === "cmd" ? (
-            <div key={i}>
-              {prompt}
-              {s.text}
+            <div key={i} className="group flex items-start gap-3">
+              <span className="min-w-0 flex-1">
+                {prompt}
+                {s.text}
+              </span>
+              {pasteTarget && (
+                <button
+                  type="button"
+                  onClick={() => pasteToTerminal(s.text)}
+                  className="shrink-0 rounded px-1.5 font-sans text-[11px] text-white/50 opacity-0 ring-1 ring-white/15 transition-opacity hover:text-white focus:opacity-100 group-hover:opacity-100"
+                  title="Escrever este comando na máquina de treino, sem apertar Enter"
+                >
+                  Colar
+                </button>
+              )}
             </div>
           ) : (
             <div key={i} className="text-[#C9CED8]">

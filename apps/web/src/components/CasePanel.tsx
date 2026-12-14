@@ -15,6 +15,7 @@ import {
 import { prefs, prose } from "../lib/labels";
 import { CaseIllustration } from "../illustrations";
 import { Tag } from "./ui";
+import { pasteToTerminal, usePasteTarget } from "../lib/terminalBus";
 
 export type Mode = "guiado" | "desafio";
 
@@ -38,6 +39,8 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, debrief, 
   const [guess, setGuess] = useSavedText(`palpite:${caseDef.id}`);
   const score = mode === "desafio" ? Math.max(0, 100 - revealed * HINT_COST) : null;
   const building = caseDef.kind === "construir";
+  const pasteTarget = usePasteTarget();
+  const nodeName = (id: string) => caseDef.nodes.find((n) => n.id === id)?.label ?? id;
 
   return (
     <div className="flex flex-col gap-6 px-6 pb-10 pt-5">
@@ -114,7 +117,19 @@ export function CasePanel({ caseDef, mode, labReady, checking, result, debrief, 
         <ul className="mt-2 divide-y divide-line rounded-xl ring-1 ring-line">
           {caseDef.toolbox.map((t) => (
             <li key={t.cmd} className="px-3.5 py-2.5">
-              <code className="font-mono text-[12.5px] text-ink">{t.cmd}</code>
+              <div className="flex items-start gap-2">
+                <code className="min-w-0 flex-1 font-mono text-[12.5px] text-ink">{t.cmd}</code>
+                {pasteTarget && (
+                  <button
+                    type="button"
+                    onClick={() => pasteToTerminal(t.cmd)}
+                    className="shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted ring-1 ring-line hover:bg-bench hover:text-ink"
+                    title={`Escrever no terminal de ${nodeName(pasteTarget)} sem apertar Enter`}
+                  >
+                    Colar
+                  </button>
+                )}
+              </div>
               <p className="mt-0.5 text-[13.5px] leading-snug text-ink/80">
                 <InlineCode text={prose(t.what)} />
               </p>
