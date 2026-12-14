@@ -5,10 +5,6 @@
   </picture>
 </p>
 
-<p align="center">
-  <img src="docs/img/arte/banner.webp" alt="Personagens de massinha montando uma casinha de bolinhas: o servidor põe a última no telhado, o roteador traz outra e o banco de dados e o firewall encaixam a porta azul" width="720">
-</p>
-
 HomeLab é um laboratório de rede e Linux que roda no seu computador. Cada lição e cada caso sobe máquinas Linux
 de verdade em containers Docker, ligadas por redes de verdade, e você mexe nelas por um terminal dentro do
 navegador. Quando você resolve o problema, o app confere a solução nas próprias máquinas.
