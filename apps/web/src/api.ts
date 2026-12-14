@@ -1,6 +1,7 @@
 import type {
   CaseSummary,
   CheckResult,
+  NodeInspect,
   HealthInfo,
   LabState,
   CheckItemResult,
@@ -46,4 +47,11 @@ export function terminalUrl(labId: string, nodeId: string): string {
 export function trafficUrl(labId: string): string {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${location.host}/api/labs/${labId}/traffic`;
+}
+
+export function inspectNode(labId: string, nodeId: string): Promise<NodeInspect> {
+  return fetch(`/api/labs/${labId}/nodes/${nodeId}/inspect`).then(async (r) => {
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Não deu para ler a máquina.");
+    return r.json() as Promise<NodeInspect>;
+  });
 }

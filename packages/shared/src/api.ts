@@ -88,3 +88,14 @@ export type TrafficMessage =
   | { type: "pacote"; event: TrafficEvent }
   | { type: "aviso"; text: string }
   | { type: "descartados"; count: number };
+
+/** Estado real de uma máquina do lab, lido de dentro dela (o "Raio-X"). */
+export interface NodeInspect {
+  addresses: { iface: string; cidr: string }[];
+  routes: string[];
+  listening: { proto: string; address: string; port: string }[];
+  /** Regras do iptables (formato `iptables -S`); null quando a máquina não tem iptables. */
+  firewall: string[] | null;
+  processes: { pid: string; user: string; command: string }[];
+  disk: { mount: string; size: string; used: string; percent: string }[];
+}

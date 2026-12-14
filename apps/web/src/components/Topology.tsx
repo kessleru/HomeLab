@@ -17,7 +17,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { Cloud, Database, Monitor, Router, Server, TerminalSquare, X } from "lucide-react";
+import { Cloud, Database, Monitor, Router, ScanSearch, Server, TerminalSquare, X } from "lucide-react";
 import type { PublicCase } from "@homelab/shared";
 import { buildTopology, type DeviceData, type NetworkData } from "../lib/topology";
 import { XTerm } from "./XTerm";
@@ -39,7 +39,13 @@ export interface PacketState {
   durationMs: number;
 }
 
-type DeviceNodeData = DeviceData & { live: boolean; hasTerminal: boolean; mark?: FlowMark };
+type DeviceNodeData = DeviceData & {
+  live: boolean;
+  hasTerminal: boolean;
+  mark?: FlowMark;
+  inspecting?: boolean;
+  onInspect?: (nodeId: string) => void;
+};
 type NetworkNodeData = NetworkData & { mark?: FlowMark };
 type TerminalNodeData = {
   labId: string;
@@ -76,7 +82,7 @@ function ringFor(mark: FlowMark | undefined, active: boolean, selected: boolean)
   return selected ? "ring-1 ring-ink/40" : "ring-1 ring-line";
 }
 
-const DeviceNode = memo(function DeviceNode({ data, selected }: NodeProps<DeviceNodeType>) {
+const DeviceNode = memo(function DeviceNode({ id, data, selected }: NodeProps<DeviceNodeType>) {
   const Icon = kindIcon[data.kind];
   return (
     <div
@@ -110,6 +116,20 @@ const DeviceNode = memo(function DeviceNode({ data, selected }: NodeProps<Device
       <div className={`flex items-center gap-1.5 border-t border-line px-3.5 py-2 text-[12px] ${data.live ? "text-ink" : "text-muted"}`}>
         <TerminalSquare className="size-3.5" aria-hidden="true" />
         {data.live ? (data.hasTerminal ? "Terminal aberto" : "Abrir terminal") : "Suba o lab para usar"}
+        {data.live && data.onInspect && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              data.onInspect!(id);
+            }}
+            className={`nodrag ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-bench ${data.inspecting ? "text-signal" : "text-muted"}`}
+            title="Ver o estado real desta máquina: IPs, rotas, portas, firewall, processos e disco"
+          >
+            <ScanSearch className="size-3.5" aria-hidden="true" />
+            Raio-X
+          </button>
+        )}
       </div>
     </div>
   );
@@ -243,6 +263,9 @@ export interface TopologyProps {
   focusTerminal: string | null;
   marks: Record<string, FlowMark>;
   packet: PacketState | null;
+  /** Máquina com o Raio-X aberto. */
+  inspecting?: string | null;
+  onInspectNode?: (nodeId: string) => void;
   /** Pacotes capturados de verdade, por cabo. */
   liveDots?: Record<string, LiveDot[]>;
   onOpenNode: (nodeId: string) => void;
@@ -254,7 +277,7 @@ export interface TopologyProps {
 
 export function Topology(props: TopologyProps) {
   const { caseDef, live, labId, canvasTerminals, openTerminals, focusTerminal, marks, packet, liveDots } = props;
-  const { onOpenNode, onCloseTerminal, onFocusTerminal } = props;
+  const { onOpenNode, onCloseTerminal, onFocusTerminal, inspecting, onInspectNode } = props;
   const base = useMemo(() => buildTopology(caseDef), [caseDef]);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(
     base.nodes.map((n) => ({ ...n, origin: ORIGIN, selectable: n.type === "device" }) as Node),
@@ -269,7 +292,7 @@ export function Topology(props: TopologyProps) {
         const prev = byId.get(n.id) ?? ({ ...n, origin: ORIGIN, selectable: n.type === "device" } as Node);
         const extra =
           n.type === "device"
-            ? { live, hasTerminal: openTerminals.includes(n.id), mark: marks[n.id] }
+            ? { live, hasTerminal: openTerminals.includes(n.id), mark: marks[n.id], inspecting: inspecting === n.id, onInspect: onInspectNode }
             : { mark: marks[n.id] };
         return { ...prev, data: { ...n.data, ...extra } } as Node;
       });
@@ -318,7 +341,7 @@ export function Topology(props: TopologyProps) {
         : [];
       return [...pieces, ...terms];
     });
-  }, [base, live, labId, canvasTerminals, openTerminals, focusTerminal, marks, caseDef, onCloseTerminal, onFocusTerminal, setNodes]);
+  }, [base, live, labId, canvasTerminals, openTerminals, focusTerminal, marks, caseDef, onCloseTerminal, onFocusTerminal, setNodes, inspecting, onInspectNode]);
 
   // Ao abrir terminais, a câmera desliza para mostrar a rede e as janelas.
   const terminalCount = useRef(0);

@@ -8,6 +8,7 @@ import type { Runtime } from "./docker/runtime.js";
 import { LabError, LabManager } from "./labs.js";
 import { attachTerminal } from "./terminal.js";
 import { TrafficHub } from "./traffic.js";
+import { INSPECT_SCRIPT, parseInspect } from "./inspect.js";
 
 export interface AppDeps {
   cases: Case[];
@@ -98,6 +99,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.post<{ Params: { labId: string; checkId: string } }>("/api/labs/:labId/check/:checkId", async (req) => {
     return deps.labs.checkOne(req.params.labId, req.params.checkId);
+  });
+
+  app.get<{ Params: { labId: string; nodeId: string } }>("/api/labs/:labId/nodes/:nodeId/inspect", async (req) => {
+    const container = deps.labs.containerFor(req.params.labId, req.params.nodeId);
+    const r = await deps.runtime.exec(container, INSPECT_SCRIPT, { timeoutMs: 5000 });
+    return parseInspect(r.stdout);
   });
 
   const traffic = deps.traffic ?? new TrafficHub(deps.runtime, deps.labs);

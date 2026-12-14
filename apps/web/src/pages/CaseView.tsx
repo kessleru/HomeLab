@@ -24,6 +24,7 @@ import { prefs } from "../lib/labels";
 import { useFlowPlayback, type FlowLogEntry } from "../lib/useFlowPlayback";
 import { useLiveTraffic } from "../lib/useLiveTraffic";
 import { TrafficPanel } from "../components/TrafficPanel";
+import { MachineInspector } from "../components/MachineInspector";
 import { Topology } from "../components/Topology";
 import { XTerm } from "../components/XTerm";
 import { CasePanel, type Mode } from "../components/CasePanel";
@@ -152,6 +153,8 @@ export function CaseView({ caseId }: { caseId: string }) {
 
   const ready = lab?.status === "pronto";
   const [trafficOn, setTrafficOn] = useState(false);
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const toggleInspect = useCallback((nodeId: string) => setInspecting((cur) => (cur === nodeId ? null : nodeId)), []);
   const traffic = useLiveTraffic(caseDef, ready ? lab!.id : null, trafficOn && ready);
   const flowAvailable = Boolean(caseDef?.flow) && (solved || mode === "guiado");
 
@@ -322,6 +325,8 @@ export function CaseView({ caseId }: { caseId: string }) {
               marks={flow.marks}
               packet={flow.packet}
               liveDots={traffic.dots}
+              inspecting={ready ? inspecting : null}
+              onInspectNode={toggleInspect}
               onOpenNode={openTerminal}
               onCloseTerminal={closeTerminal}
               onFocusTerminal={setFocusTerminal}
@@ -341,6 +346,18 @@ export function CaseView({ caseId }: { caseId: string }) {
               }
             />
           </ReactFlowProvider>
+          {ready && inspecting && (
+            <div className="pointer-events-none absolute bottom-4 right-4 top-16 flex items-end">
+              <div className="pointer-events-auto max-h-full">
+                <MachineInspector
+                  labId={lab!.id}
+                  nodeId={inspecting}
+                  name={caseDef.nodes.find((n) => n.id === inspecting)?.label ?? inspecting}
+                  onClose={() => setInspecting(null)}
+                />
+              </div>
+            </div>
+          )}
           {!ready && busy !== "subindo" && (
             <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
               <p className="rounded-full bg-paper/95 px-4 py-2 text-[13px] text-muted shadow-card ring-1 ring-line">
