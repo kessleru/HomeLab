@@ -75,7 +75,7 @@ pages:
               eth0@if31        UP             10.10.1.10/24
       - type: text
         md: |
-          São duas placas. `lo` é a placa de mentira que toda máquina tem para falar com ela mesma: `127.0.0.1` sempre
+          A saída mostra duas placas. A `lo` é a placa de mentira que toda máquina tem para falar com ela mesma: `127.0.0.1` sempre
           quer dizer "esta máquina". `eth0` é a placa ligada na rede da loja, com o IP `10.10.1.10`. O `/24` no fim
           é a máscara, e ela é o assunto da próxima página.
       - type: try
@@ -146,8 +146,8 @@ pages:
             - say: "O caixa quer falar com `10.10.2.30`. Ele aplica a máscara /24: a rede de destino é `10.10.2`, a dele é `10.10.1`."
               marks: [{ on: caixa, text: "10.10.1 ≠ 10.10.2", tone: info }]
             - say: Como as redes são diferentes e o caixa não tem gateway configurado, o pacote nem sai da placa, e o ping responde na hora "Network is unreachable".
-              packet: { path: [caixa, pcestoque], fail: true }
               marks: [{ on: caixa, text: Network is unreachable, tone: erro }]
+              set: [{ id: pcestoque, tone: apagado }]
       - type: terminal
         host: caixa
         lines:

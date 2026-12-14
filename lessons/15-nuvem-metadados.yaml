@@ -55,8 +55,8 @@ pages:
             - { id: maq, label: Máquina na nuvem, x: 230, y: 40, w: 430, h: 210 }
           nodes:
             - { id: at, kind: internet, label: Atacante, x: 100, y: 145, w: 130 }
-            - { id: app, kind: processo, label: app, sub: busca URLs, x: 340, y: 145, w: 140 }
-            - { id: meta, kind: nuvem, label: Metadados, sub: 169.254.169.254, x: 545, y: 145, w: 176 }
+            - { id: app, kind: processo, label: app, sub: busca URLs, x: 350, y: 205, w: 140 }
+            - { id: meta, kind: nuvem, label: Metadados, sub: 169.254.169.254, x: 555, y: 100, w: 176 }
           links:
             - { from: at, to: app }
             - { from: app, to: meta }

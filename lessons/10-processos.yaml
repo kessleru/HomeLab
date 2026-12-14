@@ -40,7 +40,7 @@ pages:
           memória, arquivos abertos e um usuário dono. O mesmo programa rodando duas vezes vira dois processos com
           PIDs diferentes.
 
-          Para ver os processos, `ps`. No Linux comum, `ps aux` mostra todos com uso de CPU e memória (`a` de todos os
+          O comando que lista os processos é o `ps`. No Linux comum, `ps aux` mostra todos com uso de CPU e memória (`a` de todos os
           usuários, `u` com o dono, `x` incluindo os sem terminal). No Alpine, o `ps` do BusyBox mostra menos colunas,
           e o `top` mostra quem está gastando CPU agora.
       - type: terminal
@@ -91,7 +91,7 @@ pages:
             - say: "Com `kill 52` (TERM), ele termina a linha que estava escrevendo, fecha o arquivo e sai."
               packet: { path: [voce, proc], label: TERM }
               set: [{ id: arq, sub: completo, tone: ok }]
-            - say: "Com `kill -9 52` (KILL), o kernel corta na hora. O arquivo pode ficar com a última linha pela metade."
+            - say: "Se em vez disso fosse `kill -9 52` (KILL), o kernel cortaria na hora, e o arquivo poderia ficar com a última linha pela metade."
               packet: { path: [voce, proc], label: KILL }
               set: [{ id: arq, sub: linha cortada, tone: erro }, { id: proc, tone: apagado }]
       - type: note

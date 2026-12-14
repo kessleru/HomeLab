@@ -62,11 +62,13 @@ pages:
           steps:
             - say: "O primeiro lugar onde a máquina procura é o arquivo `/etc/hosts` dela mesma, e se o nome está lá a busca acaba ali."
               packet: { path: [cli, hosts], label: vitrine.local? }
-            - say: Não achou no arquivo, então pergunta ao servidor DNS configurado.
+            - say: Como o nome não está no arquivo, a máquina pergunta ao servidor DNS configurado.
               packet: { path: [cli, dns], label: vitrine.local? }
-            - say: "O DNS responde `10.30.1.20`. Só agora o pedido HTTP sai, já com o número."
+              marks: [{ on: hosts, text: não tem, tone: info }]
+            - say: "O DNS responde com o número da vitrine, `10.30.1.20`."
+              packet: { path: [dns, cli], label: "10.30.1.20" }
+            - say: Só agora o pedido HTTP sai, já com o número no lugar do nome.
               packet: { path: [cli, vit], label: GET / }
-              marks: [{ on: dns, text: "10.30.1.20", tone: ok }]
 
   - title: O servidor DNS
     blocks:

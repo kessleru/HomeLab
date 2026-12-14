@@ -125,7 +125,7 @@ pages:
         node: admin
         run: test "$(tr -d ' \n' < /tmp/rede.txt)" = 192.168.10.192
         expect: {}
-        failHint: "Ainda não. Uma /27 tem 32 endereços: divida 200 por 32, descarte o resto e multiplique de volta."
+        failHint: "O endereço ainda não bate. Uma /27 tem 32 endereços, então divida 200 por 32, descarte o resto e multiplique de volta."
         done: "200 ÷ 32 = 6 (sobra 8), e 6 × 32 = 192. A máquina do admin vive em 192.168.10.192/27, que vai até o broadcast .223."
 
   - title: Planejar a rede de uma empresa

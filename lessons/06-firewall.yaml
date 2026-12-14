@@ -90,7 +90,7 @@ pages:
               2        9   540 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080
       - type: text
         md: |
-          Como ler: a regra 1 aceita TCP para a porta 8080 vindo de `10.41.1.40`. A regra 2 descarta TCP para a 8080
+          Lendo de cima para baixo, a regra 1 aceita TCP para a porta 8080 vindo de `10.41.1.40`. A regra 2 descarta TCP para a 8080
           vindo de qualquer lugar. O admin passa pela 1 e nunca chega na 2; todo o resto cai na 2. Se a ordem fosse
           trocada, a regra de DROP pegaria também o admin, e a de ACCEPT nunca seria lida.
 
@@ -135,7 +135,7 @@ pages:
               packet: { path: [c1, f1, s1], fail: true }
               marks: [{ on: c1, text: carregando..., tone: info }]
             - say: Com REJECT o firewall devolve uma recusa na hora, e o cliente mostra "Connection refused".
-              packet: { path: [f2, c2], label: recusado }
+              packet: { path: [c2, f2, c2], label: recusado }
               marks: [{ on: c2, text: Connection refused, tone: erro }]
       - type: text
         md: |

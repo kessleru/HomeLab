@@ -45,8 +45,7 @@ pages:
       - type: text
         md: |
           Site com bastante acesso não roda num servidor só. Ficam vários servidores iguais atrás de um
-          **balanceador de carga**, que reparte os pedidos entre eles. Se um cai, os outros seguram; se o acesso
-          dobra, coloca-se mais um.
+          **balanceador de carga**, que reparte os pedidos entre eles. Se um cai, os outros continuam atendendo, e se o acesso dobra, basta colocar mais um.
 
           O preço disso aparece no deploy: a versão nova precisa chegar em **todos**. Se três de quatro servidores
           atualizam e um fica para trás, um em cada quatro clientes vê a versão velha, e o problema parece aleatório

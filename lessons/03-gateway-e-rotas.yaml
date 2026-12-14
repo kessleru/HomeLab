@@ -63,7 +63,7 @@ pages:
             - { id: a2, label: "Segundo andar  172.20.2.0/24", x: 410, y: 40, w: 330, h: 200 }
           nodes:
             - { id: nb, kind: pc, label: Notebook, sub: 172.20.1.10, x: 110, y: 150, w: 140 }
-            - { id: rt, kind: roteador, label: Roteador, sub: ".1 e .1", x: 380, y: 150, w: 130 }
+            - { id: rt, kind: roteador, label: Roteador, sub: duas placas, x: 380, y: 150, w: 130 }
             - { id: imp, kind: servidor, label: Impressão, sub: 172.20.2.20, x: 650, y: 150, w: 150 }
           links:
             - { from: nb, to: rt, label: 172.20.1.1 }

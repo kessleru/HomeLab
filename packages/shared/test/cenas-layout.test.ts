@@ -35,6 +35,35 @@ function gap(a: Scene["nodes"][number], b: Scene["nodes"][number]): number {
   return len - cut(a) - cut(b);
 }
 
+/** O segmento de reta entre os centros passa por dentro da caixa `n` (com folga de 6 px)? */
+function crosses(a: { x: number; y: number }, b: { x: number; y: number }, n: Scene["nodes"][number]): boolean {
+  const x0 = n.x - n.w / 2 - 6;
+  const x1 = n.x + n.w / 2 + 6;
+  const y0 = n.y - NODE_H / 2 - 6;
+  const y1 = n.y + NODE_H / 2 + 6;
+  // Liang-Barsky: recorta o segmento pelo retângulo.
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  for (const [p, q] of [
+    [-dx, a.x - x0],
+    [dx, x1 - a.x],
+    [-dy, a.y - y0],
+    [dy, y1 - a.y],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+
 describe("desenho das cenas", async () => {
   const all = await scenes();
 
@@ -66,6 +95,23 @@ describe("desenho das cenas", async () => {
         if (g < 24) problems.push(`${where}: a ligação ${l.from}-${l.to} fica curta demais (${Math.round(g)} px)`);
         else if (l.label && g < labelWidth(l.label) + 12) {
           problems.push(`${where}: a etiqueta "${l.label}" não cabe na ligação ${l.from}-${l.to} (${Math.round(g)} px)`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("nenhuma ligação atravessa a caixa de outra máquina", () => {
+    const problems: string[] = [];
+    for (const { where, scene } of all) {
+      const byId = new Map(scene.nodes.map((n) => [n.id, n]));
+      for (const l of scene.links) {
+        const a = byId.get(l.from)!;
+        const b = byId.get(l.to)!;
+        for (const n of scene.nodes) {
+          if (n.id !== a.id && n.id !== b.id && crosses(a, b, n)) {
+            problems.push(`${where}: a ligação ${l.from}-${l.to} passa por cima de "${n.id}"`);
+          }
         }
       }
     }

@@ -70,8 +70,7 @@ pages:
           A lição dessa história é tratar arquivo gerado do mesmo jeito que se trata um formulário que o usuário
           preencheu: ele pode vir errado, e quem publica precisa conferir. Dá para se defender nas duas pontas:
 
-          - **Quem gera valida antes de publicar.** Tamanho dentro do esperado, sem linha repetida, formato certo. Se
-            falhar, não publica e avisa.
+          - **Quem gera valida antes de publicar.** O gerador confere se o tamanho está dentro do esperado, se não tem linha repetida e se o formato está certo. Quando alguma coisa falha, ele não publica e avisa alguém.
           - **Quem lê guarda a última versão boa.** Se o arquivo novo é inválido, o programa continua com o anterior e
             registra o erro, em vez de parar.
       - type: terminal
