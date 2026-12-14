@@ -3,7 +3,7 @@ title: Um em cada três pedidos dá erro
 level: intermediario
 area: arquitetura
 minutes: 30
-learn: [http, deploy-varias-maquinas]
+learn: [http, balanceamento-de-carga]
 illustration: balanceador
 classic: true
 story: |
@@ -34,18 +34,14 @@ toolbox:
 concept:
   title: O balanceador precisa saber quem está vivo
   body: |
-    Um balanceador de carga recebe os pedidos dos clientes e reparte entre vários servidores iguais,
-    como o gerente de um banco mandando cada cliente da fila para um caixa livre. O jeito mais simples
-    de repartir é o rodízio (round robin): um para cada servidor, em ordem.
+    Ter três servidores só protege contra queda se o balanceador souber qual deles caiu. Aqui as
+    duas peças existem, mas estão desligadas uma da outra: o mini-lb-saude pergunta /saude a
+    cada servidor a cada 2 segundos e anota quem respondeu em /var/lib/mini-lb/saudaveis,
+    enquanto o mini-lb, com CHECAGEM=nao, ignora essa lista e segue o rodízio da configuração.
 
-    O rodízio sozinho não sabe se o caixa está aberto. Por isso existe a checagem de saúde:
-
-    1. A cada poucos segundos, o balanceador pede um endereço leve a cada servidor (aqui, /saude).
-    2. Quem não responde a tempo sai da lista de servidores saudáveis.
-    3. Os pedidos dos clientes só vão para quem está na lista.
-    4. Quando o servidor volta a responder, ele volta para a lista sozinho.
-
-    Com isso, um servidor caído vira capacidade a menos, e não erro para o cliente.
+    Esse tipo de defeito é traiçoeiro porque nada aparece quebrado num painel: a checagem roda,
+    o balanceador roda, e os três servidores estão na lista. O erro só aparece para o cliente,
+    um pedido em cada três, e por isso parece aleatório para quem olha de fora.
   more: |
     Balanceadores de verdade (nginx, HAProxy, os da AWS) também tentam de novo em outro servidor
     quando um pedido falha no meio, e exigem algumas respostas seguidas antes de tirar ou devolver um

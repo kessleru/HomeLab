@@ -312,6 +312,44 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
     ],
     "atualizar-app2": [{ node: "app-2", run: "echo 'versao=7' > /www/versao.txt" }],
   },
+  "balanceamento-de-carga": {
+    "derrubar-app2": [{ node: "app-2", run: "pkill -f '[m]ini-web'; true" }],
+    "ligar-checagem": [{ node: "lb", run: "sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf; sleep 3" }],
+    "devolver-app2": [{ node: "app-2", run: "(mini-web 80 /www > /dev/null 2>&1 &); sleep 4" }],
+  },
+  "armazenamento-na-nuvem": {
+    "enviar-objeto": [
+      { node: "notebook", run: "echo 'catálogo de verão' > catalogo.txt && nuvem s3 cp catalogo.txt s3://fotos-loja/catalogo.txt" },
+    ],
+    "abrir-bucket": [{ node: "notebook", run: "nuvem s3api put-bucket-policy --bucket fotos-loja --policy publico-leitura" }],
+    "fechar-e-conferir": [
+      { node: "fora", run: "wget -qO- http://nuvem:4566/fotos-loja/catalogo.txt > /dev/null" },
+      { node: "notebook", run: "nuvem s3api put-bucket-policy --bucket fotos-loja --policy privado" },
+    ],
+  },
+  "condicao-de-corrida": {
+    "perder-visitas": [
+      {
+        node: "servidor",
+        run: "echo 0 > /tmp/visitas; (for i in $(seq 200); do soma-visita; done) & (for i in $(seq 200); do soma-visita; done); wait",
+      },
+    ],
+    "com-trava": [
+      {
+        node: "servidor",
+        run: [
+          "cat > /usr/local/bin/soma-visita <<'EOF'",
+          "#!/bin/sh",
+          "flock /tmp/visitas.trava sh -c 'n=$(cat /tmp/visitas 2>/dev/null || echo 0); sleep 0.01; echo $((n + 1)) > /tmp/visitas'",
+          "EOF",
+        ].join("\n"),
+      },
+      {
+        node: "servidor",
+        run: "echo 0 > /tmp/visitas; (for i in $(seq 200); do soma-visita; done) & (for i in $(seq 200); do soma-visita; done); wait",
+      },
+    ],
+  },
   "usuarios-permissoes": {
     "relatorios-do-app": [{ node: "servidor", run: "chown app:app /srv/relatorios" }],
     "proteger-segredo": [{ node: "servidor", run: "chmod 600 /etc/agencia/segredo.env" }],

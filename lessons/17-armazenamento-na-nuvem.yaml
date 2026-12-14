@@ -1,0 +1,134 @@
+id: armazenamento-na-nuvem
+title: Buckets, objetos e quem pode ler
+area: nuvem
+level: intermediario
+minutes: 15
+summary: Entender o armazenamento de objetos da nuvem, como chaves e políticas decidem quem lê e quem grava, e como ver no registro quem acessou.
+requires: [http]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.47.1.0/24 }
+  nodes:
+    - id: notebook
+      label: Seu notebook
+      kind: pc
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.47.1.20 }]
+    - id: fora
+      label: Alguém de fora
+      kind: pc
+      position: { x: 0, y: 160 }
+      interfaces: [{ network: rede, ip: 10.47.1.99 }]
+    - id: nuvem
+      label: Nuvem
+      kind: nuvem
+      position: { x: 360, y: 80 }
+      interfaces: [{ network: rede, ip: 10.47.1.50 }]
+  setup:
+    - node: nuvem
+      run: |
+        mkdir -p /nuvem/fotos-loja
+        echo 'foto do batom 101' > /nuvem/fotos-loja/produto-101.txt
+        echo privado > /nuvem/fotos-loja/.politica
+        printf 'AKIALICAOADMIN01 voce admin\nAKIALICAOAPP0001 site escrita\n' > /nuvem/.chaves
+    - node: nuvem
+      detach: true
+      run: mini-nuvem 4566 /nuvem
+    - node: notebook
+      run: mkdir -p /root/.nuvem && echo AKIALICAOADMIN01 > /root/.nuvem/chave
+pages:
+  - title: Arquivos que viram objetos
+    blocks:
+      - type: text
+        md: |
+          Armazenamento de objetos é o jeito que a nuvem usa para guardar arquivos em grande quantidade. Cada
+          arquivo vira um **objeto**, com um nome, e os objetos ficam dentro de um **bucket**, que é uma espécie de
+          balde com nome próprio. Em vez de navegar por pastas num disco, o programa pede o objeto pelo nome, por
+          HTTP: `GET /fotos-loja/produto-101.txt` traz o objeto `produto-101.txt` do bucket `fotos-loja`.
+
+          O S3 da AWS é o exemplo mais conhecido, e quase toda nuvem tem um parecido. A nuvem deste lab imita uma
+          parte dele, e o comando `nuvem` imita o `aws s3`, com os mesmos nomes de operação.
+      - type: scene
+        caption: O objeto é pedido pelo nome do bucket e do arquivo
+        scene:
+          width: 680
+          height: 260
+          nodes:
+            - { id: pc, kind: pc, label: Seu notebook, x: 110, y: 130, w: 150 }
+            - { id: nv, kind: nuvem, label: Nuvem, sub: "nuvem:4566", x: 360, y: 130, w: 150 }
+            - { id: bk, kind: pasta, label: fotos-loja, sub: produto-101.txt, x: 580, y: 130, w: 170 }
+          links:
+            - { from: pc, to: nv }
+            - { from: nv, to: bk }
+          steps:
+            - say: O notebook pede o objeto pelo caminho, com o nome do bucket e o do arquivo.
+              packet: { path: [pc, nv, bk], label: GET /fotos-loja/produto-101.txt }
+            - say: A nuvem confere se o pedido pode ler esse bucket e devolve o conteúdo.
+              packet: { path: [bk, nv, pc], label: 200 OK }
+
+  - title: Quem pode o quê
+    blocks:
+      - type: text
+        md: |
+          Cada pedido passa por uma decisão em três passos:
+
+          1. O pedido veio com uma **chave de acesso**? Se veio, ela precisa existir, e diz quem é o usuário e o
+             que ele pode fazer: ler, gravar ou administrar.
+          2. Sem chave, o pedido é **anônimo**, e só passa se a **política** do bucket for `publico-leitura`.
+          3. Gravar, apagar e trocar a política sempre exigem chave, com bucket público ou não.
+
+          Por isso um bucket privado continua funcionando para o sistema que tem chave, e um bucket público fica
+          aberto para qualquer pessoa, inclusive a lista com o nome de todos os arquivos.
+      - type: terminal
+        host: fora
+        lines:
+          - cmd: nuvem s3 ls s3://fotos-loja --anonimo
+          - out: "nuvem: erro 403: AccessDenied"
+      - type: note
+        tone: cuidado
+        md: |
+          Bucket aberto por engano é um dos vazamentos mais comuns em nuvem, e quase sempre começa com uma
+          liberação "só por hoje". Na AWS, buckets novos já nascem com o Block Public Access ligado, uma trava
+          acima das políticas. Para mandar um arquivo a alguém, o caminho certo é um link temporário assinado,
+          que vale para um objeto só, por pouco tempo.
+
+  - title: Gravar, abrir e fechar
+    blocks:
+      - type: text
+        md: |
+          O seu notebook tem uma chave admin em `~/.nuvem/chave`, e a máquina "Alguém de fora" não tem chave
+          nenhuma. Os comandos seguem o formato do `aws s3`: `nuvem s3 ls`, `nuvem s3 cp`,
+          `nuvem s3api get-bucket-policy` e `nuvem s3api put-bucket-policy`.
+      - type: try
+        id: enviar-objeto
+        task: |
+          No **seu notebook**, crie um arquivo e mande para o bucket:
+          `echo 'catálogo de verão' > catalogo.txt` e depois `nuvem s3 cp catalogo.txt s3://fotos-loja/catalogo.txt`.
+          Confira com `nuvem s3 ls s3://fotos-loja`.
+        node: nuvem
+        run: test -f /nuvem/fotos-loja/catalogo.txt
+        expect: {}
+        failHint: O objeto catalogo.txt não chegou ao bucket. Confira o erro que o `nuvem s3 cp` mostrou.
+        done: O objeto está no bucket. O `cp` mandou um PUT com a sua chave, e a chave admin pode gravar.
+      - type: try
+        id: abrir-bucket
+        task: |
+          Ainda no notebook, abra o bucket com `nuvem s3api put-bucket-policy --bucket fotos-loja --policy publico-leitura`.
+          Depois, na máquina **Alguém de fora**, baixe o catálogo sem chave:
+          `wget -qO- http://nuvem:4566/fotos-loja/catalogo.txt`.
+        node: fora
+        run: wget -qO- -T 3 http://nuvem:4566/fotos-loja/catalogo.txt
+        expect: { stdoutIncludes: catálogo }
+        failHint: Quem está de fora ainda não consegue ler o catálogo. Confira a política com `nuvem s3api get-bucket-policy --bucket fotos-loja` no notebook.
+        done: Qualquer pessoa leu o catálogo, sem chave. Com a política publico-leitura, o bucket inteiro fica aberto.
+      - type: try
+        id: fechar-e-conferir
+        task: |
+          Feche o bucket de novo com `nuvem s3api put-bucket-policy --bucket fotos-loja --policy privado`. Na
+          máquina **Nuvem**, rode `tail -n 5 /var/log/mini-nuvem.log` e procure a linha `anonimo GET` que mostra o
+          download feito de fora enquanto o bucket estava aberto.
+        node: nuvem
+        run: "[ \"$(cat /nuvem/fotos-loja/.politica)\" = privado ] && grep -q 'anonimo GET /fotos-loja/catalogo.txt -> 200' /var/log/mini-nuvem.log"
+        expect: {}
+        failHint: O bucket ainda não voltou a ser privado, ou ninguém de fora baixou o catálogo enquanto ele estava aberto.
+        done: O bucket está fechado e o registro mostra quem baixou o quê enquanto ele esteve aberto. Numa empresa, é essa linha que decide se os clientes precisam ser avisados.

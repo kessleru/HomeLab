@@ -3,7 +3,7 @@ title: O nome do estoque ficou sem endereço
 level: avancado
 area: arquitetura
 minutes: 40
-learn: [nomes-dns, processos, config-gerada]
+learn: [nomes-dns, condicao-de-corrida, config-gerada]
 illustration: corrida
 inspiredBy:
   incident: AWS, queda do DynamoDB em us-east-1, 20 de outubro de 2025

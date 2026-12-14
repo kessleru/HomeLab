@@ -1,0 +1,171 @@
+id: balanceamento-de-carga
+title: Balanceador de carga e checagem de saúde
+area: arquitetura
+level: intermediario
+minutes: 15
+summary: Entender como um balanceador reparte os pedidos entre vários servidores e por que ele precisa saber quem está vivo para uma queda não virar erro para o cliente.
+requires: [http]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.48.1.0/24 }
+  nodes:
+    - id: cliente
+      label: Cliente
+      kind: pc
+      position: { x: 0, y: 70 }
+      interfaces: [{ network: rede, ip: 10.48.1.30 }]
+    - id: lb
+      label: Balanceador
+      kind: roteador
+      position: { x: 300, y: 70 }
+      interfaces: [{ network: rede, ip: 10.48.1.10 }]
+    - id: app-1
+      label: app-1
+      kind: servidor
+      position: { x: 600, y: 0 }
+      interfaces: [{ network: rede, ip: 10.48.1.11 }]
+    - id: app-2
+      label: app-2
+      kind: servidor
+      position: { x: 600, y: 140 }
+      interfaces: [{ network: rede, ip: 10.48.1.12 }]
+  setup:
+    - node: app-1
+      run: mkdir -p /www && echo '<p>servido por app-1</p>' > /www/index.html && echo ok > /www/saude
+    - node: app-1
+      detach: true
+      run: mini-web 80 /www
+    - node: app-2
+      run: mkdir -p /www && echo '<p>servido por app-2</p>' > /www/index.html && echo ok > /www/saude
+    - node: app-2
+      detach: true
+      run: mini-web 80 /www
+    - node: lb
+      run: printf 'SERVIDORES="10.48.1.11 10.48.1.12"\nCHECAGEM=nao\n' > /etc/mini-lb.conf
+    - node: lb
+      detach: true
+      run: mini-lb 80
+    - node: lb
+      detach: true
+      run: mini-lb-saude
+pages:
+  - title: Um endereço na frente de vários servidores
+    blocks:
+      - type: text
+        md: |
+          Um balanceador de carga é a máquina que recebe os pedidos dos clientes e reparte entre vários servidores
+          iguais. O cliente só conhece um endereço, o do balanceador, e não sabe quantos servidores existem atrás
+          dele. Pense no gerente de uma agência de banco que manda cada pessoa da fila para um caixa livre: quem
+          está na fila não escolhe o caixa, só espera ser chamado.
+
+          Isso resolve dois problemas de uma vez. Quando o acesso cresce, basta pôr mais um servidor atrás do
+          balanceador, sem mudar nada para o cliente. E quando um servidor cai, os outros podem continuar atendendo,
+          desde que o balanceador perceba a queda.
+      - type: scene
+        caption: O balanceador manda cada pedido para um servidor, em rodízio
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: cli, kind: usuario, label: Clientes, x: 90, y: 150, w: 120 }
+            - { id: lb, kind: switch, label: Balanceador, sub: 10.48.1.10, x: 300, y: 150, w: 160 }
+            - { id: a1, kind: servidor, label: app-1, sub: 10.48.1.11, x: 560, y: 70, w: 150 }
+            - { id: a2, kind: servidor, label: app-2, sub: 10.48.1.12, x: 560, y: 230, w: 150 }
+          links:
+            - { from: cli, to: lb }
+            - { from: lb, to: a1 }
+            - { from: lb, to: a2 }
+          steps:
+            - say: O primeiro pedido chega ao balanceador, que manda para o app-1.
+              packet: { path: [cli, lb, a1], label: GET / }
+            - say: O segundo vai para o app-2, e o terceiro volta para o app-1. Esse jeito de repartir se chama rodízio (round robin).
+              packet: { path: [cli, lb, a2], label: GET / }
+
+  - title: Rodízio sozinho não sabe quem caiu
+    blocks:
+      - type: text
+        md: |
+          No rodízio puro, o balanceador manda o pedido para o próximo da lista sem perguntar se ele está de pé.
+          Se o app-2 cair, metade dos pedidos vai para ele e volta com erro 502 (Bad Gateway), que é o jeito de o
+          balanceador dizer "o servidor de trás não respondeu".
+
+          A checagem de saúde resolve isso em quatro passos:
+
+          1. A cada poucos segundos, o balanceador pede um endereço leve a cada servidor, como `/saude`.
+          2. Quem não responde a tempo sai da lista de servidores saudáveis.
+          3. Os pedidos dos clientes só vão para quem está na lista.
+          4. Quando o servidor volta a responder, ele entra na lista de novo, sem ninguém mexer.
+      - type: scene
+        caption: Com a checagem, o servidor caído sai da roda
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: cli, kind: usuario, label: Clientes, x: 90, y: 150, w: 120 }
+            - { id: lb, kind: switch, label: Balanceador, x: 300, y: 150, w: 160 }
+            - { id: a1, kind: servidor, label: app-1, x: 560, y: 70, w: 150 }
+            - { id: a2, kind: servidor, label: app-2, x: 560, y: 230, w: 150 }
+          links:
+            - { from: cli, to: lb }
+            - { from: lb, to: a1 }
+            - { from: lb, to: a2 }
+          steps:
+            - say: O processo do site no app-2 morre. Sem checagem, o pedido da vez dele vai para lá e volta com 502.
+              set: [{ id: a2, sub: fora do ar, tone: erro }]
+              packet: { path: [cli, lb, a2], fail: true, label: GET / }
+              marks: [{ on: cli, text: 502 Bad Gateway, tone: erro }]
+            - say: Com a checagem ligada, o pedido a /saude no app-2 fica sem resposta, e ele sai da lista.
+              packet: { path: [lb, a2], fail: true, label: /saude }
+            - say: Daí em diante todo pedido vai para o app-1, e o cliente não vê erro nenhum.
+              packet: { path: [cli, lb, a1], label: GET / }
+              marks: [{ on: cli, text: 200 OK, tone: ok }]
+      - type: note
+        tone: na-pratica
+        md: |
+          Balanceadores de verdade (nginx, HAProxy, os da AWS) pedem algumas falhas seguidas antes de tirar um
+          servidor e algumas respostas boas antes de devolver. Sem isso, um servidor lento por um segundo entra e
+          sai da lista sem parar, e esse vai e vem (em inglês, flapping) atrapalha mais do que ajuda.
+
+  - title: Derrubar um servidor de propósito
+    blocks:
+      - type: text
+        md: |
+          Na máquina de treino tem um balanceador (o mini-lb) na frente de dois servidores. A configuração fica em
+          `/etc/mini-lb.conf`: `SERVIDORES` é a lista, e `CHECAGEM` diz se o balanceador consulta a checagem de
+          saúde, que já está rodando (o mini-lb-saude) e grava quem respondeu em `/var/lib/mini-lb/saudaveis`.
+          No cliente, o comando `carga` faz vários pedidos e conta os erros:
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: carga http://10.48.1.10/ 10
+          - out: "pedidos: 10  certos: 10  erros: 0  (0% de erro, 0 s)"
+      - type: try
+        id: derrubar-app2
+        task: |
+          No **app-2**, pare o site com `pkill -f '[m]ini-web'`. Os colchetes impedem que o pkill encontre a si
+          mesmo. Depois rode `carga http://10.48.1.10/ 10` no **cliente** e veja os erros aparecerem.
+        node: app-2
+        run: "! wget -qO- -T 1 http://127.0.0.1/saude"
+        expect: {}
+        failHint: O site do app-2 ainda responde. Rode `pkill -f '[m]ini-web'` no terminal do app-2.
+        done: O app-2 caiu, e com CHECAGEM=nao o balanceador continua mandando metade dos pedidos para ele.
+      - type: try
+        id: ligar-checagem
+        task: |
+          No **balanceador**, ligue a checagem com `sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf` e
+          espere uns 2 segundos. Rode a carga de novo no cliente: com o app-2 ainda caído, os erros somem.
+        node: lb
+        run: grep -q '^CHECAGEM=sim' /etc/mini-lb.conf && carga http://127.0.0.1/ 12
+        expect: {}
+        failHint: Ainda tem erro, ou a checagem continua desligada. Confira com `cat /etc/mini-lb.conf` e com `cat /var/lib/mini-lb/saudaveis`.
+        done: Todos os pedidos foram para o app-1. O servidor caído virou capacidade a menos, e não erro para o cliente.
+      - type: try
+        id: devolver-app2
+        task: |
+          No **app-2**, ligue o site de novo com `(mini-web 80 /www > /dev/null 2>&1 &)`. Em até 2 segundos ele
+          volta para `/var/lib/mini-lb/saudaveis`, e a carga volta a mostrar respostas dos dois servidores.
+        node: lb
+        run: grep -q '^CHECAGEM=sim' /etc/mini-lb.conf && grep -q 10.48.1.12 /var/lib/mini-lb/saudaveis
+        expect: {}
+        failHint: O app-2 ainda não está na lista de saudáveis. Confira se o site dele responde com `wget -qO- http://10.48.1.12/saude`.
+        done: O app-2 voltou para a roda sozinho, porque a checagem continua perguntando a cada 2 segundos.

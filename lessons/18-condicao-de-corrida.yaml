@@ -1,0 +1,124 @@
+id: condicao-de-corrida
+title: Condição de corrida
+area: arquitetura
+level: intermediario
+minutes: 12
+summary: Ver dois processos atrapalhando um ao outro ao mexer no mesmo arquivo, entender por que conferir e escrever precisam acontecer juntos e resolver com uma trava.
+requires: [processos]
+practice:
+  networks:
+    - { id: rede, label: Rede, subnet: 10.46.1.0/24 }
+  nodes:
+    - id: servidor
+      label: Servidor
+      kind: servidor
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: rede, ip: 10.46.1.10 }]
+  setup:
+    - node: servidor
+      run: |
+        cat > /usr/local/bin/soma-visita <<'EOF'
+        #!/bin/sh
+        # Soma 1 ao contador de visitas: lê o número, pensa um pouco e grava o número mais 1.
+        n=$(cat /tmp/visitas 2>/dev/null || echo 0)
+        sleep 0.01
+        echo $((n + 1)) > /tmp/visitas
+        EOF
+        chmod +x /usr/local/bin/soma-visita
+pages:
+  - title: Dois processos, um arquivo
+    blocks:
+      - type: text
+        md: |
+          Uma condição de corrida acontece quando o resultado depende de qual de dois processos chega primeiro. O
+          exemplo clássico é um contador: o programa lê o número, soma 1 e grava. Se só um processo faz isso, tudo
+          certo. Se dois fazem ao mesmo tempo, os dois podem ler o mesmo número antes de qualquer um gravar.
+
+          Com o contador em 41, o processo A lê 41, o processo B também lê 41, A grava 42 e B grava 42. Foram duas
+          visitas e o contador subiu uma. Nenhum dos dois fez nada errado sozinho, o problema está no intervalo
+          entre ler e gravar.
+      - type: scene
+        caption: Os dois leem 41 antes de qualquer um gravar
+        scene:
+          width: 680
+          height: 300
+          nodes:
+            - { id: a, kind: processo, label: Processo A, x: 120, y: 80, w: 150 }
+            - { id: b, kind: processo, label: Processo B, x: 120, y: 220, w: 150 }
+            - { id: f, kind: arquivo, label: /tmp/visitas, sub: "41", x: 520, y: 150, w: 170 }
+          links:
+            - { from: a, to: f }
+            - { from: b, to: f }
+          steps:
+            - say: O processo A lê o contador e vê 41.
+              packet: { path: [f, a], label: lê 41 }
+            - say: Antes de A gravar, o processo B também lê 41.
+              packet: { path: [f, b], label: lê 41 }
+            - say: A grava 42, e logo depois B grava 42 por cima. Duas visitas viraram uma.
+              packet: { path: [b, f], label: grava 42 }
+              set: [{ id: f, sub: "42 (devia ser 43)", tone: erro }]
+
+  - title: Conferir e escrever juntos
+    blocks:
+      - type: text
+        md: |
+          Esse tipo de erro tem nome em inglês, TOCTOU (time of check to time of use): o programa confere uma
+          coisa, e quando vai usar o que conferiu, o mundo já mudou. Na queda da AWS de outubro de 2025, um
+          aplicador de DNS conferiu que o plano dele era o mais novo, demorou para escrever, e quando escreveu já
+          existiam planos mais novos. O plano velho foi parar por cima do novo e o endereço do DynamoDB ficou vazio.
+
+          A saída é fazer conferir e escrever acontecerem como uma coisa só. Há dois jeitos comuns:
+
+          - **Trava (lock):** só um processo por vez entra no trecho que lê e grava. No Linux, o comando `flock`
+            faz isso com um arquivo de trava.
+          - **Escrita condicional:** a gravação só acontece se o valor ainda for o que foi lido. Bancos de dados e
+            serviços de nuvem têm isso pronto, com nomes como "compare and swap" ou "versão esperada".
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: flock /tmp/visitas.trava soma-visita
+      - type: text
+        md: |
+          O `flock` espera a trava ficar livre, segura a trava enquanto o comando roda e solta no fim. Dois
+          processos com `flock` no mesmo arquivo de trava nunca ficam ao mesmo tempo entre a leitura e a gravação.
+
+  - title: Ver a corrida e acabar com ela
+    blocks:
+      - type: text
+        md: |
+          O servidor de treino tem o `soma-visita`, que lê `/tmp/visitas`, espera um centésimo de segundo e grava o
+          número mais 1. Rodando dois laços de 200 ao mesmo tempo, o contador devia chegar a 400.
+      - type: try
+        id: perder-visitas
+        task: |
+          No **servidor**, zere o contador e rode dois laços ao mesmo tempo:
+
+          ```
+          echo 0 > /tmp/visitas
+          (for i in $(seq 200); do soma-visita; done) & (for i in $(seq 200); do soma-visita; done); wait
+          cat /tmp/visitas
+          ```
+
+          O `&` deixa o primeiro laço rodando em segundo plano enquanto o segundo começa, e o `wait` espera os
+          dois terminarem. O número final fica bem abaixo de 400.
+        node: servidor
+        run: n=$(cat /tmp/visitas 2>/dev/null) && [ -n "$n" ] && [ "$n" -gt 0 ] && [ "$n" -lt 400 ]
+        expect: {}
+        failHint: O contador não mostra visitas perdidas. Rode de novo os dois laços juntos, com o `&` entre eles.
+        done: Visitas sumiram, e o número muda a cada vez que você roda. É esse jeito aleatório que torna a condição de corrida difícil de achar.
+      - type: try
+        id: com-trava
+        task: |
+          Abra o script com `vi /usr/local/bin/soma-visita` e troque as três últimas linhas por uma só, que faz
+          tudo segurando a trava:
+
+          ```
+          flock /tmp/visitas.trava sh -c 'n=$(cat /tmp/visitas 2>/dev/null || echo 0); sleep 0.01; echo $((n + 1)) > /tmp/visitas'
+          ```
+
+          Zere o contador e rode os dois laços de novo. Agora o resultado é exatamente 400.
+        node: servidor
+        run: grep -q flock /usr/local/bin/soma-visita && [ "$(cat /tmp/visitas)" = 400 ]
+        expect: {}
+        failHint: O contador não chegou a 400, ou o script ainda não usa o flock. Confira com `cat /usr/local/bin/soma-visita` e rode os laços de novo depois de zerar.
+        done: Exatamente 400. Os laços ficaram um pouco mais lentos, porque um espera o outro, e esse é o preço de não perder visita.
