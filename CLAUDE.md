@@ -102,6 +102,13 @@ vazios e pedem para montar algo do zero.
   o balanceador e o "DNS interno" do caso corrida-no-dns são scripts sobre `nc`.
 - Captura de tráfego com Docker de verdade: `DOCKER_IT=1 HOMELAB_IT_CAPTURE_IMAGE=homelab-sim/node:1 npx vitest
   run apps/server/test/traffic.docker.test.ts`.
+- Desenho do caso: rede sem `position` vai para baixo das máquinas, no meio delas. Quando a rede fica acima de
+  uma máquina, o cabo sai por cima do cartão (`net-up`). `apps/web/src/lib/topology.test.ts` reprova cartão
+  encostado e cabo que atravessa outra máquina em todos os casos.
+- Terminal: fechar a janela manda SIGHUP para o shell e para o que roda na frente (`ShellSession.hangup`), como
+  um SSH que cai; o que a pessoa deixou em segundo plano com `( ... &)` continua. A captura de tráfego mata só o
+  próprio tcpdump (PID em `/tmp/.homelab-captura-N.pid`), nunca com `pkill`, porque o StrictMode do React abre e
+  fecha a sessão duas vezes em dev.
 - Check que precisa simular uma falha: os checks rodam em ordem, então um check pode derrubar algo e o seguinte
   conferir (veja balanceador-cego). Se o atalho deixa o lab num estado que a solução não desfaz, use
   `shortcutBreaksLab: true` no cenário.
