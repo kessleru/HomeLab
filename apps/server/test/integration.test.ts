@@ -261,6 +261,7 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
   disco: {
     "achar-culpado": [{ node: "servidor", run: "du -sh /dados/* > /tmp/tamanhos.txt" }],
     "limpar-cache": [{ node: "servidor", run: "rm /dados/cache/miniaturas-antigas.bin /dados/tmp/upload-123.part" }],
+    "liberar-fantasma": [{ node: "servidor", run: ": > /proc/$(pgrep -f '[a]pp-fotos' | head -n 1)/fd/3" }],
   },
   "saida-e-erros": {
     "script-que-avisa": [

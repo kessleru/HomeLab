@@ -2,7 +2,7 @@ id: disco
 title: Disco cheio e arquivos abertos
 area: linux
 level: iniciante
-minutes: 15
+minutes: 30
 summary: Medir espaço com df e du, achar o que está enchendo o disco e entender por que apagar um arquivo aberto não devolve espaço.
 requires: [terminal-e-arquivos, processos]
 practice:
@@ -22,26 +22,57 @@ practice:
         head -c 3000000 /dev/zero > /dados/fotos/album-casamento.zip
         head -c 9000000 /dev/zero > /dados/cache/miniaturas-antigas.bin
         head -c 500000 /dev/zero > /dados/tmp/upload-123.part
+        cat > /usr/local/bin/app-fotos <<'EOF'
+        #!/bin/sh
+        # O programa da loja de fotos: abre o log de depuração e fica com ele aberto enquanto roda.
+        exec 3>>/dados/tmp/app-debug.log
+        head -c 2000000 /dev/zero >&3
+        while true; do sleep 60; done
+        EOF
+        chmod +x /usr/local/bin/app-fotos
+    - node: servidor
+      detach: true
+      run: app-fotos
+    - node: servidor
+      run: sleep 1; rm -f /dados/tmp/app-debug.log
 pages:
   - title: Quanto espaço tem
     blocks:
       - type: text
         md: |
           O Linux junta vários discos e partições numa árvore só. Cada pedaço é **montado** numa pasta: o disco
-          principal em `/`, um disco de dados em `/dados`, e assim por diante. O `df -h` mostra cada pedaço montado,
-          quanto tem e quanto sobra (`-h` escreve em K, M e G).
+          principal em `/`, um disco de dados em `/dados`, e assim por diante. Montar é ligar um disco a uma pasta, e a
+          partir daí tudo que se grava dentro daquela pasta vai para aquele disco.
+
+          A máquina de treino desta lição é o servidor de uma loja de revelação de fotos, `10.46.1.10`. Ele tem um disco
+          de dados de 16 MB montado em `/dados` (no lab é um disco de mentira, guardado na memória, para encher rápido) e
+          roda o `app-fotos`, o programa da loja. Dentro de `/dados` estão as fotos dos clientes, um cache de miniaturas
+          antigas e um upload que ficou pela metade.
+
+          O comando `df` (de *disk free*, disco livre) mostra cada pedaço montado, o tamanho e quanto sobra. O `-h`
+          (*human*) escreve em K, M e G, e o caminho no fim limita a resposta ao disco daquela pasta:
       - type: terminal
         host: servidor
         lines:
           - cmd: df -h /dados
           - out: |
               Filesystem                Size      Used Available Use% Mounted on
-              tmpfs                    16.0M     12.0M      4.0M  75% /dados
+              tmpfs                    16.0M     13.8M      2.2M  86% /dados
+      - type: table
+        head: [Coluna, Valor, O que quer dizer]
+        rows:
+          - ["Filesystem", "`tmpfs`", "Que disco é. `tmpfs` é um disco na memória; num servidor de verdade aparece algo como `/dev/sda1` ou `/dev/nvme0n1p2`."]
+          - ["Size", "`16.0M`", "O tamanho total."]
+          - ["Used", "`13.8M`", "Quanto está ocupado."]
+          - ["Available", "`2.2M`", "Quanto ainda cabe."]
+          - ["Use%", "`86%`", "A porcentagem usada. É a coluna que os alertas olham."]
+          - ["Mounted on", "`/dados`", "A pasta onde esse disco está montado."]
       - type: text
         md: |
-          `df` responde **quanto** está usado em cada disco. Para saber **o quê** está ocupando, o comando é outro:
-          `du` soma o tamanho das pastas. `du -sh /dados/*` mostra uma linha por item (`-s` soma em vez de listar tudo
-          dentro, `-h` deixa legível). Rodando de pasta em pasta, você acha o culpado em poucos passos.
+          `df` responde **quanto** está usado em cada disco. Para saber **o quê** está ocupando, o comando é outro: o `du`
+          (de *disk usage*, uso do disco) soma o tamanho das pastas. `du -sh /dados/*` mostra uma linha por item: o `-s`
+          (*summarize*) dá só o total de cada um em vez de listar tudo que tem dentro, e o `-h` deixa legível. O `*` não é
+          do du: é o shell que troca o `/dados/*` pela lista de tudo que existe em `/dados` antes de rodar o comando.
       - type: terminal
         host: servidor
         lines:
@@ -49,15 +80,28 @@ pages:
           - out: |
               8.6M	/dados/cache
               2.9M	/dados/fotos
-              488.0K	/dados/tmp
+              492.0K	/dados/tmp
+          - cmd: du -sh /dados/* | sort -h
+          - out: |
+              492.0K	/dados/tmp
+              2.9M	/dados/fotos
+              8.6M	/dados/cache
           - cmd: du -sh /dados/cache/*
           - out: "8.6M	/dados/cache/miniaturas-antigas.bin"
+      - type: text
+        md: |
+          O `sort -h` ordena as linhas entendendo K, M e G (`-h` aqui é *human-numeric*), e o maior fica embaixo. Rodando
+          o du de pasta em pasta, você acha o culpado em poucos passos: o cache tem um arquivo só, de 8,6 MB.
+
+          Repare numa conta que não fecha: as três pastas somam uns 12 MB, mas o `df` disse 13,8 MB usados. Guarde essa
+          diferença, porque ela é o assunto da próxima página.
       - type: note
         tone: na-pratica
         md: |
           Disco cheio derruba coisas de jeitos estranhos: banco de dados que para de aceitar escrita, login que falha,
-          log que some. Quase todo time tem um alerta para disco acima de 80%, justamente para agir antes do
-          "No space left on device".
+          log que some. Quando enche, todo programa que tenta gravar recebe o mesmo erro, como este de um `cp` na máquina
+          de treino: `cp: write error: No space left on device` (sem espaço no dispositivo). Quase todo time tem um alerta
+          para disco acima de 80%, justamente para agir antes disso.
 
   - title: Apagar nem sempre devolve espaço
     blocks:
@@ -68,17 +112,18 @@ pages:
           escrever continua usando mesmo depois que o nome sumiu.
 
           É por isso que apagar o log gigante de um programa que ainda está rodando não resolve: o `ls` não mostra mais
-          o arquivo, o `df` continua em 100%, e o programa segue escrevendo num arquivo que você nem consegue achar.
+          o arquivo, o `df` continua alto, e o programa segue escrevendo num arquivo que você nem consegue achar. O
+          `du` soma só o que tem nome, e é daí que vem a diferença entre o `du` e o `df` da página anterior.
       - type: scene
         caption: O arquivo some da pasta e continua ocupando o disco
         scene:
           width: 680
           height: 300
           nodes:
-            - { id: proc, kind: processo, label: app, sub: escrevendo, x: 110, y: 150, w: 130 }
-            - { id: nome, kind: pasta, label: /var/log/app, sub: debug.log, x: 340, y: 80, w: 170 }
-            - { id: dados, kind: disco, label: Dados do arquivo, sub: 14 MB, x: 340, y: 220, w: 176 }
-            - { id: df, kind: caixa, label: df, sub: 100%, x: 570, y: 220, w: 110 }
+            - { id: proc, kind: processo, label: app-fotos, sub: escrevendo, x: 110, y: 150, w: 140 }
+            - { id: nome, kind: pasta, label: /dados/tmp, sub: app-debug.log, x: 340, y: 80, w: 176 }
+            - { id: dados, kind: disco, label: Dados do arquivo, sub: 2 MB, x: 340, y: 220, w: 176 }
+            - { id: df, kind: caixa, label: df, sub: 30%, x: 570, y: 220, w: 110 }
           links:
             - { from: proc, to: dados }
             - { from: nome, to: dados }
@@ -86,45 +131,85 @@ pages:
           steps:
             - say: O nome na pasta e o processo apontam para os mesmos dados no disco.
               packet: { path: [proc, dados], label: escreve }
-            - say: "O `rm debug.log` apaga o nome, e a pasta parece vazia."
+            - say: "Alguém roda `rm /dados/tmp/app-debug.log`, e a pasta parece limpa."
               hide: [nome]
-            - say: Mas o processo continua com o arquivo aberto e escrevendo. Os dados continuam lá, e o df continua em 100%.
+            - say: Mas o processo continua com o arquivo aberto. Os dados continuam lá, e o df conta esses 2 MB que o du não acha.
               packet: { path: [proc, dados], label: escreve }
-              marks: [{ on: df, text: ainda 100%, tone: erro }]
-            - say: Só quando o processo fecha o arquivo (ou termina) o espaço é devolvido.
-              hide: [proc]
-              set: [{ id: dados, sub: liberado, tone: ok }, { id: df, sub: 12% }]
+              marks: [{ on: df, text: du diz 18%, tone: erro }]
+            - say: Só quando o processo fecha o arquivo, termina, ou o arquivo é cortado para zero, o espaço volta.
+              set: [{ id: dados, sub: 0 bytes, tone: ok }, { id: df, sub: 18% }]
       - type: text
         md: |
-          Dá para ver esses arquivos fantasmas: `ls -l /proc/PID/fd` lista os arquivos abertos por um processo, e os
-          apagados aparecem com `(deleted)` no fim. Em máquinas com o `lsof` instalado, `lsof +L1` lista todos de uma vez.
+          Dá para ver esses arquivos fantasmas. Dentro de `/proc` existe uma pasta para cada processo, com o número do
+          PID, e dentro dela a pasta `fd` (de *file descriptor*) lista os arquivos que ele tem abertos, um por número.
+          Na máquina de treino de onde esta saída foi copiada, o app-fotos era o PID 47 (na sua o número pode ser outro,
+          e o `pgrep -f '[a]pp-fotos'` diz qual é):
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: ls -l /proc/47/fd
+          - out: |
+              total 0
+              lr-x------    1 root     root            64 Dec 15 00:22 0 -> /dev/null
+              l-wx------    1 root     root            64 Dec 15 00:22 1 -> pipe:[55342]
+              lr-x------    1 root     root            64 Dec 15 00:22 10 -> /usr/local/bin/app-fotos
+              l-wx------    1 root     root            64 Dec 15 00:22 2 -> pipe:[55343]
+              l-wx------    1 root     root            64 Dec 15 00:22 3 -> /dados/tmp/app-debug.log (deleted)
+      - type: text
+        md: |
+          Cada linha é um atalho (o `l` no começo) com um número que aponta para um arquivo. Os números 0, 1 e 2 todo
+          processo tem: a entrada, a saída e a saída de erro, os mesmos canais do `2>` e do `2>&1`. O número 3 é o log, e o
+          `(deleted)` no fim diz que o nome foi apagado mas o arquivo continua aberto. Em máquinas com o `lsof` instalado,
+          `lsof +L1` lista todos os arquivos assim de uma vez.
 
-          O jeito seguro de esvaziar um log em uso é cortar o arquivo para tamanho zero em vez de apagar:
-          `truncate -s 0 arquivo` (ou `: > arquivo`). O nome continua, o processo continua escrevendo no mesmo arquivo,
-          e o espaço volta na hora.
+          Há três jeitos de devolver o espaço: reiniciar o programa (ele fecha o arquivo), terminar o processo, ou
+          cortar o arquivo para tamanho zero pelo atalho, com `: > /proc/47/fd/3`. O `:` é um comando que não faz nada, e
+          o `>` com nada antes grava "nada" por cima do arquivo, que fica com zero bytes.
+      - type: note
+        tone: dica
+        md: |
+          Para esvaziar um log em uso, corte em vez de apagar: `truncate -s 0 arquivo` (o `-s 0` define o tamanho em
+          zero) ou `: > arquivo`. O nome continua, o programa continua escrevendo no mesmo arquivo, e o espaço volta na hora.
 
   - title: Libere espaço no servidor de fotos
     blocks:
       - type: text
         md: |
-          O disco `/dados` da máquina de treino tem 16 MB e está em 75%. As fotos dos clientes ficam, o resto pode sair.
+          O disco `/dados` da máquina de treino tem 16 MB e está em 86%. As fotos dos clientes ficam; o resto pode sair.
       - type: try
         id: achar-culpado
         task: |
           Descubra qual pasta ocupa mais espaço em `/dados` e salve a resposta para a conferência:
-          `du -sh /dados/* > /tmp/tamanhos.txt`. Abra o arquivo e veja qual é a maior.
+          `du -sh /dados/* > /tmp/tamanhos.txt`. Abra o arquivo com `cat /tmp/tamanhos.txt` e veja qual é a maior.
         node: servidor
         run: grep -q '/dados/cache' /tmp/tamanhos.txt && grep -q '/dados/fotos' /tmp/tamanhos.txt
         expect: {}
-        failHint: Não achei /tmp/tamanhos.txt com as pastas de /dados.
+        failHint: Não achei /tmp/tamanhos.txt com as pastas de /dados. Rode o du com o > no terminal do servidor de fotos.
         done: O cache de miniaturas antigas ocupa quase três vezes as fotos. O cache pode ser apagado porque se recria sozinho, mas foto de cliente não volta.
       - type: try
         id: limpar-cache
         task: |
-          Apague o cache antigo e o upload incompleto, deixando as fotos: `rm /dados/cache/miniaturas-antigas.bin /dados/tmp/upload-123.part`.
-          Confira com `df -h /dados`.
+          Apague o cache antigo e o upload incompleto, deixando as fotos:
+          `rm /dados/cache/miniaturas-antigas.bin /dados/tmp/upload-123.part` (o rm aceita vários arquivos de uma vez).
+          Confira com `df -h /dados`: o uso cai para 30%. Agora compare com `du -sh /dados`, que mostra só 2.9M,
+          uns 18% do disco.
         node: servidor
-        run: test -f /dados/fotos/album-casamento.zip && test "$(df /dados | awk 'NR==2 {print $5}' | tr -d %)" -lt 30
+        run: test -f /dados/fotos/album-casamento.zip && test ! -e /dados/cache/miniaturas-antigas.bin && test ! -e /dados/tmp/upload-123.part
         expect: {}
-        failHint: O /dados ainda está acima de 30%, ou as fotos sumiram. As fotos precisam ficar.
-        done: De 75% para perto de 20%, sem tocar nas fotos. Nenhum processo estava com esses arquivos abertos, então o rm bastou.
+        failHint: O cache ou o upload ainda existem, ou as fotos sumiram. As fotos precisam ficar.
+        done: O df caiu de 86% para 30%, mas o du diz que só 2,9 MB têm nome. Os 2 MB que faltam são o arquivo fantasma da página anterior.
+      - type: try
+        id: liberar-fantasma
+        task: |
+          Ache o arquivo apagado que continua ocupando espaço e devolva o espaço sem parar o programa da loja:
+
+          1. Ache o PID do app-fotos: `pgrep -f '[a]pp-fotos'`.
+          2. Liste os arquivos abertos dele: `ls -l /proc/PID/fd`, trocando PID pelo número.
+          3. Corte o arquivo marcado com `(deleted)` pelo número dele: `: > /proc/PID/fd/3`.
+
+          Confira com `df -h /dados`: o uso cai de 30% para 18%, e agora bate com o `du`.
+        node: servidor
+        run: test "$(df /dados | awk 'NR==2 {print $5}' | tr -d %)" -lt 25 && pgrep -f '[a]pp-fotos' > /dev/null
+        expect: {}
+        failHint: O /dados ainda está acima de 25%, ou o app-fotos parou. Confira o número do PID e o número do arquivo com ls -l /proc/PID/fd.
+        done: O arquivo continua aberto pelo app-fotos, mas com zero bytes, e o df voltou a bater com o du. O programa nem percebeu.
