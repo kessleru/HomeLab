@@ -2,7 +2,7 @@ id: config-gerada
 title: Configuração gerada por outro sistema
 area: deploy
 level: intermediario
-minutes: 15
+minutes: 25
 summary: Entender por que um arquivo gerado automaticamente pode derrubar quem o lê, e como validar antes de publicar e manter a última versão boa.
 requires: [processos]
 practice:
@@ -59,9 +59,12 @@ pages:
               set: [{ id: proxy, tone: erro }]
       - type: text
         md: |
-          Foi exatamente essa cadeia que derrubou boa parte da Cloudflare em 18 de novembro de 2025, com um detalhe
-          que confundiu todo mundo: o arquivo era refeito a cada poucos minutos, e só parte do banco gerava a versão
-          errada. A falha ia e voltava, e o time chegou a suspeitar de ataque.
+          Foi exatamente essa cadeia que derrubou boa parte da Cloudflare em 18 de novembro de 2025. Uma mudança de
+          permissão no banco fez a consulta devolver linhas repetidas, o arquivo de configuração do sistema anti-robô
+          dobrou de tamanho e passou do limite de 200 itens que o proxy aceitava. O detalhe que confundiu todo mundo: o
+          arquivo era refeito a cada 5 minutos, e só a parte do banco que já tinha recebido a mudança gerava a versão
+          errada. A falha ia e voltava, e o time chegou a suspeitar de ataque. O relato completo está no
+          [blog da Cloudflare](https://blog.cloudflare.com/18-november-2025-outage/).
 
   - title: Tratar o arquivo como entrada de usuário
     blocks:
@@ -73,6 +76,10 @@ pages:
           - **Quem gera valida antes de publicar.** O gerador confere se o tamanho está dentro do esperado, se não tem linha repetida e se o formato está certo. Quando alguma coisa falha, ele não publica e avisa alguém.
           - **Quem lê guarda a última versão boa.** Se o arquivo novo é inválido, o programa continua com o anterior e
             registra o erro, em vez de parar.
+
+          A máquina de treino desta lição é o servidor da vitrine de uma loja, `10.48.1.10`. O arquivo que a vitrine lê
+          está em `/etc/vitrine/destaques.conf`, com um destaque por linha. O gerador acabou de produzir uma versão nova
+          em `/tmp/destaques-novo.conf`, e ela veio com o mesmo defeito da Cloudflare. Antes de publicar, a gente confere:
       - type: terminal
         host: servidor
         lines:
@@ -88,13 +95,19 @@ pages:
               frete-gratis
       - type: text
         md: |
-          O `wc -l` conta linhas. O `sort | uniq -d` ordena e mostra só as linhas que aparecem mais de uma vez: um jeito
-          rápido de achar dado duplicado. O arquivo novo tem 7 linhas, mas só 3 destaques diferentes.
+          O `wc -l` conta as linhas de cada arquivo e, com mais de um arquivo, acrescenta a linha `total`. O atual tem 3
+          linhas e o novo tem 7.
+
+          O `uniq` (de *unique*) junta linhas iguais que estão **uma embaixo da outra**, e o `-d` (*duplicated*) mostra só
+          as que se repetem. Como ele só compara vizinhas, o `sort` vem antes para pôr as iguais lado a lado, e o `|`
+          liga os dois. A resposta lista os três destaques que aparecem mais de uma vez: o arquivo novo tem 7 linhas,
+          mas só 3 destaques diferentes.
       - type: try
         id: publicar-com-validacao
         task: |
-          Escreva um publicador que só troca o arquivo se o novo não tiver linha repetida. Crie
-          `/usr/local/bin/publica-destaques` com estas linhas e dê permissão de execução com `chmod +x`:
+          Escreva um publicador que só troca o arquivo se o novo não tiver linha repetida. Crie o arquivo com
+          `nano /usr/local/bin/publica-destaques`, escreva as linhas abaixo, grave com Ctrl+O e saia com Ctrl+X. Depois
+          dê permissão de execução: `chmod +x /usr/local/bin/publica-destaques` (o `+x` liga o `x` para todos).
 
           ```
           #!/bin/sh
@@ -106,7 +119,12 @@ pages:
           cp "$novo" /etc/vitrine/destaques.conf
           ```
 
-          Teste com o arquivo ruim: `publica-destaques /tmp/destaques-novo.conf; echo $?`.
+          Linha por linha: `$1` é o primeiro argumento que o script recebeu (o caminho do arquivo novo) e vai para a
+          variável `novo`. O `[ -n "..." ]` testa se o texto não está vazio (`-n` de *non-zero*): se o `sort | uniq -d`
+          achou alguma repetida, a resposta não é vazia, o script avisa e sai com 1. Se passou, o `cp` publica.
+
+          Teste com o arquivo ruim: `publica-destaques /tmp/destaques-novo.conf; echo $?`. Deve aparecer a linha de
+          ERRO e o código 1, e `cat /etc/vitrine/destaques.conf` continua com as 3 linhas de antes.
         node: servidor
         run: |
           cp /etc/vitrine/destaques.conf /tmp/antes.conf
