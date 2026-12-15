@@ -1,0 +1,46 @@
+id: "quem-abre-o-fechamento"
+title: "Quem abre o fechamento"
+theme: "permissoes"
+level: 1
+commands: ["ls -l", "/etc/group", "id"]
+host: "papelaria"
+story: |-
+  Na Papelaria Central, o arquivo `/srv/papelaria/fechamento.txt` tem o caixa do dia. Além do root, só uma
+  pessoa da loja consegue ler esse arquivo. Quem é?
+hints:
+  - |-
+    No `ls -l`, a quarta coluna é o grupo do arquivo e o segundo trio de letras (`r--`) é o que o grupo pode fazer.
+  - |-
+    O arquivo `/etc/group` tem uma linha por grupo. O último campo lista os membros, separados por vírgula.
+  - |-
+    `grep nome-do-grupo /etc/group`, ou `getent group nome-do-grupo`.
+setup:
+  - run: |-
+      addgroup caixa
+      addgroup vendas
+      for u in marta joao pedro; do adduser -D -s /bin/sh $u; done
+      addgroup marta caixa
+      addgroup joao vendas
+      addgroup pedro vendas
+      mkdir -p /srv/papelaria
+      printf 'dinheiro: 1.240,00\ncartão: 3.870,50\n' > /srv/papelaria/fechamento.txt
+      chgrp caixa /srv/papelaria/fechamento.txt
+      chmod 640 /srv/papelaria/fechamento.txt
+      printf 'canetas, cadernos, mochilas\n' > /srv/papelaria/estoque.txt
+goal:
+  type: "resposta"
+  label: "Nome de usuário"
+  run: "getent group caixa | cut -d: -f4"
+solution:
+  - cmd: "ls -l /srv/papelaria"
+    what: |-
+      `-rw-r----- 1 root caixa ... fechamento.txt`: o dono (root) lê e escreve, o grupo `caixa` só lê, os outros nada.
+  - cmd: "grep caixa /etc/group"
+    what: |-
+      `caixa:x:1000:marta`: os campos são nome, senha (o `x`), número do grupo e membros. A única do grupo é a `marta`.
+  - cmd: "id marta"
+    what: |-
+      Confere pelo outro lado: a lista de grupos dela tem o `caixa`.
+takeaway: |-
+  Permissão de grupo só faz sentido junto com a lista de membros. Antes de dar `640` com um grupo, olhe quem está
+  nele com `getent group`: às vezes o grupo tem gente que nem trabalha mais ali.

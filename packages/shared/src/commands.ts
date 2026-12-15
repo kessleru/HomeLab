@@ -71,7 +71,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
     "example": {
       "cmd": "ls -l /etc/hostname",
-      "out": "-rw-r--r--    1 root     root             9 Dec 15 01:40 /etc/hostname"
+      "out": "-rw-r--r--    1 root     root             9 Dec 15 02:08 /etc/hostname"
     },
     "note": "Na saída do `-l`, o primeiro caractere diz o tipo: `-` arquivo, `d` pasta, `l` link."
   },
@@ -212,7 +212,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     "what": "Diz ao comando que as opções acabaram: o que vem depois é nome de arquivo, mesmo começando com `-`.",
     "example": {
       "cmd": "cd /tmp && touch -- -teste && ls -l -- -teste",
-      "out": "-rw-rw-rw-    1 root     root             0 Dec 15 01:40 -teste"
+      "out": "-rw-rw-rw-    1 root     root             0 Dec 15 02:08 -teste"
     },
     "note": "Outro jeito é escrever o caminho: `cat ./-teste`. Nome com espaço pede aspas: `cat 'nota fiscal.txt'`."
   },
@@ -590,13 +590,21 @@ export const COMMAND_DOCS: CommandDoc[] = [
         "dono lê e escreve, o resto só lê"
       ],
       [
+        "770",
+        "dono e grupo fazem tudo (4+2+1), os outros nada; numa pasta, o 1 é o direito de entrar"
+      ],
+      [
         "+x",
         "liga a permissão de executar para todos"
+      ],
+      [
+        "g-w",
+        "tira só a escrita do grupo (`u` dono, `g` grupo, `o` outros)"
       ]
     ],
     "example": {
       "cmd": "touch /tmp/senha.env && chmod 600 /tmp/senha.env && ls -l /tmp/senha.env",
-      "out": "-rw-------    1 root     root             0 Dec 15 01:40 /tmp/senha.env"
+      "out": "-rw-------    1 root     root             0 Dec 15 02:08 /tmp/senha.env"
     }
   },
   {
@@ -614,13 +622,20 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
     "example": {
       "cmd": "touch /tmp/relatorio.txt && chown nobody /tmp/relatorio.txt && ls -l /tmp/relatorio.txt",
-      "out": "-rw-rw-rw-    1 nobody   root             0 Dec 15 01:40 /tmp/relatorio.txt"
+      "out": "-rw-rw-rw-    1 nobody   root             0 Dec 15 02:08 /tmp/relatorio.txt"
     }
   },
   {
     "key": "su",
-    "what": "Roda como outro usuário. Serve para ver o que ele consegue fazer.",
+    "what": "Roda como outro usuário. Serve para ver o que ele consegue fazer. Para voltar a ser quem era, `exit`.",
+    "aliases": [
+      "su -"
+    ],
     "flags": [
+      [
+        "-",
+        "faz o login completo: entra na pasta da pessoa e carrega o ambiente dela"
+      ],
       [
         "-c 'comando'",
         "roda só esse comando e volta"
@@ -643,9 +658,93 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
     "example": {
       "cmd": "cp /bin/busybox /tmp/prog && chmod 4755 /tmp/prog && ls -l /tmp/prog",
-      "out": "-rwsr-xr-x    1 root     root        808712 Dec 15 01:40 /tmp/prog"
+      "out": "-rwsr-xr-x    1 root     root        808712 Dec 15 02:08 /tmp/prog"
     },
     "note": "Um script SUID do root que qualquer um pode editar é uma porta para virar root."
+  },
+  {
+    "key": "id",
+    "what": "Mostra quem você é: o número e o nome do usuário (uid), o grupo principal (gid) e todos os grupos em que você está. Com um nome depois, mostra os de outra pessoa.",
+    "flags": [
+      [
+        "-Gn",
+        "só os nomes dos grupos, numa linha"
+      ]
+    ],
+    "example": {
+      "cmd": "id && id -Gn nobody",
+      "out": "uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)\nnobody"
+    }
+  },
+  {
+    "key": "groups",
+    "what": "Mostra só os nomes dos grupos em que você está (ou em que outra pessoa está, com o nome depois).",
+    "example": {
+      "cmd": "groups root",
+      "out": "root bin daemon sys adm disk wheel floppy dialout tape video"
+    }
+  },
+  {
+    "key": "addgroup",
+    "what": "No Alpine (BusyBox), cria um grupo, ou põe um usuário num grupo que já existe.",
+    "flags": [
+      [
+        "addgroup equipe",
+        "com um nome, cria o grupo"
+      ],
+      [
+        "addgroup ana equipe",
+        "com dois, põe a usuária `ana` no grupo `equipe`"
+      ]
+    ],
+    "example": {
+      "cmd": "addgroup equipe && addgroup bin equipe && getent group equipe",
+      "out": "equipe:x:1000:bin"
+    },
+    "note": "No Ubuntu e no Mint os nomes são outros: `groupadd equipe` cria e `usermod -aG equipe ana` põe no grupo (sem o `-a`, ela sai de todos os outros). A pessoa precisa entrar de novo para o grupo novo valer."
+  },
+  {
+    "key": "delgroup",
+    "what": "No Alpine (BusyBox), apaga um grupo, ou tira um usuário de um grupo.",
+    "flags": [
+      [
+        "delgroup ana equipe",
+        "com dois nomes, tira a `ana` do grupo e mantém a conta"
+      ],
+      [
+        "delgroup equipe",
+        "com um nome, apaga o grupo inteiro"
+      ]
+    ],
+    "example": {
+      "cmd": "addgroup equipe2 && addgroup nobody equipe2 && id -Gn nobody && delgroup nobody equipe2 && id -Gn nobody",
+      "out": "nobody equipe2\nnobody"
+    },
+    "note": "No Ubuntu e no Mint: `gpasswd -d ana equipe` tira do grupo e `groupdel equipe` apaga. `deluser ana` apaga a conta, que é outra coisa."
+  },
+  {
+    "key": "chgrp",
+    "what": "Muda o grupo de um arquivo ou pasta. O dono continua o mesmo.",
+    "flags": [
+      [
+        "-R",
+        "vale para tudo dentro da pasta também"
+      ]
+    ],
+    "example": {
+      "cmd": "addgroup obras && mkdir /tmp/obras && chgrp obras /tmp/obras && ls -ld /tmp/obras",
+      "out": "drwxrwxrwx    2 root     obras         4096 Dec 15 02:08 /tmp/obras"
+    },
+    "note": "O `chown dono:grupo` faz as duas coisas de uma vez."
+  },
+  {
+    "key": "/etc/group",
+    "what": "A lista de grupos, um por linha: nome, `x`, número do grupo e os membros separados por vírgula.",
+    "example": {
+      "cmd": "grep wheel /etc/group",
+      "out": "wheel:x:10:root"
+    },
+    "note": "O grupo principal de cada pessoa aparece no `/etc/passwd`, não aqui; por isso um grupo pode parecer vazio e ter gente."
   },
   {
     "key": "/etc/passwd",
@@ -748,7 +847,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
     "example": {
       "cmd": "exec 3< /etc/hostname && ls -l /proc/$$/fd | grep hostname",
-      "out": "lr-x------    1 root     root            64 Dec 15 01:40 3 -> /etc/hostname"
+      "out": "lr-x------    1 root     root            64 Dec 15 02:08 3 -> /etc/hostname"
     },
     "note": "`$$` é o PID do próprio shell, e o `exec 3<` abriu um arquivo nele. Um arquivo apagado que ainda está aberto aparece com `(deleted)`, e dá para ler pelo link."
   },
@@ -833,7 +932,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
     "example": {
       "cmd": "netstat -tln 2>/dev/null",
-      "out": "Active Internet connections (only servers)\nProto Recv-Q Send-Q Local Address           Foreign Address         State       \ntcp        0      0 127.0.0.11:41631        0.0.0.0:*               LISTEN      "
+      "out": "Active Internet connections (only servers)\nProto Recv-Q Send-Q Local Address           Foreign Address         State       \ntcp        0      0 127.0.0.11:42573        0.0.0.0:*               LISTEN      "
     },
     "note": "`0.0.0.0` quer dizer que a porta aceita conexão de qualquer rede; `127.0.0.1`, só da própria máquina."
   },
@@ -877,6 +976,10 @@ export const COMMAND_DOCS: CommandDoc[] = [
       [
         "passwd usuário",
         "a linha desse usuário"
+      ],
+      [
+        "group grupo",
+        "a linha do grupo, com os membros no fim"
       ]
     ],
     "example": {

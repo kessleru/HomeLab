@@ -1,0 +1,45 @@
+id: "o-script-que-o-grupo-edita"
+title: "O script que o grupo edita"
+theme: "permissoes"
+level: 3
+commands: ["find -perm", "ls -l", "getent group", "chmod g-w"]
+host: "operacao"
+story: |-
+  Todo dia às 3h o root da Transportadora Veloz roda os scripts de `/usr/local/bin/noturno`. Quem consegue mudar um
+  desses arquivos consegue fazer o root rodar o que quiser. Um deles pode ser editado por quem não é root. Ache o arquivo e
+  corrija a permissão sem apagar o script e sem tirar ninguém de grupo nenhum.
+hints:
+  - |-
+    No `ls -l`, procure um `w` fora do primeiro trio de letras.
+  - |-
+    `find /usr/local/bin/noturno -perm -020` acha arquivos em que o grupo pode escrever (o 2 do meio).
+  - |-
+    `chmod g-w arquivo` tira só o direito de escrever do grupo e deixa o resto como está.
+setup:
+  - run: |-
+      addgroup operacao
+      for u in gabi ze; do adduser -D -s /bin/sh $u; addgroup $u operacao; done
+      mkdir -p /usr/local/bin/noturno
+      for s in limpa-logs backup-banco gira-relatorios; do printf '#!/bin/sh\necho %s\n' $s > /usr/local/bin/noturno/$s; chmod 755 /usr/local/bin/noturno/$s; done
+      chgrp operacao /usr/local/bin/noturno/backup-banco
+      chmod 775 /usr/local/bin/noturno/backup-banco
+      chgrp operacao /usr/local/bin/noturno/gira-relatorios
+goal:
+  type: "estado"
+  run: |-
+    cd /usr/local/bin/noturno && [ -x backup-banco ] && [ -x limpa-logs ] && [ -x gira-relatorios ] && [ -z "$(find . -type f \( -perm -020 -o -perm -002 -o ! -user root \))" ] && id -Gn ze | tr ' ' '\n' | grep -qx operacao && id -Gn gabi | tr ' ' '\n' | grep -qx operacao
+  failHint: |-
+    Algum script de /usr/local/bin/noturno ainda pode ser alterado por quem não é root, sumiu ou perdeu o `x`. Confira com `ls -l /usr/local/bin/noturno`.
+solution:
+  - cmd: "ls -l /usr/local/bin/noturno"
+    what: |-
+      O `backup-banco` está `-rwxrwxr-x root operacao`: o grupo `operacao` pode escrever nele. O `gira-relatorios` também é do grupo, mas é `r-x`, só lê e roda.
+  - cmd: "getent group operacao"
+    what: |-
+      `operacao:x:1000:gabi,ze`: a Gabi e o Zé conseguem editar um script que roda como root.
+  - cmd: "chmod g-w /usr/local/bin/noturno/backup-banco"
+    what: |-
+      Tira o `w` do grupo. Fica `-rwxr-xr-x`: o grupo ainda roda o script, mas não muda.
+takeaway: |-
+  Script que o root roda (pelo cron, pelo systemd) precisa ser do root e só ele pode escrever. Na auditoria,
+  `find pasta -perm -020` acha escrita do grupo e `-perm -002` acha escrita de qualquer um.

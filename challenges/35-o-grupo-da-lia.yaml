@@ -1,0 +1,44 @@
+id: "o-grupo-da-lia"
+title: "O grupo da Lia"
+theme: "permissoes"
+level: 1
+commands: ["su -", "id", "groups"]
+host: "laboratorio"
+story: |-
+  A Lia é técnica do laboratório do Colégio Horizonte. No servidor, cada pasta de `/srv` pertence a um grupo, e só
+  quem está no grupo entra nela. Entre como a Lia, descubra em qual grupo ela está além do dela mesmo e leia a flag que
+  está na pasta desse grupo.
+hints:
+  - |-
+    `su - lia` troca para a usuária lia. Para voltar a ser root, `exit`.
+  - |-
+    `id` mostra quem você é e os grupos em que está. `groups` mostra só os nomes dos grupos.
+  - |-
+    Todo usuário tem um grupo com o próprio nome. O outro grupo da lista é o nome da pasta em `/srv`.
+setup:
+  - run: |-
+      for g in laboratorio-quimica laboratorio-fisica secretaria; do addgroup $g; mkdir -p /srv/$g; chgrp $g /srv/$g; chmod 770 /srv/$g; done
+      adduser -D -s /bin/sh lia
+      addgroup lia laboratorio-quimica
+      printf 'reagentes conferidos em 14/12\nflag do armário: {{FLAG}}\n' > /srv/laboratorio-quimica/inventario.txt
+      chgrp laboratorio-quimica /srv/laboratorio-quimica/inventario.txt
+      chmod 640 /srv/laboratorio-quimica/inventario.txt
+      printf 'notas do 2º bimestre\n' > /srv/secretaria/notas.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "su - lia"
+    what: |-
+      Agora o prompt mostra a Lia. O `-` faz o login completo, como se ela tivesse entrado na máquina.
+  - cmd: "id"
+    what: |-
+      `uid=1000(lia) gid=1000(lia) groups=1000(lia),1001(laboratorio-quimica)`: além do grupo `lia`, ela está no `laboratorio-quimica`.
+  - cmd: "cat /srv/laboratorio-quimica/inventario.txt"
+    what: |-
+      A pasta é do grupo dela, então ela entra e lê. Tente `ls /srv/secretaria`: dá `Permission denied`.
+solve:
+  - |-
+    su lia -s /bin/sh -c 'cat /srv/laboratorio-quimica/inventario.txt'
+takeaway: |-
+  O root lê tudo, então ele não serve para testar acesso. Para saber o que uma pessoa consegue ver, entre como ela
+  (`su - nome`) ou rode `id nome` e compare os grupos com a quarta coluna do `ls -l`.

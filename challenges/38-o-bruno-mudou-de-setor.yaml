@@ -1,0 +1,46 @@
+id: "o-bruno-mudou-de-setor"
+title: "O Bruno mudou de setor"
+theme: "permissoes"
+level: 2
+commands: ["id", "delgroup", "addgroup"]
+host: "atendimento"
+story: |-
+  O Bruno saiu do suporte da Telefônica Pontal e foi para o comercial. Ele ainda está no grupo `suporte`, que
+  abre os chamados dos clientes. Tire o Bruno do `suporte` e ponha no `comercial`, sem apagar a conta dele e sem mexer na
+  Débora, que continua no suporte.
+hints:
+  - |-
+    `id bruno` mostra os grupos dele agora.
+  - |-
+    No Alpine, `delgroup bruno suporte` tira o Bruno do grupo. Só com um nome, `delgroup suporte` apagaria o grupo inteiro.
+  - |-
+    Para pôr no outro grupo: `addgroup bruno comercial`.
+setup:
+  - run: |-
+      addgroup suporte
+      addgroup comercial
+      for u in bruno debora; do adduser -D -s /bin/sh $u; addgroup $u suporte; done
+      mkdir -p /srv/chamados
+      chgrp suporte /srv/chamados
+      chmod 770 /srv/chamados
+goal:
+  type: "estado"
+  run: |-
+    id bruno > /dev/null 2>&1 && ! id -Gn bruno | tr ' ' '\n' | grep -qx suporte && id -Gn bruno | tr ' ' '\n' | grep -qx comercial && id -Gn debora | tr ' ' '\n' | grep -qx suporte
+  failHint: |-
+    Confira com `id bruno` e `id debora`: o Bruno precisa existir, estar no `comercial` e fora do `suporte`, e a Débora continua no `suporte`.
+solution:
+  - cmd: "id bruno"
+    what: |-
+      `groups=1000(bruno),1001(suporte)`: o Bruno está no suporte.
+  - cmd: "delgroup bruno suporte"
+    what: |-
+      Com dois nomes, tira o usuário do grupo. No Ubuntu e no Mint o comando é `gpasswd -d bruno suporte`.
+  - cmd: "addgroup bruno comercial"
+    what: "Põe o Bruno no grupo novo."
+  - cmd: "id bruno"
+    what: |-
+      Agora aparece `comercial` e não aparece `suporte`.
+takeaway: |-
+  Apagar a conta (`deluser bruno`) também tira o acesso, mas leva junto tudo que era dele e não é o que se pediu.
+  Quando alguém muda de função, mexa nos grupos. Os arquivos que ele criou continuam com o mesmo dono.

@@ -1,0 +1,45 @@
+id: "a-pasta-dos-orcamentos"
+title: "A pasta dos orçamentos"
+theme: "permissoes"
+level: 2
+commands: ["addgroup", "chgrp", "chmod 770"]
+host: "construtora"
+story: |-
+  Na Construtora Alicerce, a Rita e o Caio fazem os orçamentos e precisam criar e editar arquivos em
+  `/srv/orcamentos`. O Tiago é estagiário e não pode nem listar o que tem lá. Hoje a pasta é do root e só ele escreve.
+  Crie o grupo `orcamentos`, ponha os dois nele e acerte a pasta. A conferência entra como cada um dos três e testa.
+hints:
+  - |-
+    No Alpine, `addgroup orcamentos` cria o grupo e `addgroup rita orcamentos` põe a Rita nele.
+  - |-
+    `chgrp orcamentos /srv/orcamentos` passa a pasta para o grupo.
+  - |-
+    Com `chmod 770`, dono e grupo fazem tudo e os outros, nada. Confira com `ls -ld /srv/orcamentos`.
+setup:
+  - run: |-
+      for u in rita caio tiago; do adduser -D -s /bin/sh $u; done
+      mkdir -p /srv/orcamentos
+      printf 'obra Vila Nova: 418.000\n' > /srv/orcamentos/vila-nova.txt
+      chmod 755 /srv/orcamentos
+goal:
+  type: "estado"
+  run: |-
+    getent group orcamentos > /dev/null && su rita -s /bin/sh -c 'touch /srv/orcamentos/.teste-rita' 2>/dev/null && su caio -s /bin/sh -c 'touch /srv/orcamentos/.teste-caio' 2>/dev/null && ! su tiago -s /bin/sh -c 'ls /srv/orcamentos' > /dev/null 2>&1; r=$?; rm -f /srv/orcamentos/.teste-rita /srv/orcamentos/.teste-caio; exit $r
+  failHint: |-
+    Ainda não está certo: ou a Rita e o Caio não conseguem criar arquivo na pasta, ou o Tiago consegue listar. Teste você mesmo com `su rita -c 'touch /srv/orcamentos/x'` e `su tiago -c 'ls /srv/orcamentos'`.
+solution:
+  - cmd: "addgroup orcamentos"
+    what: |-
+      Cria o grupo. Ele aparece no fim do `/etc/group`.
+  - cmd: "addgroup rita orcamentos && addgroup caio orcamentos"
+    what: |-
+      Com dois nomes, o `addgroup` do Alpine põe o usuário no grupo. No Ubuntu e no Mint o comando é `usermod -aG orcamentos rita`.
+  - cmd: "chgrp orcamentos /srv/orcamentos"
+    what: |-
+      A pasta continua do root, mas agora o grupo dela é `orcamentos`.
+  - cmd: "chmod 770 /srv/orcamentos"
+    what: |-
+      7 (ler, escrever, entrar) para o dono, 7 para o grupo e 0 para os outros. O Tiago fica de fora.
+takeaway: |-
+  O atalho é `chmod 777`: a Rita consegue gravar, mas o Tiago e qualquer outro usuário também. Grupo é o jeito de
+  dar acesso a algumas pessoas sem abrir para todo mundo. Quem entra para o grupo precisa fazer login de novo para valer.
