@@ -73,26 +73,3 @@ comandos dissecados, saída real):
   `sort -k`, `-t`...), e a diferença entre o BusyBox (Alpine) e o GNU (Ubuntu, Mint) quando ela existe.
 - Entradas com seções: "Para que serve", "Variações", "Erros comuns", "No Ubuntu e no Mint". Na missão aparece só o
   começo, com o link para o resto.
-
-## Missão: a coluna da esquerda empurra o terminal
-
-Visto na Flag 2 (Ache a diferença): com a coluna dos passos estreita, o comando comprido do exemplo do `diff`
-não cabe. Em vez de quebrar, ele alarga o cartão, o cartão passa por baixo do terminal e o terminal perde a
-parte da direita (a linha do `ls -l` termina em `17 De`). Para ler tudo, hoje é preciso alargar muito a coluna.
-
-Como fazer:
-
-- **Achar quem alarga:** os passos ficam numa lista em grade (`<ol className="grid">`), e item de grade não encolhe
-  abaixo do conteúdo. O `min-w-0` foi posto só no `aside`; falta nos filhos (`grid-cols-[minmax(0,1fr)]` na lista
-  ou `min-w-0` em cada passo). Aí o terminal volta a ter a largura que sobra.
-- **O bloco escuro da explicação quebra linha:** pedido do Otávio. No exemplo do comando (o "terminal" da
-  explicação), tanto o comando quanto a saída quebram a linha e continuam embaixo (`white-space: pre-wrap` e
-  `overflow-wrap: anywhere`), sem barra de rolagem para o lado e sem obrigar a alargar a coluna. Para a continuação
-  não parecer outra linha, recuar a parte quebrada (`padding-left` com `text-indent` negativo) ou marcar com `↪`.
-- **Exemplos menores:** o do `diff` usa dois `printf` antes do comando. Melhor mostrar só o `diff a.conf b.conf`
-  com o conteúdo dos dois arquivos acima, ou trocar por arquivos que já existem na máquina.
-- **Terminal de verdade (à direita):** o xterm já quebra as linhas pela largura que recebe; hoje ele recebe colunas a
-  mais porque a área dele foi empurrada para fora da tela. Com a coluna corrigida, conferir que, ao arrastar a
-  divisória, ele recalcula as colunas (`fit`) e avisa o servidor (`resize` do TTY).
-- **Teste:** no navegador sem tela, abrir cada passo de uma missão com a coluna em 340 px e conferir que nenhum
-  elemento da coluna passa da largura dela (`scrollWidth <= clientWidth`) e que o terminal fica todo visível.

@@ -101,7 +101,7 @@ function CommandChips({ items, first }: { items: string[]; first: string | undef
             </dl>
           )}
           {doc.example && (
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-[#16181d] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-white/90">
+            <pre className="mt-2 rounded-lg bg-[#16181d] px-3 py-2 font-mono whitespace-pre-wrap [overflow-wrap:anywhere] text-[11.5px] leading-relaxed text-white/90">
               <span className="text-white/45">$ </span>
               {doc.example.cmd}
               {doc.example.out ? `\n${doc.example.out}` : ""}
@@ -286,7 +286,7 @@ export function MissionView({ level }: { level: MissionLevel }) {
           ))}
         </div>
 
-        <ol className="mt-5 grid gap-2">
+        <ol className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-2">
           {m.steps.map((s, i) => (
             <Step
               key={`${m.id}-${s.id}`}
