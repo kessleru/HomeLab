@@ -41,6 +41,8 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
   3 passos, Intermediário e Avançado com 4), juntando desafios do mesmo nível numa máquina só, sem dois que usem a mesma
   porta ou o `/etc/hosts`. Cada passo tem a própria flag (`{{FLAG:p1}}`). O servidor registra o lab da missão quando
   ela é aberta. `apps/server/test/challenges.docker.test.ts` resolve cada desafio e as missões de alguns dias.
+  Os chips de comando de cada passo abrem a explicação do comando (`packages/shared/src/commands.ts`, uma entrada por
+  comando; todo chip de desafio precisa achar a sua, há teste).
   Telas: `pages/Home` (início com um bloco por tipo de conteúdo; tipo novo é mais um item de `sections`),
   `pages/MissionView` (`#/desafio/1..3`) e `pages/CaseList` (`#/casos`).
 - `cases/*.yaml`: um caso por arquivo. Cada caso tem cena de massinha (`photo.alt` no YAML, arquivo em

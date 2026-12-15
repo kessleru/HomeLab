@@ -11,7 +11,7 @@ story: |-
 hints:
   - "Comparar cem linhas no olho é pedir para errar."
   - |-
-    O `diff` compara dois arquivos e mostra só as linhas diferentes.
+    O `diff` compara dois arquivos e mostra as linhas diferentes, com algumas iguais em volta.
   - |-
     `diff /etc/estrela/producao.conf /etc/estrela/testes.conf`
 setup:
@@ -24,7 +24,7 @@ goal:
 solution:
   - cmd: "diff /etc/estrela/producao.conf /etc/estrela/testes.conf"
     what: |-
-      A saída `77c77` diz que a linha 77 mudou (*c* de *change*). A linha com `<` é a do primeiro arquivo e a com `>` é a do segundo, com a flag.
+      O `@@ -74,7 +74,7 @@` diz em que trecho está a mudança. A linha com `-` é a do primeiro arquivo e a com `+` é a do segundo, com a flag.
 takeaway: |-
-  Antes de copiar uma configuração por cima de outra, rode `diff`. Com `diff -u` a saída fica no mesmo formato
-  que o git usa para mostrar mudanças.
+  Antes de copiar uma configuração por cima de outra, rode `diff`. Esse formato, com `-` e `+`, é o mesmo que o git
+  usa para mostrar mudanças.

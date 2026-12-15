@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MISSION_LEVELS, missionLevelName, type LabState, type MissionLevel, type PublicMission } from "@homelab/shared";
+import { MISSION_LEVELS, chipFlags, commandDoc, missionLevelName, type LabState, type MissionLevel, type PublicMission } from "@homelab/shared";
 import { ArrowLeft, Check, Flag, Keyboard, LoaderCircle, Lock, Play } from "lucide-react";
 import { api } from "../api";
 import { XTerm } from "../components/XTerm";
@@ -55,6 +55,61 @@ export function Chips({ items, dark = false }: { items: string[]; dark?: boolean
         </code>
       ))}
     </span>
+  );
+}
+
+/** O primeiro comando do passo que nenhum passo anterior da missão usou: a explicação dele já vem aberta. */
+function firstNew(mission: PublicMission, index: number): string | undefined {
+  const seen = new Set(mission.steps.slice(0, index).flatMap((s) => s.challenge.commands.map((k) => commandDoc(k)?.key)));
+  return mission.steps[index]?.challenge.commands.find((k) => !seen.has(commandDoc(k)?.key));
+}
+
+/** Chips que abrem a explicação do comando ali mesmo, com as opções do chip destacadas. */
+function CommandChips({ items, first }: { items: string[]; first: string | undefined }) {
+  const [open, setOpen] = useState<string | undefined>(first);
+  const doc = open ? commandDoc(open) : undefined;
+  const marked = open && doc ? chipFlags(open, doc) : [];
+  return (
+    <>
+      <span className="mt-1.5 flex flex-wrap gap-1.5">
+        {items.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-expanded={open === k}
+            onClick={() => setOpen((o) => (o === k ? undefined : k))}
+            className={`cursor-pointer rounded-md px-1.5 py-0.5 font-mono text-[11.5px] ring-1 transition-colors ${
+              open === k ? "bg-signal text-white ring-signal" : "bg-paper text-ink ring-line hover:ring-signal/60"
+            }`}
+          >
+            {k}
+          </button>
+        ))}
+      </span>
+      {doc && (
+        <div className="mt-2.5 border-t border-line pt-2.5">
+          <Md text={doc.what} className="text-[13px] leading-relaxed text-ink/90" />
+          {doc.flags && (
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+              {doc.flags.map(([f, d]) => (
+                <div key={f} className={`col-span-2 grid grid-cols-subgrid rounded-md px-1.5 py-0.5 ${marked.includes(f) ? "bg-signal/10" : ""}`}>
+                  <dt className="font-mono text-[12px] whitespace-nowrap">{f}</dt>
+                  <dd className="leading-snug"><Inline text={d} /></dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {doc.example && (
+            <pre className="mt-2 overflow-x-auto rounded-lg bg-[#16181d] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-white/90">
+              <span className="text-white/45">$ </span>
+              {doc.example.cmd}
+              {doc.example.out ? `\n${doc.example.out}` : ""}
+            </pre>
+          )}
+          {doc.note && <Md text={doc.note} className="mt-2 text-[12.5px] leading-relaxed text-muted" />}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -313,9 +368,7 @@ function Step({
           <Md text={c.story} className="text-[13.5px] leading-relaxed text-ink/90" />
           <div className="mt-3 rounded-[10px] bg-bench px-3 py-2.5 text-[13px] leading-relaxed">
             <p className="text-[12px] font-semibold text-signal">Comandos deste passo</p>
-            <div className="mt-1.5">
-              <Chips items={c.commands} />
-            </div>
+            <CommandChips items={c.commands} first={firstNew(mission, index)} />
           </div>
 
           {!state && (
