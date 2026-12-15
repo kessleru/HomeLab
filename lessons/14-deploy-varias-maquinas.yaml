@@ -2,7 +2,7 @@ id: deploy-varias-maquinas
 title: Deploy em várias máquinas
 area: deploy
 level: intermediario
-minutes: 15
+minutes: 25
 summary: Entender como uma versão nova chega em vários servidores, por que um deles pode ficar para trás e como conferir antes de dizer que terminou.
 requires: [http]
 practice:
@@ -44,8 +44,12 @@ pages:
     blocks:
       - type: text
         md: |
+          **Deploy** é pôr uma versão nova de um programa no ar: copiar o código novo para os servidores e fazer eles
+          passarem a rodar esse código. Cada versão costuma ter um número, e é por ele que a gente sabe o que está rodando.
+
           Site com bastante acesso não roda num servidor só. Ficam vários servidores iguais atrás de um
-          **balanceador de carga**, que reparte os pedidos entre eles. Se um cai, os outros continuam atendendo, e se o acesso dobra, basta colocar mais um.
+          **balanceador de carga**, que reparte os pedidos entre eles. Se um cai, os outros continuam atendendo, e se o
+          acesso dobra, basta colocar mais um. A lição de balanceamento mostra esse equipamento por dentro.
 
           O preço disso aparece no deploy: a versão nova precisa chegar em **todos**. Se três de quatro servidores
           atualizam e um fica para trás, um em cada quatro clientes vê a versão velha, e o problema parece aleatório
@@ -87,8 +91,9 @@ pages:
           - **Puxar (pull):** cada servidor pergunta de tempos em tempos "qual é a versão atual?" a um lugar central
             e baixa se mudou. Servidor com o endereço central errado na configuração fica para trás, em silêncio.
 
-          Ferramentas como Ansible empurram; Kubernetes, agentes de deploy e muitos sistemas de configuração puxam.
-          Nos dois casos, a ferramenta dizer "terminou" não garante que todos estão na versão nova.
+          O Ansible, uma ferramenta que entra em cada servidor por SSH e roda os passos de uma lista, empurra. O
+          Kubernetes, que roda programas em containers espalhados por várias máquinas, puxa: cada máquina busca a versão
+          que deve rodar. Nos dois casos, a ferramenta dizer "terminou" não garante que todos estão na versão nova.
 
   - title: Conferir todos antes de dizer que terminou
     blocks:
@@ -96,7 +101,21 @@ pages:
         md: |
           A defesa é barata: cada servidor responde qual versão está rodando, num endereço como `/versao.txt` ou
           `/health`, e o deploy só termina quando todos respondem igual. Se algum responde diferente, o deploy para
-          e avisa, com um código de saída diferente de 0 para o pipeline entender.
+          e avisa, com um código de saída diferente de 0 para o **pipeline** entender (o pipeline é a sequência
+          automática de passos que testa e publica cada versão, como um GitHub Actions).
+
+          A máquina de treino desta lição tem três máquinas na rede `10.49.1.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz na história]
+        rows:
+          - ["Máquina de deploy", "`10.49.1.5`", "De onde o time dispara o deploy e confere o resultado."]
+          - ["app-1", "`10.49.1.11`", "Um dos servidores do site. Já recebeu a versão 7."]
+          - ["app-2", "`10.49.1.12`", "O outro servidor. Ficou na versão 6, e ninguém percebeu."]
+      - type: text
+        md: |
+          Cada servidor entrega um arquivo `/versao.txt` com a versão que está rodando. A máquina de deploy chama os
+          servidores pelo nome (`app-1`, `app-2`), que o DNS do Docker transforma em IP, como na lição de nomes. Para
+          perguntar aos dois de uma vez, um laço `for`:
       - type: terminal
         host: ops
         lines:
@@ -106,10 +125,16 @@ pages:
               app-2 versao=6
       - type: text
         md: |
-          O `for` repete o comando trocando `$s` por cada nome da lista. Com essas duas linhas o app-2 já aparece como diferente. Em 1º de
-          agosto de 2012 a Knight Capital perdeu mais de 460 milhões de dólares em 45 minutos porque um de oito
-          servidores ficou com o código antigo depois de um deploy. A SEC apontou falta de controle sobre deploy;
-          uma conferência como esta teria mostrado o servidor diferente antes da abertura do pregão.
+          O laço tem o formato `for variável in lista; do comandos; done`. Aqui a variável é `s`, a lista é `app-1 app-2`,
+          e o comando entre o `do` e o `done` roda uma vez para cada nome, com `$s` trocado pelo nome da vez. Dentro do
+          `echo`, o `$(wget ...)` busca o arquivo e põe o conteúdo no lugar. Com essas duas linhas o app-2 já aparece
+          como diferente.
+
+          Em 1º de agosto de 2012 a Knight Capital, uma corretora americana, perdeu mais de 460 milhões de dólares em 45
+          minutos porque um técnico não copiou o código novo para um de oito servidores, e ninguém conferiu. A SEC, que
+          fiscaliza o mercado de ações nos Estados Unidos, apontou falta de controle sobre deploy na
+          [ordem contra a empresa](https://www.sec.gov/news/press-release/2013-222). Uma conferência como esta teria
+          mostrado o servidor diferente antes da abertura do pregão.
       - type: try
         id: conferidor
         task: |
@@ -124,8 +149,12 @@ pages:
           [ "$v1" = "$v2" ]
           ```
 
-          A última linha é um teste: termina com 0 se as versões são iguais e com 1 se não são. Dê `chmod +x` e rode
-          `confere; echo $?`.
+          As duas primeiras linhas de comando guardam a resposta de cada servidor numa variável (`v1` e `v2`), com o
+          `$( )` da lição de saída e erros. A última linha é um teste: o `[ ]` compara os dois textos com `=` e termina
+          com 0 se são iguais e com 1 se não são. Como é a última linha, o código dela vira o código do script inteiro.
+
+          Crie o arquivo com `nano /usr/local/bin/confere`, dê permissão com `chmod +x /usr/local/bin/confere` e rode
+          `confere; echo $?`. Deve aparecer `app-1 versao=7 / app-2 versao=6` e o código 1.
         node: ops
         run: test -x /usr/local/bin/confere && ! confere > /dev/null 2>&1
         expect: {}
@@ -134,7 +163,8 @@ pages:
       - type: try
         id: atualizar-app2
         task: |
-          No **app-2**, coloque a versão 7: `echo 'versao=7' > /www/versao.txt`. Volte na máquina de deploy e rode
+          No **app-2**, coloque a versão 7: `echo 'versao=7' > /www/versao.txt`. Num deploy de verdade seria copiar o
+          programa novo inteiro; aqui o arquivo de versão faz esse papel. Volte na máquina de deploy e rode
           `confere; echo $?`, que agora deve mostrar 0.
         node: ops
         run: confere > /dev/null 2>&1
