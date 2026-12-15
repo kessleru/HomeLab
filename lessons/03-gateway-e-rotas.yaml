@@ -2,7 +2,7 @@ id: gateway-e-rotas
 title: Gateway e tabela de rotas
 area: redes
 level: iniciante
-minutes: 20
+minutes: 30
 summary: Ler a tabela de rotas de uma máquina, entender por que a resposta também precisa de caminho e ligar duas redes por um roteador.
 requires: [ip-e-rede, dividir-rede]
 practice:
@@ -46,13 +46,22 @@ pages:
     blocks:
       - type: text
         md: |
-          Na lição de IP, o PC do caixa tentou falar com outra rede e ouviu "Network is unreachable". Ele não tinha
-          a quem entregar o pacote. Para sair da própria rede, uma máquina precisa conhecer um **gateway**: uma
-          máquina vizinha, na mesma rede, que aceita levar pacotes adiante.
+          Na lição de IP, o PC do caixa tentou falar com outra rede e ouviu "Network unreachable", porque não tinha a
+          quem entregar o pacote. Para sair da própria rede, uma máquina precisa conhecer um **gateway**: uma máquina
+          vizinha, na mesma rede que ela, que aceita levar pacotes adiante.
 
-          O gateway quase sempre é um **roteador**, e um roteador é só uma máquina com uma placa em cada rede. No
-          escritório abaixo, o notebook do primeiro andar quer mandar um arquivo para o servidor de impressão do
-          segundo andar.
+          O gateway quase sempre é um **roteador**, e um roteador é só uma máquina com uma interface em cada rede. Esta
+          lição se passa num escritório de dois andares, cada andar com a sua rede, e a máquina de treino tem as três
+          máquinas abaixo:
+      - type: table
+        head: [Máquina, Onde fica, IP, O que faz na história]
+        rows:
+          - ["Notebook", "Primeiro andar", "`172.20.1.10`", "O computador de quem quer imprimir."]
+          - ["Roteador", "Entre os andares", "`172.20.1.1` e `172.20.2.1`", "Liga as duas redes. Tem uma interface em cada andar, por isso tem dois IPs."]
+          - ["Servidor de impressão", "Segundo andar", "`172.20.2.20`", "Recebe os documentos e mostra a fila de impressão como uma página web."]
+      - type: text
+        md: |
+          O notebook quer mandar um documento para o servidor de impressão, que está em outra rede.
       - type: scene
         caption: O notebook do primeiro andar imprime no segundo
         scene:
@@ -63,30 +72,50 @@ pages:
             - { id: a2, label: "Segundo andar  172.20.2.0/24", x: 410, y: 40, w: 330, h: 200 }
           nodes:
             - { id: nb, kind: pc, label: Notebook, sub: 172.20.1.10, x: 110, y: 150, w: 140 }
-            - { id: rt, kind: roteador, label: Roteador, sub: duas placas, x: 380, y: 150, w: 130 }
+            - { id: rt, kind: roteador, label: Roteador, sub: duas interfaces, x: 380, y: 150, w: 140 }
             - { id: imp, kind: servidor, label: Impressão, sub: 172.20.2.20, x: 650, y: 150, w: 150 }
           links:
             - { from: nb, to: rt, label: 172.20.1.1 }
             - { from: rt, to: imp, label: 172.20.2.1 }
           steps:
-            - say: "O roteador tem duas placas: `172.20.1.1` no primeiro andar e `172.20.2.1` no segundo. É a única máquina que enxerga as duas redes."
+            - say: "O roteador tem duas interfaces: `172.20.1.1` no primeiro andar e `172.20.2.1` no segundo. É a única máquina que enxerga as duas redes."
               focus: [rt]
             - say: "O notebook compara os endereços e vê que `172.20.2.20` não está na rede dele, então entrega o pacote ao gateway, `172.20.1.1`."
               packet: { path: [nb, rt], label: para .2.20 }
-            - say: O roteador olha o destino, vê que ele está na rede da outra placa e entrega direto.
+            - say: O roteador olha o destino, vê que ele está na rede da outra interface e entrega direto.
               packet: { path: [rt, imp], label: para .2.20 }
       - type: text
         md: |
           Repare que o notebook não sabe o caminho inteiro. Ele só sabe o próximo passo: "para fora da minha rede,
           entrego ao `.1`". Cada roteador no caminho decide o próximo passo de novo. É assim que um pacote atravessa
-          a internet, um vizinho de cada vez.
+          a internet, um vizinho de cada vez. Cada vizinho no caminho se chama **salto** (*hop*, em inglês).
+
+          O `traceroute` mostra esses saltos. Ele manda pacotes que morrem de propósito depois de 1 salto, depois de 2, e
+          assim por diante, e anota quem avisou de cada morte. Esta é a saída na máquina de treino, já com as rotas
+          prontas (você vai configurar no fim da lição):
+      - type: terminal
+        host: notebook
+        lines:
+          - cmd: traceroute -n 172.20.2.20
+          - out: |
+              traceroute to 172.20.2.20 (172.20.2.20), 30 hops max, 46 byte packets
+               1  172.20.1.1  0.006 ms  0.003 ms  0.001 ms
+               2  172.20.2.20  0.002 ms  0.001 ms  0.002 ms
+      - type: text
+        md: |
+          O `-n` pede os números, sem tentar descobrir o nome de cada IP (o que deixaria tudo lento). Cada linha é um
+          salto: o 1 é o roteador, pelo IP do lado do primeiro andar, e o 2 é o próprio servidor. Os três tempos são
+          três tentativas. `30 hops max` é o limite de saltos antes de desistir. Na internet de verdade, um traceroute
+          até um site de outro país passa por uns 10 a 20 saltos.
 
   - title: A tabela de rotas
     blocks:
       - type: text
         md: |
-          Toda máquina guarda uma lista de "para tal destino, entrego para tal vizinho, por tal placa". O comando
-          `ip route` mostra essa lista. Esta é a de um notebook comum, com gateway configurado:
+          Toda máquina guarda uma lista de "para tal destino, entrego para tal vizinho, por tal interface", a **tabela de
+          rotas**. Quem consulta essa lista a cada pacote é o **kernel**, o núcleo do Linux: a parte do sistema que
+          conversa com o hardware e cuida da rede. O comando `ip route` mostra a lista (o programa `ip`, no assunto `route`).
+          Esta é a do notebook com um gateway configurado:
       - type: terminal
         host: notebook
         lines:
@@ -97,15 +126,15 @@ pages:
       - type: table
         head: [Linha, O que quer dizer]
         rows:
-          - ["`default via 172.20.1.1 dev eth0`", "Para qualquer destino que não tenha linha mais específica, entregue ao `172.20.1.1` pela `eth0`. É a **rota padrão**."]
-          - ["`172.20.1.0/24 dev eth0 ...`", "A própria rede: sem `via`, porque o destino está no mesmo fio e recebe direto. O kernel cria esta linha sozinho quando a placa ganha IP."]
+          - ["`default via 172.20.1.1 dev eth0`", "Para qualquer destino que não tenha linha mais específica, entregue ao `172.20.1.1` (`via`, por meio de) pela interface `eth0` (`dev`, de *device*). É a **rota padrão**, e o `172.20.1.1` é o gateway."]
+          - ["`172.20.1.0/24 dev eth0 ...`", "A própria rede: sem `via`, porque o destino está no mesmo fio e recebe direto. O kernel cria esta linha sozinho quando a interface ganha IP (`proto kernel`), como você viu na lição 1."]
       - type: text
         md: |
           Quando mais de uma linha serve, ganha a **mais específica**, a de máscara maior. Um pacote para
           `172.20.1.30` casa com `default` e com `172.20.1.0/24`; ganha a `/24`. A `default` equivale a `0.0.0.0/0`,
           a menos específica de todas, e só pega o que sobrou.
 
-          Para perguntar "por onde você mandaria isto?" sem mandar nada, use `ip route get`:
+          Para perguntar "por onde você mandaria isto?" sem mandar nada, use `ip route get` seguido do destino:
       - type: terminal
         host: notebook
         lines:
@@ -117,11 +146,19 @@ pages:
           - out: |
               172.20.1.30 dev eth0 src 172.20.1.10 uid 0
                   cache
+      - type: text
+        md: |
+          A resposta repete a linha escolhida: `8.8.8.8` sai `via 172.20.1.1`, pela rota padrão, e `172.20.1.30` sai
+          direto, sem `via`, porque está na mesma rede. O `src` é o IP que vai como remetente, o `uid 0` é o usuário que
+          perguntou (0 é o root, o administrador) e o `cache` diz que o kernel guardou a resposta por um tempo. Se não
+          existir rota nenhuma, a resposta é `RTNETLINK answers: Network unreachable`.
       - type: note
         tone: dica
         md: |
-          Em casa, o roteador Wi-Fi é o gateway e o DHCP dele entrega a rota padrão junto com o IP. Por isso
-          ninguém configura rota no celular. Em servidor e em lab, você vai ver tabela sem `default` de propósito.
+          Em casa, o roteador Wi-Fi é o gateway, e o DHCP dele entrega a rota padrão junto com o IP. Por isso ninguém
+          configura rota no celular. Rode `ip route` no seu Linux Mint e a primeira linha deve ser algo como
+          `default via 192.168.0.1 dev wlp2s0 proto dhcp`, com o `proto dhcp` dizendo quem criou a rota.
+          Em servidor e em lab você vai ver tabela sem `default` de propósito.
 
   - title: A resposta também precisa de caminho
     blocks:
@@ -130,8 +167,8 @@ pages:
           Este é o erro mais comum ao ligar duas redes, e ele engana porque metade funciona. Você ensina o notebook a
           chegar no segundo andar, o pedido chega no servidor... e a resposta não volta.
 
-          O servidor responde para `172.20.1.10`. Ele consulta a **própria** tabela de rotas, que só conhece o
-          segundo andar. Sem rota para `172.20.1.0/24`, a resposta morre ali.
+          O servidor responde para `172.20.1.10`. Para isso ele consulta a **própria** tabela de rotas, e não a do
+          notebook, e a dele só conhece o segundo andar. Sem rota para `172.20.1.0/24`, a resposta morre ali.
       - type: scene
         caption: Ida sem volta
         scene:
@@ -153,18 +190,54 @@ pages:
             - say: "Com `ip route add 172.20.1.0/24 via 172.20.2.1` no servidor, a resposta volta pelo roteador."
               set: [{ id: imp, sub: rota para .1.0/24, tone: ok }]
               packet: { path: [imp, rt, nb], label: resposta }
+      - type: text
+        md: |
+          No terminal, a ida sem volta aparece assim. O ping espera a resposta de cada pacote por alguns segundos,
+          desiste e no fim conta 0 recebidos:
+      - type: terminal
+        host: notebook
+        lines:
+          - cmd: ping -c 2 172.20.2.20
+          - out: |
+              PING 172.20.2.20 (172.20.2.20) 56(84) bytes of data.
+
+              --- 172.20.2.20 ping statistics ---
+              2 packets transmitted, 0 received, 100% packet loss, time 1006ms
+      - type: text
+        md: |
+          Depois da rota de volta, as respostas chegam. Compare o `ttl=63` com o `ttl=64` da lição 1: o roteador
+          tirou 1 ao repassar, e essa é a marca de que existe um salto no meio.
+      - type: terminal
+        host: notebook
+        lines:
+          - cmd: ping -c 2 172.20.2.20
+          - out: |
+              PING 172.20.2.20 (172.20.2.20) 56(84) bytes of data.
+              64 bytes from 172.20.2.20: icmp_seq=1 ttl=63 time=0.619 ms
+              64 bytes from 172.20.2.20: icmp_seq=2 ttl=63 time=0.096 ms
+
+              --- 172.20.2.20 ping statistics ---
+              2 packets transmitted, 2 received, 0% packet loss, time 1012ms
+              rtt min/avg/max/mdev = 0.096/0.357/0.619/0.261 ms
       - type: note
         tone: na-pratica
         md: |
-          Para ver onde o pacote morre, rode `tcpdump -ni eth0 icmp` no servidor (precisa da imagem completa do
-          projeto). Se o pedido aparece chegando e nada sai, o problema é a volta.
+          Para ver onde o pacote morre, rode `tcpdump -ni eth0 icmp` no servidor. O `tcpdump` mostra cada pacote que
+          passa por uma interface: `-n` mostra os IPs sem traduzir para nome, `-i eth0` escolhe a interface e `icmp`
+          filtra só os pacotes do ping. Se o pedido aparece chegando e nenhuma resposta sai, o problema é a volta.
+          O botão Tráfego ao vivo, no lab, mostra a mesma coisa em todas as máquinas ao mesmo tempo.
 
   - title: O roteador repassa porque está ligado para isso
     blocks:
       - type: text
         md: |
-          Um Linux comum recebe pacotes endereçados a outra máquina e joga fora. Para virar roteador, ele precisa da
-          opção `ip_forward` ligada. Ela fica em `/proc/sys/net/ipv4/ip_forward`: `0` é desligado, `1` é ligado.
+          Um Linux comum recebe pacotes endereçados a outra máquina e joga fora, porque não é papel dele repassar. Para
+          virar roteador, ele precisa da opção `ip_forward` (repassar IP) ligada.
+
+          O kernel mostra as opções dele como arquivos dentro da pasta `/proc`. Esses arquivos não existem no disco: o
+          kernel monta o conteúdo na hora em que alguém lê. A opção de repassar fica em `/proc/sys/net/ipv4/ip_forward`,
+          e o conteúdo é `0` (desligado) ou `1` (ligado). O `cat` mostra o conteúdo de um arquivo, e o `ip -br addr`
+          confirma as duas interfaces do roteador:
       - type: terminal
         host: roteador
         lines:
@@ -173,13 +246,24 @@ pages:
           - cmd: ip -br addr
           - out: |
               lo               UNKNOWN        127.0.0.1/8
-              eth0@if44        UP             172.20.1.1/24
-              eth1@if46        UP             172.20.2.1/24
+              eth0@if39        UP             172.20.1.1/24
+              eth1@if40        UP             172.20.2.1/24
       - type: text
         md: |
-          Num Linux recém-instalado o valor costuma vir `0`. Para ligar na hora, `sysctl -w net.ipv4.ip_forward=1`
-          (o `-w` grava o valor). Para valer depois de reiniciar, a mesma linha sem o `-w` vai num arquivo em
-          `/etc/sysctl.d/`. Nos labs deste app o roteador já sobe com o valor `1`.
+          A `eth1` é a segunda interface com fio (a contagem começa em 0), a do segundo andar.
+
+          Num Linux recém-instalado o valor costuma vir `0`. Para mudar existe o `sysctl` (de *system control*), que lê e
+          grava essas opções pelo nome: o nome troca as barras do caminho por pontos, então
+          `/proc/sys/net/ipv4/ip_forward` vira `net.ipv4.ip_forward`.
+      - type: table
+        head: [Comando, O que faz]
+        rows:
+          - ["`sysctl net.ipv4.ip_forward`", "Mostra o valor atual: `net.ipv4.ip_forward = 1`."]
+          - ["`sysctl -w net.ipv4.ip_forward=1`", "Grava o valor na hora (`-w`, de *write*). Some quando a máquina reinicia."]
+          - ["`net.ipv4.ip_forward=1` num arquivo em `/etc/sysctl.d/`", "Faz o valor voltar sozinho a cada vez que a máquina liga."]
+      - type: text
+        md: |
+          Nos labs deste app o roteador já sobe com o valor `1`, para a lição focar nas rotas.
 
   - title: Ligue os dois andares
     blocks:
@@ -191,7 +275,8 @@ pages:
         id: rota-ida
         task: |
           No **notebook**, ensine o caminho para o segundo andar: `ip route add 172.20.2.0/24 via 172.20.1.1`.
-          O destino é a rede inteira e `via` diz qual vizinho recebe os pacotes.
+          O `add` acrescenta uma linha na tabela, `172.20.2.0/24` é o destino (a rede inteira do segundo andar) e
+          `via 172.20.1.1` diz qual vizinho recebe os pacotes. O comando não mostra nada quando dá certo; confira com `ip route`.
         node: notebook
         run: ip route | grep -q '172.20.2.0/24 via 172.20.1.1'
         expect: {}
@@ -200,8 +285,9 @@ pages:
       - type: try
         id: rota-volta
         task: |
-          No **servidor de impressão**, ensine o caminho de volta para o primeiro andar, pelo lado do roteador que
-          fica no segundo andar.
+          No **servidor de impressão**, ensine o caminho de volta para o primeiro andar. O comando tem o mesmo formato
+          do anterior, e o vizinho agora é o lado do roteador que fica no segundo andar, porque é o único que o
+          servidor alcança direto.
         node: impressora
         run: ip route | grep -q '172.20.1.0/24 via 172.20.2.1'
         expect: {}
@@ -210,7 +296,8 @@ pages:
       - type: try
         id: fila-abre
         task: |
-          No **notebook**, abra a fila de impressão: `wget -qO- http://172.20.2.20/`.
+          No **notebook**, abra a fila de impressão: `wget -qO- http://172.20.2.20/`. Deve aparecer
+          `Fila de impressão: 3 documentos`.
         node: notebook
         run: wget -qO- -T 3 http://172.20.2.20/ | grep -q 'Fila de impressão'
         expect: {}
