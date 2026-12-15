@@ -328,10 +328,11 @@ export function gatewayFor(subnet: string): string {
  */
 export type LabSpec = Pick<Case, "id" | "networks" | "nodes" | "setup" | "checks"> & {
   debrief?: () => Debrief;
-  /** Desafio: gera uma flag por subida e troca {{FLAG}} no setup por ela. */
-  flag?: boolean;
-  /** Desafio de resposta: o check "resolvido" escreve a resposta certa na saída. */
-  answer?: boolean;
+  /**
+   * Desafio: cada passo termina com uma flag (o setup esconde {{FLAG:id}}, trocado por uma flag nova a cada
+   * subida), uma resposta (o check de mesmo id escreve a resposta certa) ou um estado (o check sai com 0).
+   */
+  steps?: { id: string; type: "flag" | "resposta" | "estado" }[];
 };
 
 export function caseToLabSpec(c: Case): LabSpec {

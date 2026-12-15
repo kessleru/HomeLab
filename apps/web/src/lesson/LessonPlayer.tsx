@@ -193,6 +193,8 @@ export function LessonPlayer({ lessons, progressKey, finish, header }: Props) {
 
   useEffect(() => {
     prefs.set(`${progressKey}:pagina`, String(index));
+    // A home mostra "continuar" a partir da última lição aberta.
+    if (progressKey.startsWith("leitura:")) prefs.set("ultima-leitura", progressKey.slice("leitura:".length));
     setSeen((s) => {
       if (s.has(current.key)) return s;
       const next = new Set(s).add(current.key);

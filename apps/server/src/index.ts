@@ -1,5 +1,5 @@
 import { checkCaseLessons, loadCases, loadChallenges, loadLessons, loadSceneExamples } from "@homelab/shared/loader";
-import { caseToLabSpec, challengeToLabSpec, lessonToLabSpec } from "@homelab/shared";
+import { caseToLabSpec, lessonToLabSpec } from "@homelab/shared";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
@@ -17,7 +17,6 @@ async function main(): Promise<void> {
   const specs = [
     ...cases.map(caseToLabSpec),
     ...lessons.flatMap((l) => lessonToLabSpec(l) ?? []),
-    ...challenges.map(challengeToLabSpec),
   ];
   const labs = new LabManager(runtime, new Map(specs.map((s) => [s.id, s])), config.nodeImage);
 

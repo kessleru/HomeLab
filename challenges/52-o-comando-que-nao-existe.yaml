@@ -1,0 +1,51 @@
+id: "o-comando-que-nao-existe"
+title: "O comando que não existe"
+theme: "scripts"
+level: 3
+commands: ["echo $PATH", "export PATH"]
+host: "ferramentas"
+story: |-
+  O manual da Gráfica Cores diz para rodar `fecha-caixa` no fim do dia, mas o terminal responde que o comando não
+  existe. O programa está instalado em algum lugar dentro de `/opt`. Faça o terminal achar o comando pelo nome e rode
+  `fecha-caixa`: ele mostra a flag.
+hints:
+  - |-
+    O shell só acha um programa pelo nome se ele estiver numa das pastas da variável `PATH`. Veja com `echo $PATH`.
+  - |-
+    Ache o programa com `find /opt -name fecha-caixa`.
+  - |-
+    Acrescente a pasta ao PATH: `export PATH=$PATH:/opt/cores/bin`, e rode `fecha-caixa`.
+setup:
+  - run: |-
+      mkdir -p /opt/cores/bin /opt/cores/docs
+      cat > /opt/cores/bin/fecha-caixa <<EOF
+      #!/bin/sh
+      echo "Caixa fechado. Conferência: \$(echo $(printf '%s' '{{FLAG}}' | base64) | base64 -d)"
+      EOF
+      chmod +x /opt/cores/bin/fecha-caixa
+      echo 'Rode fecha-caixa no fim do dia.' > /opt/cores/docs/manual.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "fecha-caixa"
+    what: |-
+      `not found`: o shell procurou nas pastas do PATH e não achou.
+  - cmd: "echo $PATH"
+    what: |-
+      Mostra as pastas onde o shell procura, separadas por `:`. A `/opt/cores/bin` não está lá.
+  - cmd: "find /opt -name fecha-caixa"
+    what: |-
+      O programa está em `/opt/cores/bin`.
+  - cmd: |-
+      export PATH="$PATH:/opt/cores/bin"
+    what: |-
+      Acrescenta a pasta no fim do PATH, só neste terminal. Para ficar de vez, a mesma linha vai no `~/.profile`.
+  - cmd: "fecha-caixa"
+    what: |-
+      Agora o shell acha o programa, que mostra a flag. Rodar pelo caminho, `/opt/cores/bin/fecha-caixa`, também funciona.
+solve:
+  - |-
+    export PATH="$PATH:/opt/cores/bin"; fecha-caixa
+takeaway: |-
+  "command not found" quase sempre é PATH: o programa existe, mas o shell não procura onde ele está. É por isso que o
+  Node instalado à mão ou o pip de usuário pedem para você mexer no PATH depois de instalar.

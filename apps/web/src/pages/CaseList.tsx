@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AREAS, LEVELS, type Area, type CaseSummary, type Level } from "@homelab/shared";
-import { BookOpen, Check, Flag, Library } from "lucide-react";
-import { PixelHero } from "../components/PixelHero";
+import { ArrowLeft, Check } from "lucide-react";
 import { AreaIcon } from "../components/AreaIcon";
 import { ClayLoading } from "../components/ClayLoading";
 import { api } from "../api";
@@ -30,38 +29,14 @@ export function CaseList() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <section aria-labelledby="hero-titulo" className="mx-auto max-w-5xl px-8 pt-12">
-        <h1 id="hero-titulo" className="sr-only">HomeLab</h1>
-        <PixelHero className="mx-auto w-full max-w-[600px]" />
-        <div className="mt-7 flex flex-wrap justify-center gap-2">
-          <a
-            href="#/aprender/ip-e-rede"
-            className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[14px] font-medium text-paper transition-colors hover:bg-ink/85"
-          >
-            <BookOpen className="size-4" aria-hidden="true" />
-            Começar pela primeira lição
-          </a>
-          <a
-            href="#/aprender"
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-bench"
-          >
-            <Library className="size-4" aria-hidden="true" />
-            Todas as lições
-          </a>
-          <a
-            href="#/desafios"
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-bench"
-          >
-            <Flag className="size-4" aria-hidden="true" />
-            Desafios de Linux
-          </a>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-5xl px-8 pb-24 pt-12">
-        <h2 id="casos" className="mb-4 scroll-mt-6 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
+      <div className="mx-auto max-w-5xl px-8 pb-24 pt-8">
+        <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Início
+        </a>
+        <h1 id="casos" className="mb-4 mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em]">
           Casos
-        </h2>
+        </h1>
 
         {/* As áreas são o filtro: clicar numa mostra só os casos dela, clicar de novo mostra todos. */}
         <div role="group" aria-label="Área" className="grid grid-cols-3 gap-2.5 lg:grid-cols-6">

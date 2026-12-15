@@ -37,7 +37,12 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 - `challenges/*.yaml`: desafios de Linux (capture the flag). Schema em `packages/shared/src/challenge.ts`; o setup
   recebe `{{FLAG}}` trocado por uma flag nova a cada subida, e a conferência da flag ou da resposta roda no servidor
   (`LabManager.answer`). Segredo de processo passa por arquivo temporário, nunca pela linha de comando.
-  `apps/server/test/challenges.docker.test.ts` resolve cada um de verdade. Telas: `pages/Challenges` e `pages/ChallengeView`.
+  Os desafios não aparecem soltos: `missionsFor` (em `mission.ts`) monta, pela data, três missões do dia (Iniciante com
+  3 passos, Intermediário e Avançado com 4), juntando desafios do mesmo nível numa máquina só, sem dois que usem a mesma
+  porta ou o `/etc/hosts`. Cada passo tem a própria flag (`{{FLAG:p1}}`). O servidor registra o lab da missão quando
+  ela é aberta. `apps/server/test/challenges.docker.test.ts` resolve cada desafio e as missões de alguns dias.
+  Telas: `pages/Home` (início com um bloco por tipo de conteúdo; tipo novo é mais um item de `sections`),
+  `pages/MissionView` (`#/desafio/1..3`) e `pages/CaseList` (`#/casos`).
 - `cases/*.yaml`: um caso por arquivo. Cada caso tem cena de massinha (`photo.alt` no YAML, arquivo em
   `apps/web/public/casos/<id>.webp`); a receita do estilo está em `docs/arte-dos-casos.md`. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
   (com `shortcutFailsOn`) e de desenho em `illustrations/` (há teste para os dois).

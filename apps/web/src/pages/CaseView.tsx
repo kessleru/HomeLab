@@ -227,7 +227,7 @@ export function CaseView({ caseId }: { caseId: string }) {
     return (
       <div className="mx-auto max-w-xl px-6 py-16">
         <p className="text-fail">Não consegui abrir este caso: {loadError}</p>
-        <a href="#/" className="mt-4 inline-block text-signal hover:underline">
+        <a href="#/casos" className="mt-4 inline-block text-signal hover:underline">
           Voltar para os casos
         </a>
       </div>

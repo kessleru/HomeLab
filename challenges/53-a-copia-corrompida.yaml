@@ -1,0 +1,34 @@
+id: "a-copia-corrompida"
+title: "A cópia corrompida"
+theme: "scripts"
+level: 3
+commands: ["sha256sum -c"]
+host: "espelho-de-arquivos"
+story: |-
+  O Cartório Digital copiou dez contratos para o servidor de backup e guardou a impressão digital (o hash SHA-256)
+  de cada um em `/srv/contratos/SHA256SUMS`. Uma das cópias chegou estragada. Qual é o nome do arquivo corrompido?
+hints:
+  - |-
+    Um hash muda por completo se um único byte do arquivo mudar.
+  - |-
+    O `sha256sum -c` confere uma lista de hashes contra os arquivos e diz OK ou FAILED para cada um.
+  - |-
+    `cd /srv/contratos && sha256sum -c SHA256SUMS`
+setup:
+  - run: |-
+      mkdir -p /srv/contratos && cd /srv/contratos
+      for i in $(seq 10); do echo "Contrato $i, cláusulas 1 a 12, assinado em 2026" > contrato-$i.txt; done
+      sha256sum contrato-*.txt > SHA256SUMS
+      echo 'linha que entrou na cópia por engano' >> contrato-7.txt
+goal:
+  type: "resposta"
+  label: "Nome do arquivo corrompido"
+  run: |-
+    cd /srv/contratos && sha256sum -c SHA256SUMS 2>/dev/null | grep FAILED | cut -d: -f1
+solution:
+  - cmd: "cd /srv/contratos && sha256sum -c SHA256SUMS"
+    what: |-
+      O `-c` (*check*) recalcula o hash de cada arquivo da lista e compara. Nove dão `OK` e um dá `FAILED`: o `contrato-7.txt`.
+takeaway: |-
+  Quem baixa uma imagem do Linux Mint confere com `sha256sum -c` antes de gravar no pendrive, pelo mesmo motivo:
+  um byte errado e o arquivo não é o original.

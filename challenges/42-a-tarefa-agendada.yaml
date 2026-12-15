@@ -1,0 +1,34 @@
+id: "a-tarefa-agendada"
+title: "A tarefa agendada"
+theme: "processos"
+level: 3
+commands: ["crontab -l", "cron"]
+host: "agenda"
+story: |-
+  Toda madrugada alguma coisa roda sozinha no servidor da Distribuidora Rota Sul e ninguém sabe o quê. Tarefas
+  agendadas ficam no **cron**, o agendador do Linux, numa tabela chamada crontab. A tarefa misteriosa tem um comentário com a flag.
+hints:
+  - "Cada usuário tem a sua crontab. O root é quem você é agora."
+  - |-
+    `crontab -l` (*list*) mostra a tabela do usuário atual.
+  - |-
+    Cada linha tem cinco campos de horário e depois o comando. O `#` começa um comentário.
+setup:
+  - run: |-
+      mkdir -p /usr/local/bin
+      printf '#!/bin/sh\nfind /tmp -mtime +7 -delete\n' > /usr/local/bin/limpa-tmp
+      chmod +x /usr/local/bin/limpa-tmp
+      printf '# limpeza semanal\n0 3 * * 0 /usr/local/bin/limpa-tmp\n# envia relatório: chave {{FLAG}}\n30 2 * * * /usr/local/bin/envia-relatorio\n' | crontab -
+goal:
+  type: "flag"
+solution:
+  - cmd: "crontab -l"
+    what: "Mostra as tarefas agendadas do root, com os comentários."
+  - cmd: "30 2 * * *"
+    what: |-
+      Os cinco campos são minuto, hora, dia do mês, mês e dia da semana. Este roda às 2h30 todo dia; o `0 3 * * 0` roda às 3h de domingo.
+solve:
+  - "crontab -l"
+takeaway: |-
+  Ao investigar um servidor, `crontab -l` e a pasta `/etc/cron.d` estão entre as primeiras paradas: é ali que um
+  invasor deixa algo para voltar sozinho, e é ali que um backup esquecido continua rodando.

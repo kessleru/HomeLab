@@ -28,7 +28,7 @@ export function CaseOverview({
 
   return (
     <div className="mx-auto max-w-5xl px-8 pb-24 pt-8">
-      <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+      <a href="#/casos" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         Casos
       </a>

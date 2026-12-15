@@ -4,8 +4,8 @@ import { CaseView } from "./pages/CaseView";
 import { Learn } from "./pages/Learn";
 import { LessonPage } from "./pages/LessonPage";
 import { SceneGallery } from "./pages/SceneGallery";
-import { Challenges } from "./pages/Challenges";
-import { ChallengeView } from "./pages/ChallengeView";
+import { Home } from "./pages/Home";
+import { MissionView } from "./pages/MissionView";
 import { HealthBanner } from "./components/HealthBanner";
 
 type Route =
@@ -14,8 +14,8 @@ type Route =
   | { page: "learn" }
   | { page: "lesson"; id: string }
   | { page: "scenes" }
-  | { page: "challenges" }
-  | { page: "challenge"; id: string };
+  | { page: "home" }
+  | { page: "mission"; level: 1 | 2 | 3 };
 
 function parseHash(): Route {
   const h = location.hash;
@@ -25,10 +25,10 @@ function parseHash(): Route {
   if (m?.[1]) return { page: "lesson", id: m[1] };
   if (h.startsWith("#/aprender")) return { page: "learn" };
   if (h.startsWith("#/motor")) return { page: "scenes" };
-  m = h.match(/^#\/desafios\/([a-z0-9-]+)/);
-  if (m?.[1]) return { page: "challenge", id: m[1] };
-  if (h.startsWith("#/desafios")) return { page: "challenges" };
-  return { page: "list" };
+  m = h.match(/^#\/desafio\/([123])/);
+  if (m?.[1]) return { page: "mission", level: Number(m[1]) as 1 | 2 | 3 };
+  if (h.startsWith("#/casos")) return { page: "list" };
+  return { page: "home" };
 }
 
 
@@ -50,8 +50,8 @@ export function App() {
         {route.page === "learn" && <Learn />}
         {route.page === "lesson" && <LessonPage key={route.id} lessonId={route.id} />}
         {route.page === "scenes" && <SceneGallery />}
-        {route.page === "challenges" && <Challenges />}
-        {route.page === "challenge" && <ChallengeView key={route.id} challengeId={route.id} />}
+        {route.page === "home" && <Home />}
+        {route.page === "mission" && <MissionView key={route.level} level={route.level} />}
       </main>
     </div>
   );

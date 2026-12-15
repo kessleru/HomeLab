@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { LabSpec } from "./schema.js";
 
 /**
  * Desafios de Linux no estilo capture the flag: uma máquina, uma missão curta e uma flag para achar.
@@ -84,43 +83,8 @@ export function challengeLabId(id: string): string {
   return `desafio-${id}`;
 }
 
-/** Id do check que confere um desafio de estado ou calcula a resposta certa. */
+/** Id do passo quando o desafio sobe sozinho (testes). */
 export const CHALLENGE_CHECK = "resolvido";
-
-/** O desafio como lab: uma máquina numa rede só. */
-export function challengeToLabSpec(c: Challenge): LabSpec {
-  const checks =
-    c.goal.type === "flag"
-      ? [{ id: CHALLENGE_CHECK, description: "flag", node: c.host, run: "true", expect: { exitCode: 0 }, timeoutSec: 10 }]
-      : [
-          {
-            id: CHALLENGE_CHECK,
-            description: c.title,
-            node: c.host,
-            run: c.goal.run,
-            expect: { exitCode: 0 },
-            timeoutSec: 15,
-            ...(c.goal.type === "estado" ? { failHint: c.goal.failHint } : {}),
-          },
-        ];
-  return {
-    id: challengeLabId(c.id),
-    networks: [{ id: "rede", label: "Rede", subnet: "10.60.1.0/24" }],
-    nodes: [
-      {
-        id: c.host,
-        label: c.host,
-        kind: "servidor",
-        interfaces: [{ network: "rede", ip: "10.60.1.10" }],
-        position: { x: 0, y: 0 },
-      },
-    ],
-    setup: c.setup.map((s) => ({ node: c.host, run: s.run, ...(s.detach ? { detach: true } : {}) })),
-    checks,
-    flag: true,
-    answer: c.goal.type === "resposta",
-  };
-}
 
 const WORDS = [
   "abacaxi", "bigorna", "cacto", "dado", "esquilo", "farol", "girafa", "hamster", "iglu", "jabuti", "kiwi",
@@ -144,25 +108,4 @@ export function sameAnswer(typed: string, expected: string): boolean {
 export function dayKey(d: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-/**
- * Desafio do dia: uma ordem embaralhada fixa, percorrida um por dia. Todos os desafios passam antes de
- * algum repetir, e o mesmo dia dá o mesmo desafio para todo mundo.
- */
-export function dailyChallenge<T extends { id: string }>(list: T[], key: string = dayKey()): T | undefined {
-  if (!list.length) return undefined;
-  const sorted = [...list].sort((a, b) => a.id.localeCompare(b.id));
-  let seed = 20261214;
-  const rand = () => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed / 2147483648;
-  };
-  for (let i = sorted.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [sorted[i], sorted[j]] = [sorted[j]!, sorted[i]!];
-  }
-  const [y, m, d] = key.split("-").map(Number) as [number, number, number];
-  const day = Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
-  return sorted[((day % sorted.length) + sorted.length) % sorted.length];
 }

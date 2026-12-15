@@ -1,0 +1,36 @@
+id: "o-segundo-root"
+title: "O segundo root"
+theme: "permissoes"
+level: 3
+commands: ["awk -F:", "/etc/passwd"]
+host: "servidor-invadido"
+story: |-
+  Depois de uma invasão no servidor da Clínica Bem-Estar, a perícia desconfia que o invasor criou um usuário com o
+  mesmo poder do root. No Linux, quem tem o número de usuário (uid) 0 é root, não importa o nome. Qual é o nome desse usuário?
+hints:
+  - |-
+    Os usuários estão em `/etc/passwd`, um por linha, com os campos separados por `:`. O uid é o terceiro campo.
+  - |-
+    O `awk -F:` corta cada linha nos dois-pontos, e `$3` é o terceiro campo.
+  - |-
+    `awk -F: '$3 == 0 {print $1}' /etc/passwd`
+setup:
+  - run: |-
+      for u in recepcao financeiro medico1 medico2; do adduser -D -s /bin/sh $u; done
+      echo 'suporte-tecnico:x:0:0:suporte:/var/lib/suporte:/bin/sh' >> /etc/passwd
+goal:
+  type: "resposta"
+  label: "Nome do usuário com uid 0"
+  run: |-
+    awk -F: '$3 == 0 && $1 != "root" {print $1}' /etc/passwd
+solution:
+  - cmd: |-
+      awk -F: '$3 == 0 {print $1}' /etc/passwd
+    what: |-
+      O `-F:` diz que o separador é o `:`. A condição `$3 == 0` filtra as linhas com uid 0, e o `print $1` mostra o nome. Aparecem `root` e `suporte-tecnico`.
+  - cmd: "grep suporte /etc/passwd"
+    what: |-
+      A linha inteira: uid 0, grupo 0, pasta em `/var/lib`, que é onde um invasor esconderia.
+takeaway: |-
+  Um usuário extra com uid 0 é uma porta dos fundos clássica, porque um nome inocente passa batido numa olhada
+  rápida. Toda auditoria roda essa linha do awk.

@@ -1,0 +1,38 @@
+id: "o-programa-com-poder-de-root"
+title: "O programa com poder de root"
+theme: "permissoes"
+level: 3
+commands: ["find -perm -4000", "ls -l"]
+host: "auditoria"
+story: |-
+  Um programa com o bit **SUID** roda com o poder do dono do arquivo, não de quem chamou. Quando o dono é o root,
+  qualquer usuário que rode o programa age como root. No servidor do Colégio Horizonte alguém deixou um programa assim
+  fora do lugar. Ache ele: o nome do arquivo é a resposta, com o caminho completo.
+hints:
+  - |-
+    No `ls -l`, o SUID aparece como um `s` no lugar do `x` do dono: `-rwsr-xr-x`.
+  - |-
+    O `find` acha pelo bit: `-perm -4000` quer dizer: tem o SUID ligado, com ou sem as outras permissões.
+  - |-
+    `find / -perm -4000 -type f 2>/dev/null` e procure o que não parece do sistema.
+setup:
+  - run: |-
+      mkdir -p /opt/colegio/scripts
+      printf '#!/bin/sh\necho backup\n' > /opt/colegio/scripts/backup-notas
+      chmod 4755 /opt/colegio/scripts/backup-notas
+      printf '#!/bin/sh\necho ok\n' > /opt/colegio/scripts/relatorio
+      chmod 755 /opt/colegio/scripts/relatorio
+goal:
+  type: "resposta"
+  label: "Caminho completo do programa"
+  run: "find /opt -perm -4000 -type f"
+solution:
+  - cmd: "find / -perm -4000 -type f 2>/dev/null"
+    what: |-
+      Lista os arquivos com SUID. Os de sistema ficam em `/bin` e `/usr/bin` (como o `su` e o `passwd`); o estranho está em `/opt/colegio/scripts`.
+  - cmd: "ls -l /opt/colegio/scripts"
+    what: |-
+      O `backup-notas` aparece como `-rwsr-xr-x`: o `s` é o SUID.
+takeaway: |-
+  Programa com SUID de root fora das pastas do sistema é o primeiro alvo de quem já entrou com um usuário comum.
+  O Linux ignora o SUID em scripts de shell, mas num programa compilado ele vale, e `chmod u-s arquivo` desliga.

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { CHALLENGE_CHECK, newFlag, sameAnswer } from "@homelab/shared";
+import { newFlag, sameAnswer } from "@homelab/shared";
 import type { AnswerResult, Check, CheckItemResult, CheckResult, LabLog, LabLogLine, LabSpec, LabState } from "@homelab/shared";
 import { LABEL_APP, LABEL_LAB, planLab, type LabPlan } from "./docker/planner.js";
 import type { Runtime } from "./docker/runtime.js";
@@ -19,8 +19,8 @@ interface ActiveLab {
   state: LabState;
   plan: LabPlan;
   spec: LabSpec;
-  /** Flag desta subida (só desafios). Nunca sai do servidor. */
-  flag?: string;
+  /** Flags desta subida, por passo (só desafios). Nunca saem do servidor. */
+  flags: Record<string, string>;
 }
 
 const SETUP_TIMEOUT_MS = 60_000;
@@ -60,6 +60,11 @@ export class LabManager {
     const next = this.queue.then(fn, fn);
     this.queue = next.catch(() => undefined);
     return next;
+  }
+
+  /** Acrescenta um lab que só existe a partir de agora (as missões do dia). */
+  register(spec: LabSpec): void {
+    this.specs.set(spec.id, spec);
   }
 
   current(): LabState | undefined {
@@ -136,8 +141,8 @@ export class LabManager {
         nodes: plan.containers.map((c) => ({ id: c.nodeId, container: c.name, running: false })),
         startedAt: new Date().toISOString(),
       };
-      const flag = spec.flag ? this.makeFlag() : undefined;
-      this.active = { state, plan, spec, ...(flag ? { flag } : {}) };
+      const flags = Object.fromEntries((spec.steps ?? []).filter((s) => s.type === "flag").map((s) => [s.id, this.makeFlag()]));
+      this.active = { state, plan, spec, flags };
 
       try {
         for (const net of plan.networks) {
@@ -158,7 +163,7 @@ export class LabManager {
         for (const [i, step] of spec.setup.entries()) {
           this.log("info", `[${step.node}] preparando o cenário, passo ${i + 1} de ${spec.setup.length}`);
           const container = plan.containers.find((c) => c.nodeId === step.node)!.name;
-          const run = flag ? step.run.replaceAll("{{FLAG}}", flag) : step.run;
+          const run = step.run.replace(/\{\{FLAG:([a-z0-9-]+)\}\}/g, (_m, id: string) => flags[id] ?? "");
           if (step.detach) {
             await this.runtime.exec(container, run, { detach: true });
           } else {
@@ -239,19 +244,19 @@ export class LabManager {
    * Confere a flag ou a resposta de um desafio. Na resposta, o check "resolvido" roda na máquina e escreve a
    * resposta certa; o que a pessoa digitou é comparado com isso, e a resposta certa nunca vai para o navegador.
    */
-  async answer(labId: string, typed: string): Promise<AnswerResult> {
+  async answer(labId: string, stepId: string, typed: string): Promise<AnswerResult> {
     const lab = this.get(labId);
-    if (lab.spec.answer) {
-      const check = lab.spec.checks.find((c) => c.id === CHALLENGE_CHECK);
-      if (!check) throw new LabError("Este desafio não tem resposta para conferir.", 400);
-      const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
-      const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 }).catch(() => {
-        throw new LabError(`A máquina ${check.node} não respondeu. Se o lab caiu, suba de novo.`, 409);
-      });
-      return { correct: !r.timedOut && r.exitCode === 0 && sameAnswer(typed, r.stdout) };
-    }
-    if (!lab.flag) throw new LabError("Este lab não é um desafio com flag.", 400);
-    return { correct: sameAnswer(typed, lab.flag) };
+    const step = lab.spec.steps?.find((x) => x.id === stepId);
+    if (!step) throw new LabError(`Passo desconhecido: ${stepId}`, 404);
+    if (step.type === "flag") return { correct: sameAnswer(typed, lab.flags[stepId] ?? "") };
+    const check = lab.spec.checks.find((c) => c.id === stepId);
+    if (!check) throw new LabError("Este passo não tem conferência.", 400);
+    if (step.type === "estado") return { correct: (await this.runCheck(lab, check)).passed };
+    const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
+    const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 }).catch(() => {
+      throw new LabError(`A máquina ${check.node} não respondeu. Se o lab caiu, suba de novo.`, 409);
+    });
+    return { correct: !r.timedOut && r.exitCode === 0 && sameAnswer(typed, r.stdout) };
   }
 
   private async runCheck(lab: ActiveLab, check: Check): Promise<CheckItemResult> {

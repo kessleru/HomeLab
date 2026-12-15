@@ -1,0 +1,40 @@
+id: "o-erro-de-anteontem"
+title: "O erro de anteontem"
+theme: "ler"
+level: 3
+commands: ["zcat", "grep", "ls"]
+host: "logs"
+story: |-
+  O sistema da Pizzaria Forno a Lenha guarda um log por dia em `/var/log/pizzaria` e compacta os antigos com gzip.
+  O dono quer a linha de ERRO de anteontem, a única daquele dia. Ela tem a flag.
+hints:
+  - |-
+    Os logs antigos terminam em `.gz`. Liste a pasta para ver os nomes.
+  - |-
+    O `zcat` mostra um arquivo compactado sem precisar descompactar no disco.
+  - |-
+    `zcat /var/log/pizzaria/app.log.2.gz | grep ERRO`
+setup:
+  - run: |-
+      mkdir -p /var/log/pizzaria && cd /var/log/pizzaria
+      for d in 1 2 3 4; do
+        for i in $(seq 200); do echo "dia -$d pedido $i entregue"; done > app.log.$d
+      done
+      sed -i '87s/.*/dia -2 ERRO forno 2 desligou sozinho, código {{FLAG}}/' app.log.2
+      sed -i '40s/.*/dia -3 ERRO impressora sem papel/' app.log.3
+      gzip app.log.1 app.log.2 app.log.3 app.log.4
+      for i in $(seq 50); do echo "hoje pedido $i entregue"; done > app.log
+goal:
+  type: "flag"
+solution:
+  - cmd: "ls /var/log/pizzaria"
+    what: |-
+      `app.log` é o de hoje, `app.log.1.gz` o de ontem, `app.log.2.gz` o de anteontem, e assim por diante.
+  - cmd: "zcat /var/log/pizzaria/app.log.2.gz | grep ERRO"
+    what: |-
+      O `zcat` descompacta na tela, sem tocar no arquivo, e o `grep` filtra o erro.
+solve:
+  - "zcat /var/log/pizzaria/app.log.2.gz | grep ERRO"
+takeaway: |-
+  O `logrotate` faz exatamente isso nos servidores: renomeia o log, compacta os antigos e apaga os muito velhos.
+  Para procurar em todos de uma vez, `zcat app.log.*.gz | grep ERRO`.

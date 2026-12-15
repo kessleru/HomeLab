@@ -4,7 +4,10 @@ import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
 import {
   toLessonSummary,
-  toPublicChallenge,
+  dayKey,
+  missionToLabSpec,
+  missionsFor,
+  toPublicMission,
   toPublicLesson,
   toPublic,
   toSummary,
@@ -83,13 +86,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!l) return reply.status(404).send({ error: "Lição não encontrada." });
     return toPublicLesson(l);
   });
-  const challenges = (deps.challenges ?? []).map(toPublicChallenge);
-  app.get("/api/challenges", async () => challenges);
+  // As missões do dia saem da data do computador: virou meia-noite, vêm as novas.
+  const missionsToday = () => missionsFor(deps.challenges ?? [], dayKey());
+  app.get("/api/missions/today", async () => missionsToday().map(toPublicMission));
 
-  app.post<{ Params: { labId: string }; Body: { text?: unknown } }>("/api/labs/:labId/answer", async (req, reply) => {
-    const text = req.body?.text;
+  app.post<{ Params: { labId: string }; Body: { step?: unknown; text?: unknown } }>("/api/labs/:labId/answer", async (req, reply) => {
+    const { step, text } = req.body ?? {};
+    if (typeof step !== "string") return reply.status(400).send({ error: "Informe o passo." });
     if (typeof text !== "string" || !text.trim()) return reply.status(400).send({ error: "Escreva a flag ou a resposta." });
-    return deps.labs.answer(req.params.labId, text.slice(0, 200));
+    return deps.labs.answer(req.params.labId, step, text.slice(0, 200));
   });
 
   app.get("/api/scene-examples", async () => deps.sceneExamples ?? []);
@@ -105,6 +110,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post<{ Body: { caseId?: unknown } }>("/api/labs", async (req, reply) => {
     const caseId = req.body?.caseId;
     if (typeof caseId !== "string") return reply.status(400).send({ error: "Informe caseId." });
+    if (caseId.startsWith("missao-")) {
+      const mission = missionsToday().find((m) => m.id === caseId);
+      if (!mission) return reply.status(404).send({ error: "Essa missão não é de hoje. Volte ao início para ver as de hoje." });
+      deps.labs.register(missionToLabSpec(mission));
+    }
     return deps.labs.start(caseId);
   });
 
