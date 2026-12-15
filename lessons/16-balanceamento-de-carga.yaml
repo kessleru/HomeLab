@@ -2,7 +2,7 @@ id: balanceamento-de-carga
 title: Balanceador de carga e checagem de saúde
 area: arquitetura
 level: intermediario
-minutes: 15
+minutes: 25
 summary: Entender como um balanceador reparte os pedidos entre vários servidores e por que ele precisa saber quem está vivo para uma queda não virar erro para o cliente.
 requires: [http]
 practice:
@@ -130,20 +130,65 @@ pages:
     blocks:
       - type: text
         md: |
-          Na máquina de treino tem um balanceador (o mini-lb) na frente de dois servidores. A configuração fica em
-          `/etc/mini-lb.conf`: `SERVIDORES` é a lista, e `CHECAGEM` diz se o balanceador consulta a checagem de
-          saúde, que já está rodando (o mini-lb-saude) e grava quem respondeu em `/var/lib/mini-lb/saudaveis`.
-          No cliente, o comando `carga` faz vários pedidos e conta os erros:
+          A máquina de treino desta lição tem quatro máquinas na rede `10.48.1.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz]
+        rows:
+          - ["Cliente", "`10.48.1.30`", "Faz os pedidos, como o navegador de quem visita o site."]
+          - ["Balanceador", "`10.48.1.10`", "Roda o `mini-lb`, um balanceador pequeno feito para o lab. É o único endereço que o cliente conhece."]
+          - ["app-1", "`10.48.1.11`", "Um servidor do site. A página diz `servido por app-1`, para você ver quem atendeu."]
+          - ["app-2", "`10.48.1.12`", "O outro servidor, igual, com a página `servido por app-2`."]
+      - type: text
+        md: |
+          Pedindo a página quatro vezes ao balanceador, a resposta alterna entre os dois, que é o rodízio da primeira
+          página acontecendo:
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: for i in 1 2 3 4; do wget -qO- http://10.48.1.10/; done
+          - out: |
+              <p>servido por app-1</p>
+              <p>servido por app-2</p>
+              <p>servido por app-1</p>
+              <p>servido por app-2</p>
+      - type: text
+        md: |
+          O `for i in 1 2 3 4` só serve para repetir quatro vezes; o `i` nem é usado.
+
+          A configuração do balanceador fica em `/etc/mini-lb.conf`. `SERVIDORES` é a lista de para quem repartir, e
+          `CHECAGEM` diz se o balanceador consulta a checagem de saúde. A checagem já está rodando (é o programa
+          `mini-lb-saude`, que pede `/saude` a cada servidor a cada 2 segundos) e grava quem respondeu no arquivo
+          `/var/lib/mini-lb/saudaveis`. Com `CHECAGEM=nao`, o balanceador ignora esse arquivo:
+      - type: terminal
+        host: lb
+        lines:
+          - cmd: cat /etc/mini-lb.conf
+          - out: |
+              SERVIDORES="10.48.1.11 10.48.1.12"
+              CHECAGEM=nao
+          - cmd: cat /var/lib/mini-lb/saudaveis
+          - out: " 10.48.1.11 10.48.1.12"
+      - type: text
+        md: |
+          No cliente, o comando `carga` (feito para o lab) faz vários pedidos seguidos e conta quantos deram certo. Ele
+          recebe o endereço e quantos pedidos fazer:
       - type: terminal
         host: cliente
         lines:
           - cmd: carga http://10.48.1.10/ 10
           - out: "pedidos: 10  certos: 10  erros: 0  (0% de erro, 0 s)"
+      - type: text
+        md: |
+          A linha diz quantos pedidos foram feitos, quantos voltaram com 200, quantos falharam, a porcentagem de erro e
+          quanto tempo levou. Com os dois servidores de pé, nenhum erro.
       - type: try
         id: derrubar-app2
         task: |
-          No **app-2**, pare o site com `pkill -f '[m]ini-web'`. Os colchetes impedem que o pkill encontre a si
-          mesmo. Depois rode `carga http://10.48.1.10/ 10` no **cliente** e veja os erros aparecerem.
+          No **app-2**, pare o site com `pkill -f '[m]ini-web'`. O `pkill` é o `kill` que acha o processo pelo nome em vez
+          do PID, e o `-f` procura no comando completo, como o `pgrep` da lição de processos. Os colchetes impedem que o
+          pkill encontre a própria linha de comando. Depois rode `carga http://10.48.1.10/ 10` no **cliente**: deve
+          aparecer `pedidos: 10  certos: 5  erros: 5  (50% de erro, 0 s)`, porque metade dos pedidos ainda vai para o
+          app-2 e volta com `502 Bad Gateway`.
         node: app-2
         run: "! wget -qO- -T 1 http://127.0.0.1/saude"
         expect: {}
@@ -152,7 +197,9 @@ pages:
       - type: try
         id: ligar-checagem
         task: |
-          No **balanceador**, ligue a checagem com `sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf` e
+          No **balanceador**, olhe primeiro a lista de saudáveis: `cat /var/lib/mini-lb/saudaveis` já mostra só o
+          `10.48.1.11`, porque a checagem percebeu a queda. Ligue a consulta a essa lista com
+          `sed -i 's/CHECAGEM=nao/CHECAGEM=sim/' /etc/mini-lb.conf` (o `sed -i` troca o texto dentro do arquivo) e
           espere uns 2 segundos. Rode a carga de novo no cliente: com o app-2 ainda caído, os erros somem.
         node: lb
         run: grep -q '^CHECAGEM=sim' /etc/mini-lb.conf && carga http://127.0.0.1/ 12
@@ -162,8 +209,10 @@ pages:
       - type: try
         id: devolver-app2
         task: |
-          No **app-2**, ligue o site de novo com `(mini-web 80 /www > /dev/null 2>&1 &)`. Em até 2 segundos ele
-          volta para `/var/lib/mini-lb/saudaveis`, e a carga volta a mostrar respostas dos dois servidores.
+          No **app-2**, ligue o site de novo com `(mini-web 80 /www > /dev/null 2>&1 &)`. Os parênteses rodam o comando
+          num shell separado, e assim ele continua rodando mesmo se você fechar o terminal; o resto é o segundo plano da
+          lição de processos. Em até 2 segundos o app-2 volta para `/var/lib/mini-lb/saudaveis`, e as páginas voltam a
+          alternar entre os dois servidores.
         node: lb
         run: grep -q '^CHECAGEM=sim' /etc/mini-lb.conf && grep -q 10.48.1.12 /var/lib/mini-lb/saudaveis
         expect: {}
