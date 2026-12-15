@@ -2,7 +2,7 @@ id: dividir-rede
 title: Dividir uma rede em sub-redes
 area: redes
 level: iniciante
-minutes: 20
+minutes: 30
 summary: Cortar uma rede /24 em pedaços, calcular rede, broadcast e quantas máquinas cabem, e planejar a rede de uma empresa pequena.
 requires: [ip-e-rede]
 practice:
@@ -24,8 +24,12 @@ pages:
           celular de um visitante está a um ping do servidor com a planilha de pedidos.
 
           Dividir a rede em **sub-redes** separa esses grupos. Cada grupo ganha um pedaço do intervalo de endereços,
-          e o tráfego entre um pedaço e outro passa obrigatoriamente por um roteador, onde dá para pôr regra:
-          "Wi-Fi de visitante só sai para a internet".
+          e o tráfego entre um pedaço e outro passa obrigatoriamente por um **roteador**: uma máquina com uma interface
+          em cada sub-rede, que recebe o pacote de um lado e entrega do outro. Como tudo passa por ele, é nele que se
+          põe regra, por exemplo "Wi-Fi de visitante só sai para a internet".
+
+          Lembra da lição anterior: duas máquinas só conversam direto quando a parte da rede do IP delas é igual. Dividir
+          é exatamente fazer a parte da rede ficar diferente entre os grupos, aumentando a máscara.
       - type: scene
         caption: Uma rede só, depois três
         scene:
@@ -55,8 +59,9 @@ pages:
       - type: note
         tone: na-pratica
         md: |
-          Na nuvem acontece o mesmo com outro nome. Uma VPC da AWS recebe um bloco como `10.0.0.0/16`, e você corta
-          em subnets: as públicas (com saída para a internet) para o balanceador, as privadas para o banco de dados.
+          Na nuvem acontece o mesmo com outro nome. Uma **VPC** da AWS (*Virtual Private Cloud*, a rede privada da sua
+          conta) recebe um bloco como `10.0.0.0/16`, e você corta em *subnets*: as públicas, com saída para a internet,
+          para o balanceador, e as privadas para o banco de dados.
 
   - title: Cada bit a mais corta pela metade
     blocks:
@@ -77,6 +82,19 @@ pages:
             `.64`, `.128` e `.192`. Não existe `/26` começando em `.50`.
           - Toda sub-rede perde dois endereços: o primeiro (o nome da rede) e o último (o broadcast). Uma `/30` tem 4
             endereços e só 2 servem para máquinas, que é exatamente o que um cabo entre dois roteadores precisa.
+      - type: text
+        md: |
+          O motivo dos múltiplos aparece nos bits. Numa `/26`, dos 8 bits do último octeto, os 2 primeiros passaram a
+          ser da rede. Com 2 bits só existem quatro combinações, e cada uma é o começo de uma sub-rede. Os 6 bits que
+          sobram são das máquinas e vão de `000000` a `111111`, 64 endereços em cada pedaço.
+      - type: table
+        head: [Bits da rede, Bits das máquinas, Primeiro endereço, Último endereço]
+        rows:
+          - ["`00`", "`000000` a `111111`", "`.0` (0)", "`.63` (0 + 63)"]
+          - ["`01`", "`000000` a `111111`", "`.64` (64)", "`.127` (64 + 63)"]
+          - ["`10`", "`000000` a `111111`", "`.128` (128)", "`.191` (128 + 63)"]
+          - ["`11`", "`000000` a `111111`", "`.192` (128 + 64)", "`.255` (192 + 63)"]
+        caption: Os 4 pedaços de uma /24 cortada em /26, lendo só o último octeto. O bit que vale 128 e o que vale 64 decidem o pedaço.
       - type: table
         head: [Máscara, Endereços, Para máquinas, Começos possíveis dentro de uma /24]
         rows:
@@ -101,6 +119,19 @@ pages:
 
           Então `192.168.10.70/26` vive em `192.168.10.64/26`, junto com as máquinas de `.65` a `.126`.
           Um `192.168.10.130` com a mesma máscara já está em outra sub-rede (`.128/26`).
+      - type: text
+        md: |
+          Para conferir a conta existe o `ipcalc` (de *IP calculator*, calculadora de IP). A máquina de treino desta
+          lição é uma só, a **máquina do admin**: o computador da pessoa que cuida da TI da Café Serra Alta, com o IP
+          `192.168.10.200` na rede da empresa. É nela que você vai rodar os comandos. As flags usadas aqui:
+      - type: table
+        head: [Parte, O que faz]
+        rows:
+          - ["`ipcalc`", "Calcula os endereços de uma rede a partir de um IP com máscara."]
+          - ["`-n`", "*network*: mostra o endereço da rede, na linha `NETWORK=`."]
+          - ["`-b`", "*broadcast*: mostra o último endereço, o de broadcast, na linha `BROADCAST=`."]
+          - ["`-nb`", "As duas juntas. Flags de uma letra podem ir coladas atrás de um só traço."]
+          - ["`192.168.10.70/26`", "O IP que você quer analisar, sempre com a máscara."]
       - type: terminal
         host: admin
         lines:
@@ -114,14 +145,18 @@ pages:
               NETWORK=192.168.10.128
       - type: text
         md: |
-          O `ipcalc` faz a conta por você: `-n` pede a rede e `-b` pede o broadcast. Ele existe em quase todo Linux
-          (no Alpine vem no BusyBox). Use para conferir, mas saiba fazer de cabeça: em entrevista e em incidente
-          ninguém espera você instalar programa.
+          A saída tem uma linha por pergunta, no formato `NOME=valor`, que é fácil de usar dentro de um script. As duas
+          respostas batem com a conta de cabeça: `.70` está na rede `.64`, e `.130` já está na rede `.128`.
+
+          Use o `ipcalc` para conferir, mas saiba fazer de cabeça: em entrevista e em incidente ninguém espera você
+          instalar programa.
       - type: try
         id: rede-do-ip
         task: |
-          Calcule de cabeça a rede de `192.168.10.200/27` (a máquina do admin) e escreva a resposta num arquivo:
-          `echo 192.168.10.X > /tmp/rede.txt`, trocando o X. Depois confira com `ipcalc -n 192.168.10.200/27`.
+          Calcule de cabeça a rede de `192.168.10.200/27`, o IP da própria máquina do admin com uma máscara `/27`.
+          Escreva a resposta num arquivo com `echo 192.168.10.X > /tmp/rede.txt`, trocando o X: o `echo` repete na
+          saída o texto que você escreveu depois dele, e o `>` manda essa saída para o arquivo. Depois confira com
+          `ipcalc -n 192.168.10.200/27`.
         node: admin
         run: test "$(tr -d ' \n' < /tmp/rede.txt)" = 192.168.10.192
         expect: {}
@@ -146,10 +181,21 @@ pages:
           - ["`192.168.10.192/26`", "Reserva", "0", "62", "(ainda não)"]
       - type: text
         md: |
-          Três convenções que poupam confusão: o gateway de cada sub-rede é o **primeiro** IP utilizável; servidores
-          e impressoras ficam com IPs fixos no começo da faixa; e o DHCP distribui o resto. Anote o plano num lugar que
+          O **gateway** de uma sub-rede é o IP do roteador dentro dela, o endereço para onde as máquinas mandam tudo que
+          é de outra rede (a lição de rotas mostra isso funcionando). O **DHCP** (*Dynamic Host Configuration Protocol*)
+          é o serviço que entrega IP sozinho para cada máquina que se liga, como acontece com o seu celular no Wi-Fi de casa.
+
+          Três convenções poupam confusão: o gateway de cada sub-rede é o **primeiro** IP utilizável; servidores e
+          impressoras ficam com IPs fixos no começo da faixa, porque os outros precisam achar eles sempre no mesmo
+          endereço; e o DHCP distribui o resto. Anote o plano num lugar que
           o time consulta (um README do repositório de infraestrutura serve), porque daqui a um ano ninguém lembra
           por que o estoque é `.64`.
+      - type: note
+        tone: na-pratica
+        md: |
+          No Linux Mint o `ipcalc` é outro programa, instalado com `sudo apt install ipcalc` (o `sudo` roda como
+          administrador e o `apt install` baixa e instala o pacote). A saída dele é maior: além da rede e do broadcast,
+          mostra a máscara nas duas formas, o primeiro e o último IP de máquina e os bits de cada endereço.
       - type: note
         tone: cuidado
         md: |
@@ -159,10 +205,10 @@ pages:
         id: plano-estoque
         task: |
           O estoque vai ganhar uma impressora com IP fixo, logo depois do gateway. Ponha esse IP na máquina do admin
-          para testar o plano: `ip addr add 192.168.10.66/26 dev eth0` (o `add` acrescenta o IP na placa `eth0`
-          sem tirar o que ela já tem).
+          para testar o plano: `ip addr add 192.168.10.66/26 dev eth0`. É o mesmo comando da lição anterior: `add`
+          acrescenta o IP sem tirar o que a interface já tem, e `dev eth0` diz em qual interface. Confira com `ip -br addr`.
         node: admin
         run: ip -4 addr show dev eth0 | grep -q '192.168.10.66/26'
         expect: {}
-        failHint: A placa eth0 ainda não tem 192.168.10.66/26. Confira o comando, com a máscara /26 junto do IP.
+        failHint: A interface eth0 ainda não tem 192.168.10.66/26. Confira o comando, com a máscara /26 junto do IP.
         done: "Com /26, a máquina sabe que .65 a .126 estão na mesma sub-rede e que qualquer outro endereço precisa passar pelo gateway .65."
