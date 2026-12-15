@@ -250,6 +250,8 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
     "backup-conf": [{ node: "servidor", run: "cp /etc/loja/app.conf /etc/loja/app.conf.bak" }],
     "erros-do-banco": [{ node: "servidor", run: "grep 'ERRO banco' /var/log/loja/app.log > /tmp/erros-banco.txt" }],
     "pasta-release": [{ node: "servidor", run: "mkdir -p /srv/loja/releases/2026-12-13" }],
+    "achar-log": [{ node: "servidor", run: "find / -name '*.log' 2>/dev/null > /tmp/logs.txt" }],
+    "editar-limite": [{ node: "servidor", run: "sed -i 's/^limite_pedidos=200$/limite_pedidos=300/' /etc/loja/app.conf" }],
   },
   processos: {
     "achar-pid": [{ node: "servidor", run: "pgrep -f '[g]era-miniaturas' > /tmp/pid.txt" }],

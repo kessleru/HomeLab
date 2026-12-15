@@ -2,7 +2,7 @@ id: terminal-e-arquivos
 title: Terminal, pastas e arquivos
 area: linux
 level: iniciante
-minutes: 20
+minutes: 30
 summary: Andar pelas pastas de um servidor Linux, saber onde ficam configuração e log, e ler, procurar e copiar arquivos sem medo.
 practice:
   networks:
@@ -29,16 +29,53 @@ practice:
           echo '14:02:30 INFO pedido 4413 recebido'
         } > /var/log/loja/app.log
 pages:
+  - title: Como um comando é montado
+    blocks:
+      - type: text
+        md: |
+          O **terminal** é a janela onde você digita, e quem lê o que você digita é o **shell**, um programa que entende a
+          linha, acha o programa pedido e roda. Nas máquinas de treino o shell é o `bash`, o mesmo do Linux Mint.
+
+          A máquina de treino desta lição é uma só: o **servidor da loja**, `10.43.1.10`, que roda o sistema de pedidos de
+          uma loja on-line. O sistema tem um arquivo de configuração, um log com o que aconteceu hoje e a pasta do site.
+          Quando você abre o terminal dele, aparece o **prompt**, o texto que fica antes do cursor esperando você:
+      - type: terminal
+        host: servidor
+        lines:
+          - out: "servidor:~#"
+      - type: text
+        md: |
+          O prompt diz onde você está: `servidor` é o nome da máquina, `~` é a pasta atual (o `~` é a sua pasta
+          pessoal) e o `#` diz que você é o **root**, o administrador, que pode tudo. Um usuário comum vê `$` no lugar.
+
+          Todo comando segue o mesmo formato: o nome do programa, depois as **opções** (também chamadas de flags, começam
+          com `-` e mudam o jeito do programa trabalhar) e depois os **argumentos** (em quê ele trabalha, quase sempre um
+          arquivo ou uma pasta). As partes são separadas por espaço.
+      - type: table
+        head: [Parte, Em "ls -l /var/log", O que é]
+        rows:
+          - ["Programa", "`ls`", "O que vai rodar. `ls` vem de *list*, listar."]
+          - ["Opção", "`-l`", "Muda o jeito: `-l` (de *long*) mostra uma linha comprida por arquivo, com detalhes."]
+          - ["Argumento", "`/var/log`", "Em quê: a pasta a listar. Sem argumento, o ls lista a pasta atual."]
+      - type: text
+        md: |
+          Opções de uma letra podem ir juntas atrás de um traço só: `ls -la` é o mesmo que `ls -l -a`. Opções compridas
+          usam dois traços e uma palavra inteira, como `--help`. Para descobrir as opções de qualquer programa, rode
+          `programa --help` (um resumo) ou `man programa` (o manual completo, que sai com `q`). As máquinas de treino usam
+          o BusyBox, uma versão compacta dos comandos, e por isso o `--help` delas é mais curto que o do Linux Mint.
+
   - title: Onde você está
     blocks:
       - type: text
         md: |
-          O terminal sempre está "dentro" de uma pasta, o **diretório atual**. Quase todo comando age nela se você não
-          disser outra. Três comandos bastam para andar:
-
-          - `pwd` mostra onde você está.
-          - `ls` lista o que tem aqui (`ls -l` mostra detalhes, `ls -a` inclui os arquivos escondidos, que começam com ponto).
-          - `cd pasta` entra numa pasta; `cd ..` volta uma; `cd` sozinho volta para a sua pasta pessoal.
+          O terminal sempre está "dentro" de uma pasta, o **diretório atual** (diretório é o nome técnico de pasta).
+          Quase todo comando age nela se você não disser outra. Três comandos bastam para andar:
+      - type: table
+        head: [Comando, De onde vem o nome, O que faz]
+        rows:
+          - ["`pwd`", "*print working directory*, mostrar o diretório de trabalho", "Mostra o caminho completo da pasta onde você está."]
+          - ["`ls`", "*list*, listar", "Lista o que tem na pasta. `ls -l` mostra detalhes; `ls -a` (*all*) inclui os arquivos escondidos, que começam com ponto."]
+          - ["`cd pasta`", "*change directory*, mudar de diretório", "Entra numa pasta. `cd ..` volta uma pasta para cima; `cd` sozinho volta para a sua pasta pessoal."]
       - type: terminal
         host: servidor
         lines:
@@ -48,28 +85,46 @@ pages:
           - cmd: ls -l
           - out: |
               total 4
-              -rw-r--r--    1 root     root           321 Dec 13 14:02 app.log
+              -rw-rw-rw-    1 root     root           297 Dec 15 00:16 app.log
           - cmd: cd ..
           - cmd: pwd
           - out: /var/log
       - type: text
         md: |
+          O `cd` não escreve nada quando dá certo; você confere com o `pwd` ou olhando o prompt. A linha do `ls -l` tem
+          sete partes, da esquerda para a direita:
+      - type: table
+        head: [Parte, Na linha do app.log, O que quer dizer]
+        rows:
+          - ["Tipo e permissões", "`-rw-rw-rw-`", "O primeiro caractere é o tipo (`-` arquivo, `d` pasta, `l` atalho). O resto são as permissões, assunto da próxima lição."]
+          - ["Links", "`1`", "Quantos nomes apontam para este arquivo. Quase sempre 1; pode ignorar."]
+          - ["Dono", "`root`", "O usuário dono do arquivo."]
+          - ["Grupo", "`root`", "O grupo dono do arquivo."]
+          - ["Tamanho", "`297`", "Em bytes. Com `ls -lh` (*human*) aparece em K, M e G."]
+          - ["Data", "`Dec 15 00:16`", "A última vez que o conteúdo mudou."]
+          - ["Nome", "`app.log`", "O nome do arquivo."]
+      - type: text
+        md: |
+          O `total 4` da primeira linha é o espaço que a pasta ocupa no disco, em blocos de 1 KB, e raramente interessa.
+
           Um caminho que começa com `/` é **absoluto**: vale de qualquer lugar (`/var/log/loja/app.log`). Sem a barra é
-          **relativo** ao diretório atual (`loja/app.log`, se você estiver em `/var/log`). O `~` é atalho para a sua
-          pasta pessoal: `/root` para o root, `/home/maria` para a Maria.
+          **relativo** ao diretório atual (`loja/app.log`, se você estiver em `/var/log`). Dois nomes especiais existem em
+          toda pasta: `.` é a própria pasta e `..` é a pasta de cima, e é por isso que `cd ..` sobe. Eles aparecem quando
+          você roda `ls -a`. O `~` é atalho para a sua pasta pessoal: `/root` para o root, `/home/maria` para a Maria.
       - type: note
         tone: dica
         md: |
           Aperte Tab no meio de um nome e o terminal completa sozinho. Duas vezes Tab mostra as opções. Isso evita erro
-          de digitação em caminho longo e mostra rápido o que existe numa pasta.
+          de digitação em caminho longo e mostra rápido o que existe numa pasta. A seta para cima traz de volta os
+          comandos anteriores.
 
   - title: Cada coisa na sua pasta
     blocks:
       - type: text
         md: |
-          Linux não tem `C:` nem `D:`. Tudo fica numa árvore só que começa em `/`, e cada pasta de cima tem um papel
-          combinado entre as distribuições. Saber esse mapa encurta muito qualquer investigação: configuração está em
-          `/etc`, log está em `/var/log`, e assim por diante.
+          Linux não tem `C:` nem `D:`. Tudo fica numa árvore só que começa em `/`, a **raiz**, e cada pasta de cima tem
+          um papel combinado entre as distribuições (o Linux Mint, o Ubuntu e o Alpine seguem o mesmo mapa). Saber esse
+          mapa encurta muito qualquer investigação: configuração está em `/etc`, log está em `/var/log`, e assim por diante.
       - type: table
         head: [Pasta, O que tem, Exemplo]
         rows:
@@ -78,10 +133,10 @@ pages:
           - ["`/var/lib`", "Dados que os programas guardam", "`/var/lib/postgresql/`"]
           - ["`/srv`", "Arquivos servidos por este servidor (sites, uploads)", "`/srv/loja/public/`"]
           - ["`/home`", "Pastas pessoais dos usuários", "`/home/maria`"]
-          - ["`/root`", "Pasta pessoal do root", ""]
+          - ["`/root`", "Pasta pessoal do root", "`/root/.bashrc`"]
           - ["`/tmp`", "Temporários; costuma ser limpa no reboot", "`/tmp/teste.txt`"]
-          - ["`/usr/local/bin`", "Programas e scripts instalados à mão", "`/usr/local/bin/backup-diario`"]
-          - ["`/proc`", "Arquivos de mentira que mostram o estado do kernel", "`/proc/sys/net/ipv4/ip_forward`"]
+          - ["`/usr/bin` e `/usr/local/bin`", "Programas. O `local` é para os instalados à mão", "`/usr/local/bin/backup-diario`"]
+          - ["`/proc`", "Arquivos que o kernel monta na hora para mostrar o estado dele", "`/proc/sys/net/ipv4/ip_forward`"]
       - type: scene
         caption: Onde procurar quando a loja dá erro
         scene:
@@ -97,26 +152,74 @@ pages:
             - { from: raiz, to: log }
             - { from: raiz, to: srv }
           steps:
-            - say: Três pastas para uma mesma aplicação, cada uma com um papel.
+            - say: O sistema de pedidos da loja usa três pastas, cada uma com um papel.
             - say: Quando algo quebra, o log conta o que aconteceu e a que horas.
               focus: [log]
             - say: "A configuração diz com quem a aplicação fala: banco, porta, limites."
               focus: [etc]
             - say: E os arquivos que o site entrega ficam separados de tudo isso.
               focus: [srv]
+      - type: text
+        md: |
+          Quando você não sabe onde um arquivo está, o `find` procura pelo nome em todas as pastas abaixo de um ponto
+          de partida. `find / -name app.log` começa na raiz e procura arquivos chamados exatamente `app.log`. Ele também
+          tenta entrar em pastas que não pode ler e reclama de cada uma; o `2>/dev/null` joga essas reclamações fora.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: find / -name app.log 2>/dev/null
+          - out: /var/log/loja/app.log
+          - cmd: find /etc/loja -type f
+          - out: /etc/loja/app.conf
+      - type: text
+        md: |
+          O `-type f` (*file*) limita a arquivos comuns; `-type d` seria só pastas. O nome aceita asterisco, entre aspas:
+          `find /etc -name '*.conf'` acha todo arquivo terminado em `.conf`.
+      - type: try
+        id: achar-log
+        task: |
+          No **servidor da loja**, descubra onde ficam os arquivos `.log` e guarde a lista:
+          `find / -name '*.log' 2>/dev/null > /tmp/logs.txt`. As aspas evitam que o shell troque o `*` antes do find
+          ver. Depois veja a lista com `cat /tmp/logs.txt`.
+        node: servidor
+        run: grep -q '/var/log/loja/app.log' /tmp/logs.txt
+        expect: {}
+        failHint: A lista em /tmp/logs.txt não tem o /var/log/loja/app.log. Confira as aspas em volta de '*.log' e o > antes do arquivo.
+        done: O log da loja está em /var/log/loja/app.log, no lugar que o mapa de pastas diz que logs ficam.
 
   - title: Ler e procurar
     blocks:
       - type: text
         md: |
           Para ler um arquivo, escolha o comando pelo tamanho dele:
-
-          - `cat arquivo` despeja tudo na tela, o que funciona bem para arquivo curto.
-          - `less arquivo` abre com rolagem; `/palavra` procura, `q` sai.
-          - `head -n 20 arquivo` mostra as 20 primeiras linhas e `tail -n 20` as 20 últimas.
-          - `tail -f arquivo` fica mostrando as linhas novas que chegam. É assim que se acompanha um log ao vivo (Ctrl+C sai).
-
-          E para procurar dentro de arquivos, `grep`:
+      - type: table
+        head: [Comando, O que faz]
+        rows:
+          - ["`cat arquivo`", "Despeja tudo na tela (de *concatenate*, juntar, porque ele também junta vários arquivos). Bom para arquivo curto."]
+          - ["`less arquivo`", "Abre com rolagem pelas setas. `/palavra` procura, `n` vai para a próxima ocorrência e `q` sai."]
+          - ["`head -n 20 arquivo`", "As 20 primeiras linhas (*head*, cabeça). Sem o `-n`, mostra 10."]
+          - ["`tail -n 20 arquivo`", "As 20 últimas linhas (*tail*, cauda). Num log, são as mais recentes."]
+          - ["`tail -f arquivo`", "Fica mostrando as linhas novas que chegam (*follow*, seguir). É assim que se acompanha um log ao vivo; Ctrl+C sai."]
+          - ["`wc -l arquivo`", "Conta as linhas (*word count*, com `-l` de *lines*)."]
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: cat /etc/loja/app.conf
+          - out: |
+              porta=8080
+              banco=10.43.1.50
+              limite_pedidos=200
+          - cmd: wc -l /var/log/loja/app.log
+          - out: 7 /var/log/loja/app.log
+          - cmd: head -n 2 /var/log/loja/app.log
+          - out: |
+              13:58:02 INFO pedido 4410 recebido
+              14:00:15 INFO pedido 4411 recebido
+      - type: text
+        md: |
+          O log tem 7 linhas, cada uma com a hora, o nível (`INFO` é aviso normal, `ERRO` é problema) e a mensagem. Num
+          servidor de verdade o log tem milhares de linhas, e ler tudo não dá. Para procurar dentro de arquivos existe o
+          `grep`, que mostra só as linhas que têm um texto:
       - type: terminal
         host: servidor
         lines:
@@ -131,50 +234,150 @@ pages:
           - out: "/etc/loja/app.conf:2:banco=10.43.1.50"
       - type: text
         md: |
-          O `-c` conta as linhas em vez de mostrar. O `-r` procura em todos os arquivos de uma pasta e o `-n` mostra o
-          número da linha. O último comando liga o erro do log à configuração: o IP do banco que não respondeu está na
-          linha 2 do `app.conf`.
+          O primeiro argumento do grep é o texto procurado, e o segundo é onde procurar. As opções usadas:
+
+          - `-c` (*count*) conta as linhas em vez de mostrar.
+          - `-r` (*recursive*) procura em todos os arquivos de uma pasta e das pastas de dentro.
+          - `-n` (*number*) mostra o número da linha. A saída fica no formato `arquivo:linha:conteúdo`.
+          - `-i` (*ignore case*), que não aparece aqui, ignora maiúscula e minúscula.
+
+          O último comando liga o erro do log à configuração: o IP do banco que não respondeu está na linha 2 do
+          `app.conf`. Esse é o caminho de quase toda investigação: o log diz o que falhou, e a configuração diz por quê.
 
   - title: Criar, copiar e apagar
     blocks:
       - type: table
-        head: [Comando, Faz]
+        head: [Comando, De onde vem, Faz]
         rows:
-          - ["`mkdir -p /srv/loja/releases/v2`", "Cria a pasta e as de cima que faltarem (`-p`)"]
-          - ["`cp app.conf app.conf.bak`", "Copia. Faça isto antes de editar qualquer configuração"]
-          - ["`mv velho.txt novo.txt`", "Move ou renomeia"]
-          - ["`rm arquivo`", "Apaga. Não existe lixeira no terminal"]
-          - ["`rm -r pasta`", "Apaga a pasta e tudo dentro (`-r`, recursivo)"]
+          - ["`mkdir -p /srv/loja/releases/v2`", "*make directory*", "Cria a pasta. O `-p` (*parents*) cria também as de cima que faltarem."]
+          - ["`cp app.conf app.conf.bak`", "*copy*", "Copia o primeiro para o segundo. Faça isto antes de editar qualquer configuração."]
+          - ["`mv velho.txt novo.txt`", "*move*", "Move ou renomeia. Renomear é mover para o mesmo lugar com outro nome."]
+          - ["`rm arquivo`", "*remove*", "Apaga. Não existe lixeira no terminal."]
+          - ["`rm -r pasta`", "*remove*", "Apaga a pasta e tudo dentro (`-r`, recursivo)."]
+          - ["`touch arquivo`", "tocar", "Cria um arquivo vazio, ou atualiza a data de um que já existe."]
       - type: note
         tone: cuidado
         md: |
-          `rm -rf` com uma variável vazia ou um espaço a mais já apagou servidor inteiro. Antes de apagar algo
-          importante, rode `ls` no mesmo caminho e leia o que aparece. E edite configuração sempre depois de um `cp`
-          para `.bak`: desfazer vira um `cp` de volta.
+          O `rm -rf` (recursivo e `-f` de *force*, sem perguntar) com uma variável vazia ou um espaço a mais já apagou
+          servidor inteiro: `rm -rf / tmp/velho`, com um espaço depois da barra, manda apagar a raiz. Antes de apagar algo
+          importante, rode `ls` no mesmo caminho e leia o que aparece. E edite configuração sempre depois de um `cp` para
+          `.bak`: desfazer vira um `cp` de volta.
       - type: try
         id: backup-conf
         task: |
           Antes de mexer na configuração da loja, faça a cópia de segurança: `cp /etc/loja/app.conf /etc/loja/app.conf.bak`.
+          O primeiro caminho é a origem e o segundo é a cópia. Confira com `ls -l /etc/loja`: devem aparecer os dois
+          arquivos, com o mesmo tamanho.
         node: servidor
         run: cmp -s /etc/loja/app.conf /etc/loja/app.conf.bak
         expect: {}
-        failHint: Não achei /etc/loja/app.conf.bak igual ao original.
+        failHint: Não achei /etc/loja/app.conf.bak igual ao original. Rode o cp com os dois caminhos completos.
         done: Se a edição der errado, `cp /etc/loja/app.conf.bak /etc/loja/app.conf` desfaz.
       - type: try
         id: erros-do-banco
         task: |
           Separe só os erros do banco num arquivo para mandar ao time: `grep 'ERRO banco' /var/log/loja/app.log > /tmp/erros-banco.txt`.
-          O `>` manda o que apareceria na tela para dentro do arquivo.
+          As aspas juntam as duas palavras num texto só (sem elas, o grep acharia que `banco` é um arquivo), e o `>`
+          manda o que apareceria na tela para dentro do arquivo. Confira com `cat /tmp/erros-banco.txt`.
         node: servidor
         run: test "$(grep -c 'ERRO banco' /tmp/erros-banco.txt)" = 2 && ! grep -q estoque /tmp/erros-banco.txt
         expect: {}
-        failHint: O arquivo /tmp/erros-banco.txt precisa ter só as duas linhas de erro do banco.
+        failHint: O arquivo /tmp/erros-banco.txt precisa ter só as duas linhas de erro do banco. Confira as aspas em volta de 'ERRO banco'.
         done: O grep achou duas linhas, às 14:00:16 e às 14:00:21. O erro de estoque ficou de fora porque é outro problema.
       - type: try
         id: pasta-release
-        task: Crie a pasta da próxima versão do site com as de cima de uma vez só, `/srv/loja/releases/2026-12-13`.
+        task: |
+          Crie a pasta da próxima versão do site com as de cima de uma vez só, `/srv/loja/releases/2026-12-13`.
+          A pasta `releases` ainda não existe, então o `mkdir` precisa da opção que cria as pastas do caminho.
         node: servidor
         run: test -d /srv/loja/releases/2026-12-13
         expect: {}
         failHint: A pasta /srv/loja/releases/2026-12-13 ainda não existe. O `-p` do mkdir cria as pastas do caminho que faltarem.
         done: Uma pasta por versão é o começo de um deploy que dá para desfazer trocando um link.
+
+  - title: Editar um arquivo com o nano
+    blocks:
+      - type: text
+        md: |
+          Servidor não tem janela, então configuração se edita dentro do terminal, com um **editor de texto de
+          terminal**. O mais fácil é o `nano`, que vem no Linux Mint e nas máquinas de treino. O `touch` da página
+          anterior só cria o arquivo vazio; para escrever dentro dele é o editor.
+
+          O nano é diferente dos editores com janela, e é aí que todo mundo trava na primeira vez: não tem mouse, não
+          tem menu, e os atalhos não são os do Windows. O Ctrl+C não copia, o Ctrl+S não salva e o Ctrl+Z não desfaz
+          (no terminal, o Ctrl+Z pausa o programa, e você volta para ele com `fg`). Você anda pelo texto com as setas,
+          digita onde o cursor está e usa atalhos com Ctrl para o resto.
+
+          Para abrir, escreva `nano` e o caminho do arquivo. Esta é a tela de verdade abrindo a configuração da loja:
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: nano /etc/loja/app.conf
+          - out: |
+              GNU nano 7.2                 /etc/loja/app.conf
+              porta=8080
+              banco=10.43.1.50
+              limite_pedidos=200
+
+                                              [ Read 3 lines ]
+              ^G Help      ^O Write Out ^W Where Is  ^K Cut       ^T Execute   ^C Location
+              ^X Exit      ^R Read File ^\ Replace   ^U Paste     ^J Justify   ^/ Go To Line
+      - type: text
+        md: |
+          A linha de cima mostra o nome do arquivo, e o meio é o conteúdo. As duas linhas de baixo são a **cola** que o
+          próprio nano mostra o tempo todo, e o segredo para ler é este: o `^` quer dizer Ctrl. Então `^X Exit` é Ctrl+X
+          para sair e `^O Write Out` é Ctrl+O para gravar. A tela acima é do nano 7.2, o do Linux Mint 22; nas máquinas
+          de treino a versão é mais nova e um ou outro item da cola muda de lugar, mas Ctrl+O e Ctrl+X são os mesmos.
+          Os atalhos que você vai usar quase sempre:
+      - type: table
+        head: [Atalho, Na cola, O que faz]
+        rows:
+          - ["Setas", "", "Andam pelo texto. Home e End vão para o começo e o fim da linha."]
+          - ["Ctrl+O e depois Enter", "`^O Write Out`", "Grava o arquivo. O nano pergunta o nome (`File Name to Write`) já preenchido; o Enter confirma."]
+          - ["Ctrl+X", "`^X Exit`", "Sai. Se tiver mudança sem gravar, pergunta `Save modified buffer?`: Y grava, N descarta."]
+          - ["Ctrl+W", "`^W Where Is`", "Procura um texto no arquivo."]
+          - ["Ctrl+K e Ctrl+U", "`^K Cut` e `^U Paste`", "Recorta a linha inteira e cola onde o cursor estiver. É o jeito de mover linha no nano."]
+          - ["Alt+U", "", "Desfaz a última mudança."]
+          - ["Ctrl+Shift+V", "", "Cola um texto copiado de fora (do navegador). É o terminal que cola, não o nano."]
+      - type: text
+        md: |
+          Um asterisco depois do nome, no topo da tela (`app.conf *`), avisa que tem mudança ainda não gravada. Depois do
+          Ctrl+O e do Enter, o rodapé mostra `[ Wrote 3 lines ]`, três linhas gravadas, e o asterisco some:
+      - type: terminal
+        host: servidor
+        lines:
+          - out: |
+              GNU nano 7.2                 /etc/loja/app.conf
+              porta=8080
+              banco=10.43.1.50
+              limite_pedidos=300
+
+                                             [ Wrote 3 lines ]
+              ^G Help      ^O Write Out ^W Where Is  ^K Cut       ^T Execute   ^C Location
+              ^X Exit      ^R Read File ^\ Replace   ^U Paste     ^J Justify   ^/ Go To Line
+      - type: try
+        id: editar-limite
+        task: |
+          A loja vai fazer uma promoção e precisa aceitar mais pedidos. No **servidor da loja**, abra a configuração
+          com `nano /etc/loja/app.conf` e troque `limite_pedidos=200` por `limite_pedidos=300`:
+
+          1. Desça duas vezes com a seta para baixo e aperte End para ir ao fim da linha.
+          2. Apague o `200` com Backspace e digite `300`.
+          3. Grave com Ctrl+O e confirme o nome com Enter.
+          4. Saia com Ctrl+X.
+
+          Confira com `cat /etc/loja/app.conf`. Se fez o backup na página anterior, `diff /etc/loja/app.conf.bak
+          /etc/loja/app.conf` mostra só a linha que mudou.
+        node: servidor
+        run: grep -qx 'limite_pedidos=300' /etc/loja/app.conf && grep -qx 'porta=8080' /etc/loja/app.conf
+        expect: {}
+        failHint: O app.conf ainda não tem a linha limite_pedidos=300, ou outra linha mudou junto. Abra de novo com nano e confira, e lembre de gravar com Ctrl+O antes de sair.
+        done: A configuração foi gravada com o limite novo. Num servidor de verdade, o próximo passo seria reiniciar o programa para ele ler o arquivo de novo.
+      - type: note
+        tone: na-pratica
+        md: |
+          Em muito servidor o editor que abre sozinho (no `git commit`, no `crontab -e`) é o `vi`, e ele é famoso por
+          prender gente. O vi tem modos: ele abre no modo de comando, em que as teclas são ordens e não texto. Aperte
+          `i` para entrar no modo de escrever, edite, aperte Esc para voltar e digite `:wq` e Enter para gravar e sair
+          (*write* e *quit*). Para sair sem gravar, Esc, `:q!` e Enter. Se você preferir o nano, `export EDITOR=nano`
+          faz os programas abrirem o nano no lugar.
