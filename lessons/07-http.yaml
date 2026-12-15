@@ -107,7 +107,7 @@ pages:
           O primeiro dígito do status separa os casos. 2 é deu certo, 3 é "vá para outro lugar", 4 é **erro de quem
           pediu** e 5 é **erro de quem respondeu**. Numa investigação, isso já diz de que lado começar.
 
-          Antes da tabela de status, os métodos. O GET da página anterior é um dos **métodos**, o verbo do pedido:
+          Antes da tabela de status, vale conhecer os **métodos**. O GET da página anterior é um deles, e o método é o verbo do pedido:
       - type: table
         head: [Método, Para que serve, Exemplo na doceria]
         rows:

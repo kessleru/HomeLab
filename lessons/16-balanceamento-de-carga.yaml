@@ -180,7 +180,7 @@ pages:
       - type: text
         md: |
           A linha diz quantos pedidos foram feitos, quantos voltaram com 200, quantos falharam, a porcentagem de erro e
-          quanto tempo levou. Com os dois servidores de pé, nenhum erro.
+          quanto tempo levou. Com os dois servidores de pé, nenhum pedido falhou.
       - type: try
         id: derrubar-app2
         task: |

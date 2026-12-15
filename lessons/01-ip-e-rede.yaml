@@ -362,7 +362,7 @@ pages:
           Se der diferente, ela precisa de alguém que saiba levar o pacote para outra rede, o **gateway** (o roteador da
           rede, assunto da lição de rotas).
 
-          Com `/24` a conta se faz de cabeça: os três primeiros números iguais, mesma rede.
+          Com `/24` a conta se faz de cabeça: se os três primeiros números são iguais, a rede é a mesma.
       - type: table
         head: [De, Para, Mesma rede?]
         rows:
