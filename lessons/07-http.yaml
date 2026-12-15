@@ -2,7 +2,7 @@ id: http
 title: HTTP por dentro
 area: web
 level: iniciante
-minutes: 20
+minutes: 30
 summary: Ler um pedido e uma resposta HTTP, entender os códigos de status mais comuns e conversar com um servidor web à mão.
 requires: [portas-e-servicos]
 practice:
@@ -33,9 +33,30 @@ pages:
     blocks:
       - type: text
         md: |
-          O HTTP é escrito em texto puro. Quando o navegador abre `http://10.42.1.10/destaque.json`, ele abre uma conexão na porta 80 e
-          escreve algumas linhas. O servidor lê, procura o que foi pedido e escreve a resposta, também em linhas de
-          texto. Dá para fazer o papel do navegador com o `nc`, digitando o pedido à mão:
+          O **HTTP** (*HyperText Transfer Protocol*) é a língua que o navegador e o servidor de um site usam para
+          conversar, e ela é escrita em texto puro. Quando o navegador abre `http://10.42.1.10/destaque.json`, ele abre
+          uma conexão TCP na porta 80 e escreve algumas linhas. O servidor lê, procura o que foi pedido e escreve a
+          resposta, também em linhas de texto. O **HTTPS** é o mesmo HTTP dentro de uma conexão criptografada, na porta 443,
+          e por isso não dá para ler passando pela rede.
+
+          A máquina de treino desta lição tem duas máquinas na rede `10.42.1.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz na história]
+        rows:
+          - ["Cliente", "`10.42.1.30`", "Faz o papel do navegador de quem visita o site."]
+          - ["Servidor web", "`10.42.1.10`", "Hospeda o site da Doceria Cristal na porta 80: a página inicial e um arquivo `destaque.json` com o bolo do dia."]
+      - type: text
+        md: |
+          O `destaque.json` está em **JSON**, um formato de texto para dados que programas trocam entre si: chaves entre
+          aspas e valores, como `{"bolo":"cenoura","preco":38}`.
+
+          Dá para fazer o papel do navegador com o `nc`, escrevendo o pedido à mão. O comando abaixo tem duas partes
+          ligadas por um `|` (o *pipe*, cano), que entrega a saída do primeiro comando como entrada do segundo:
+
+          - `printf '...'` escreve o texto do pedido. Dentro dele, `\r\n` é a quebra de linha que o HTTP exige (dois
+            caracteres invisíveis, o retorno e a nova linha), e o `\r\n\r\n` do fim é a linha em branco que fecha o pedido.
+          - `nc 10.42.1.10 80` abre uma conexão TCP com o servidor na porta 80, manda o que recebeu pelo cano e mostra
+            o que o servidor responder.
       - type: terminal
         host: cliente
         lines:
@@ -55,7 +76,9 @@ pages:
             responder por este cabeçalho.
           - Uma linha em branco fecha o pedido.
 
-          A resposta começa com o **status** (`200 OK`), vêm os cabeçalhos dela, uma linha em branco e o conteúdo.
+          A resposta começa com o **status** (`200 OK`). Depois vêm os cabeçalhos dela: `Content-Type: application/json`
+          diz o tipo do conteúdo, para o navegador saber se mostra como página, imagem ou dado, e `Connection: close` avisa
+          que o servidor fecha a conexão depois de responder. Uma linha em branco separa os cabeçalhos do conteúdo.
       - type: scene
         caption: O que vai e o que volta
         scene:
@@ -83,6 +106,18 @@ pages:
         md: |
           O primeiro dígito do status separa os casos. 2 é deu certo, 3 é "vá para outro lugar", 4 é **erro de quem
           pediu** e 5 é **erro de quem respondeu**. Numa investigação, isso já diz de que lado começar.
+
+          Antes da tabela de status, os métodos. O GET da página anterior é um dos **métodos**, o verbo do pedido:
+      - type: table
+        head: [Método, Para que serve, Exemplo na doceria]
+        rows:
+          - ["`GET`", "Buscar alguma coisa, sem mudar nada no servidor", "Abrir a página do cardápio"]
+          - ["`POST`", "Mandar dados para o servidor criar algo", "Enviar o formulário de encomenda"]
+          - ["`PUT` / `PATCH`", "Trocar ou alterar algo que já existe", "Mudar o preço do bolo no sistema"]
+          - ["`DELETE`", "Apagar", "Tirar um bolo do cardápio"]
+      - type: text
+        md: |
+          Os códigos de status mais comuns, e o que cada um diz sobre onde está o problema:
       - type: table
         head: [Status, Quer dizer, Onde olhar primeiro]
         rows:
@@ -105,9 +140,9 @@ pages:
     blocks:
       - type: text
         md: |
-          No dia a dia ninguém digita pedido com `nc`. Para ver a resposta inteira, incluindo cabeçalhos, use
-          `curl -i` (o `-i` inclui os cabeçalhos na saída) ou `wget -S` (o `-S` mostra os cabeçalhos que o servidor
-          mandou). A imagem do projeto tem os dois.
+          No dia a dia ninguém digita pedido com `nc`. O `curl` (de *client URL*) é o programa mais usado para falar
+          HTTP pelo terminal, e vem no Linux Mint e nas máquinas de treino. Sem opção nenhuma ele mostra só o conteúdo.
+          Com `-i` (*include*) ele inclui a linha de status e os cabeçalhos da resposta:
       - type: terminal
         host: cliente
         lines:
@@ -120,17 +155,45 @@ pages:
               não encontrado: /promocao
       - type: text
         md: |
+          Para ver também o que o curl mandou, use `-v` (*verbose*). As linhas com `>` são o pedido que saiu, as com
+          `<` são a resposta que voltou, e as com `*` são comentários do próprio curl sobre a conexão:
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: curl -v http://10.42.1.10/
+          - out: |
+              *   Trying 10.42.1.10:80...
+              * Established connection to 10.42.1.10 (10.42.1.10 port 80) from 10.42.1.30 port 59644
+              > GET / HTTP/1.1
+              > Host: 10.42.1.10
+              > User-Agent: curl/8.23.0
+              > Accept: */*
+              >
+              < HTTP/1.0 200 OK
+              < Content-Type: text/html; charset=utf-8
+              < Connection: close
+              <
+              <h1>Doceria Cristal</h1>
+      - type: text
+        md: |
+          Repare na segunda linha: a conexão saiu de `10.42.1.30 port 59644`. A porta de quem pede é escolhida na hora,
+          um número alto e diferente a cada conexão, e é para ela que a resposta volta. O `User-Agent` diz que programa
+          fez o pedido (o navegador manda o nome dele aqui) e o `Accept: */*` diz que qualquer tipo de conteúdo serve.
+
+          O `wget` também mostra os cabeçalhos da resposta, com `-S` (*server response*).
+
           Do lado do servidor, o **log de acesso** anota cada pedido com hora, caminho e status. É o primeiro arquivo
           a abrir quando alguém diz "o site não carrega": se o pedido nem aparece no log, ele não chegou; se aparece com
-          404 ou 500, chegou e o problema está aqui.
+          404 ou 500, chegou e o problema está aqui. O `tail` mostra o fim de um arquivo, e `-n 3` pede as 3 últimas
+          linhas, que são os pedidos mais recentes. Cada linha tem a hora, a porta, o pedido e, depois da seta, o status.
       - type: terminal
         host: web
         lines:
           - cmd: tail -n 3 /var/log/mini-web.log
           - out: |
-              14:02:11 porta=80 GET /destaque.json HTTP/1.0 -> 200
-              14:02:40 porta=80 GET /promocao HTTP/1.1 -> 404
-              14:03:05 porta=80 GET / HTTP/1.1 -> 200
+              00:14:50 porta=80 GET /destaque.json HTTP/1.0 -> 200
+              00:14:50 porta=80 GET /promocao HTTP/1.1 -> 404
+              00:14:50 porta=80 GET / HTTP/1.1 -> 200
 
   - title: Converse com o servidor
     blocks:
@@ -139,7 +202,8 @@ pages:
         task: |
           No **cliente**, faça o pedido à mão e guarde a resposta:
           `printf 'GET / HTTP/1.0\r\nHost: doceria\r\n\r\n' | nc 10.42.1.10 80 > /tmp/resposta.txt`.
-          O `printf` escreve o pedido com as quebras de linha que o HTTP exige (`\r\n`) e o `|` entrega esse texto ao `nc`.
+          É o comando da primeira página, pedindo a página inicial `/` e com um `>` no fim para gravar a resposta.
+          Veja o que voltou com `cat /tmp/resposta.txt`.
         node: cliente
         run: grep -q '200 OK' /tmp/resposta.txt && grep -q 'Doceria Cristal' /tmp/resposta.txt
         expect: {}
@@ -149,7 +213,8 @@ pages:
         id: pagina-nova
         task: |
           No **servidor web**, crie uma página de contato: `echo 'WhatsApp (34) 99999-0000' > /www/contato.html`.
-          Depois abra no **cliente** com `wget -qO- http://10.42.1.10/contato.html`.
+          A pasta `/www` é de onde o servidor tira as páginas. Depois abra no **cliente** com
+          `wget -qO- http://10.42.1.10/contato.html`.
         node: cliente
         run: wget -qO- -T 3 http://10.42.1.10/contato.html | grep -q WhatsApp
         expect: {}
@@ -158,8 +223,9 @@ pages:
       - type: try
         id: achar-404
         task: |
-          Peça no **cliente** um caminho que não existe, como `wget -qO- http://10.42.1.10/cardapio`, e depois ache o
-          pedido no log do **servidor web**: `grep 404 /var/log/mini-web.log`.
+          Peça no **cliente** um caminho que não existe, como `wget -qO- http://10.42.1.10/cardapio`. O wget avisa
+          `server returned error: HTTP/1.0 404 Not Found`. Depois ache o pedido no log do **servidor web**:
+          `grep 404 /var/log/mini-web.log` mostra só as linhas do log que têm "404".
         node: web
         run: grep -q 'GET /cardapio.* 404' /var/log/mini-web.log
         expect: {}
