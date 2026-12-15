@@ -1,0 +1,38 @@
+id: "o-total-de-vendas"
+title: "O total de vendas do dia"
+theme: "scripts"
+level: 2
+commands: ["awk", "cut", "paste"]
+host: "caixa"
+story: |-
+  O caixa da Sorveteria Gelato fechou o dia e o arquivo `/srv/caixa/vendas.txt` tem uma venda por linha: o
+  horário, o sabor e o valor em reais, separados por espaço. Qual foi o total vendido no dia, em reais, sem centavos?
+hints:
+  - "O valor é o terceiro campo de cada linha."
+  - |-
+    O `awk` lê o arquivo linha por linha e tem os campos prontos em `$1`, `$2`, `$3`.
+  - |-
+    `awk '{ s += $3 } END { print s }' /srv/caixa/vendas.txt`
+setup:
+  - run: |-
+      mkdir -p /srv/caixa
+      for i in $(seq 47); do echo "1$((i % 9)):$((i % 6))0 sabor-$((i % 7)) $((i % 5 * 3 + 8))"; done > /srv/caixa/vendas.txt
+goal:
+  type: "resposta"
+  label: "Total em reais"
+  run: |-
+    awk '{ s += $3 } END { print s }' /srv/caixa/vendas.txt
+solution:
+  - cmd: "head -n 3 /srv/caixa/vendas.txt"
+    what: "Cada linha tem horário, sabor e valor."
+  - cmd: |-
+      awk '{ s += $3 } END { print s }' /srv/caixa/vendas.txt
+    what: |-
+      Para cada linha, o awk soma o terceiro campo na variável `s`. O bloco `END` roda depois da última linha e imprime o total.
+  - cmd: |-
+      cut -d' ' -f3 /srv/caixa/vendas.txt | paste -sd+ | bc
+    what: |-
+      Outro caminho: o `cut` pega os valores, o `paste -sd+` junta todos numa linha com `+` entre eles e o `bc` faz a conta.
+takeaway: |-
+  O `awk` é uma linguagem pequena feita para colunas: soma, média, filtro por valor (`$3 > 15`). Para planilhas
+  exportadas e logs, ele resolve em uma linha o que levaria um script.

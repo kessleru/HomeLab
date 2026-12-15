@@ -1,0 +1,42 @@
+id: "a-reserva-mais-recente"
+title: "A reserva mais recente"
+theme: "procurar"
+level: 2
+commands: ["ls -lt", "head", "cat"]
+host: "hotel"
+story: |-
+  No Hotel Beira Rio, cada reserva vira um arquivo em `/var/hotel/reservas`. A recepcionista precisa da
+  última reserva que chegou, e os nomes dos arquivos não ajudam. A flag está nela.
+hints:
+  - |-
+    O nome não diz a hora, mas o sistema guarda quando cada arquivo mudou.
+  - |-
+    `ls -l` mostra a data; com `-t` ele ordena pela data, do mais novo para o mais velho.
+  - |-
+    `ls -lt /var/hotel/reservas | head -n 3` mostra só o topo da lista.
+setup:
+  - run: |-
+      mkdir -p /var/hotel/reservas
+      i=0
+      for nome in silva costa souza lima rocha alves gomes ribeiro martins carvalho pereira araujo; do
+        i=$((i + 1))
+        echo "reserva de $nome, quarto $((100 + i)), diária paga" > /var/hotel/reservas/res-$nome.txt
+        touch -d "2026-11-$(printf %02d $i) 10:00" /var/hotel/reservas/res-$nome.txt
+      done
+      echo 'reserva de nascimento, quarto 214, código {{FLAG}}' > /var/hotel/reservas/res-nascimento.txt
+      touch -d '2026-12-13 23:40' /var/hotel/reservas/res-nascimento.txt
+      touch -d '2026-10-01 08:00' /var/hotel/reservas
+goal:
+  type: "flag"
+solution:
+  - cmd: "ls -lt /var/hotel/reservas | head -n 3"
+    what: |-
+      O `-t` (*time*) ordena pela data da última mudança, a mais nova em cima. O `head -n 3` corta o resto.
+  - cmd: "cat /var/hotel/reservas/res-nascimento.txt"
+    what: |-
+      A mais nova é a do quarto 214, de 13 de dezembro, e o código é a flag.
+solve:
+  - "cat /var/hotel/reservas/res-nascimento.txt"
+takeaway: |-
+  `ls -lt` responde "o que mudou por último?", a primeira pergunta quando um servidor começa a se comportar
+  diferente. `ls -ltr` inverte a ordem e deixa o mais novo no fim, perto do cursor.

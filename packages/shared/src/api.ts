@@ -99,3 +99,8 @@ export interface NodeInspect {
   processes: { pid: string; user: string; command: string }[];
   disk: { mount: string; size: string; used: string; percent: string }[];
 }
+
+/** Resposta do servidor ao conferir uma flag ou uma resposta de desafio. */
+export interface AnswerResult {
+  correct: boolean;
+}

@@ -1,5 +1,5 @@
-import { checkCaseLessons, loadCases, loadLessons, loadSceneExamples } from "@homelab/shared/loader";
-import { caseToLabSpec, lessonToLabSpec } from "@homelab/shared";
+import { checkCaseLessons, loadCases, loadChallenges, loadLessons, loadSceneExamples } from "@homelab/shared/loader";
+import { caseToLabSpec, challengeToLabSpec, lessonToLabSpec } from "@homelab/shared";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
@@ -11,9 +11,14 @@ async function main(): Promise<void> {
   const cases = await loadCases(config.casesDir);
   const lessons = await loadLessons(config.lessonsDir);
   checkCaseLessons(cases, lessons);
+  const challenges = await loadChallenges(config.challengesDir);
   const sceneExamples = await loadSceneExamples(config.sceneExamplesDir);
   const runtime = new DockerRuntime();
-  const specs = [...cases.map(caseToLabSpec), ...lessons.flatMap((l) => lessonToLabSpec(l) ?? [])];
+  const specs = [
+    ...cases.map(caseToLabSpec),
+    ...lessons.flatMap((l) => lessonToLabSpec(l) ?? []),
+    ...challenges.map(challengeToLabSpec),
+  ];
   const labs = new LabManager(runtime, new Map(specs.map((s) => [s.id, s])), config.nodeImage);
 
   startGuardian();
@@ -28,6 +33,7 @@ async function main(): Promise<void> {
   const app = await buildApp({
     cases,
     lessons,
+    challenges,
     sceneExamples,
     runtime,
     labs,

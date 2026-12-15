@@ -1,0 +1,37 @@
+id: "o-arquivo-escancarado"
+title: "O arquivo escancarado"
+theme: "permissoes"
+level: 2
+commands: ["find -perm", "cat"]
+host: "hospedagem"
+story: |-
+  Na Hospedagem Nuvem Clara, um dos sites tem um arquivo com permissão 777, que qualquer usuário do servidor
+  pode alterar. A flag está nele. Os sites ficam em `/srv/sites`.
+hints:
+  - |-
+    Procurar pasta por pasta é lento. O `find` filtra pela permissão.
+  - |-
+    `-perm 777` acha arquivos com exatamente `rwxrwxrwx`.
+  - |-
+    `find /srv/sites -type f -perm 777`
+setup:
+  - run: |-
+      for s in padaria oficina farmacia escola academia; do
+        mkdir -p /srv/sites/$s/public
+        for f in index.html contato.html estilo.css; do echo "<p>$s</p>" > /srv/sites/$s/public/$f; chmod 644 /srv/sites/$s/public/$f; done
+      done
+      echo 'config de teste, apagar depois. token {{FLAG}}' > /srv/sites/academia/public/config-antiga.php
+      chmod 777 /srv/sites/academia/public/config-antiga.php
+      chmod 777 /srv/sites/oficina/public
+goal:
+  type: "flag"
+solution:
+  - cmd: "find /srv/sites -type f -perm 777"
+    what: |-
+      O `-type f` limita a arquivos (a pasta `oficina/public` também é 777, mas é pasta). Sobra um arquivo.
+  - cmd: "cat /srv/sites/academia/public/config-antiga.php"
+    what: |-
+      Uma configuração de teste esquecida, aberta para todos, com a flag.
+takeaway: |-
+  `find / -perm -0002 -type f` acha todo arquivo que qualquer um pode escrever, e é uma das primeiras coisas que
+  uma auditoria roda. Arquivo de configuração esquecido no site é como muito vazamento começa.

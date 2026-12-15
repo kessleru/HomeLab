@@ -1,0 +1,50 @@
+id: "o-segredo-no-ambiente"
+title: "O segredo no ambiente"
+theme: "processos"
+level: 3
+commands: ["pgrep", "/proc/PID/environ", "tr"]
+host: "api"
+story: |-
+  A API de pagamentos da Loja Bolinho de Chuva recebe o token do banco por uma **variável de ambiente**, que não
+  aparece no `ps aux`. Mas o root consegue ler o ambiente de qualquer processo. O token é a flag.
+hints:
+  - |-
+    Ache o PID do processo `api-pagamentos` com `pgrep -f`.
+  - |-
+    O ambiente de um processo fica em `/proc/PID/environ`, com as variáveis separadas pelo caractere nulo.
+  - |-
+    `tr '\0' '\n' < /proc/PID/environ` mostra uma variável por linha.
+setup:
+  - run: |-
+      printf '%s' '{{FLAG}}' > /run/api.token
+      cat > /usr/local/bin/api-pagamentos <<'EOF'
+      #!/bin/sh
+      # Lê o token, apaga o arquivo e sobe o serviço com o token no ambiente.
+      token=$(cat /run/api.token); rm -f /run/api.token
+      exec env PORTA=8443 AMBIENTE=producao TOKEN_DO_BANCO="$token" /usr/local/bin/api-pagamentos-servico
+      EOF
+      printf '#!/bin/sh
+      while true; do sleep 30; done
+      ' > /usr/local/bin/api-pagamentos-servico
+      chmod +x /usr/local/bin/api-pagamentos /usr/local/bin/api-pagamentos-servico
+  - run: "api-pagamentos"
+    detach: true
+goal:
+  type: "flag"
+solution:
+  - cmd: "ps aux | grep api"
+    what: |-
+      O comando aparece sem segredo nenhum: as variáveis de ambiente não ficam na linha de comando.
+  - cmd: |-
+      pgrep -f '[a]pi-pagamentos'
+    what: "Mostra o PID do processo."
+  - cmd: |-
+      tr '\0' '\n' < /proc/PID/environ
+    what: |-
+      Troque PID pelo número. Cada variável aparece numa linha, e lá está `TOKEN_DO_BANCO=`.
+solve:
+  - |-
+    tr '\0' '\n' < /proc/$(pgrep -f '[a]pi-pagamentos-servico' | head -n 1)/environ
+takeaway: |-
+  Variável de ambiente é melhor que parâmetro, porque só o dono do processo e o root leem. Ainda assim, quem
+  tem root na máquina lê tudo, e por isso cofres de segredo (como o Vault) entregam o token só na hora de usar.

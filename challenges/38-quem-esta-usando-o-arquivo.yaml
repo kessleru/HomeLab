@@ -1,0 +1,42 @@
+id: "quem-esta-usando-o-arquivo"
+title: "Quem está usando o arquivo"
+theme: "processos"
+level: 2
+commands: ["fuser", "lsof", "pgrep"]
+host: "servidor-de-arquivos"
+story: |-
+  Na Editora Página Nova, o arquivo `/srv/livros/capitulo-9.docx` não pode ser movido porque "está em uso". Qual
+  é o PID do processo que está com ele aberto?
+hints:
+  - |-
+    O `fuser` diz quais processos estão usando um arquivo.
+  - |-
+    `fuser /srv/livros/capitulo-9.docx` mostra o PID.
+  - |-
+    O `lsof` faz o mesmo com mais detalhe: `lsof | grep capitulo-9`.
+setup:
+  - run: |-
+      mkdir -p /srv/livros && echo 'Capítulo 9: o porto' > /srv/livros/capitulo-9.docx && echo 'Capítulo 8' > /srv/livros/capitulo-8.docx
+      cat > /usr/local/bin/revisor-automatico <<'EOF'
+      #!/bin/sh
+      exec 4< /srv/livros/capitulo-9.docx
+      while true; do sleep 30; done
+      EOF
+      chmod +x /usr/local/bin/revisor-automatico
+  - run: "revisor-automatico"
+    detach: true
+goal:
+  type: "resposta"
+  label: "PID do processo"
+  run: |-
+    pgrep -f '[r]evisor-automatico' | head -n 1
+solution:
+  - cmd: "fuser /srv/livros/capitulo-9.docx"
+    what: |-
+      O `fuser` (de *file user*) escreve o PID de quem está com o arquivo aberto.
+  - cmd: "ps aux | grep revisor"
+    what: |-
+      Confere quem é esse PID: o `revisor-automatico`.
+takeaway: |-
+  Antes de apagar ou desmontar algo que "está em uso", `fuser` e `lsof` dizem quem está usando. `fuser -k arquivo`
+  ainda mata esses processos, o que é prático e perigoso na mesma medida.

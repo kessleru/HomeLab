@@ -1,0 +1,38 @@
+id: "quantos-erros-hoje"
+title: "Quantos erros hoje"
+theme: "ler"
+level: 1
+commands: ["grep -c"]
+host: "loja"
+story: |-
+  O gerente da Loja de Tintas Arco-Íris quer saber quantos erros o sistema de vendas teve hoje. O log está em
+  `/var/log/vendas.log`, com uma linha por evento e a palavra `ERRO` nas linhas de erro. Quantas linhas de erro existem?
+hints:
+  - |-
+    Contar no olho num arquivo de centenas de linhas é arriscado.
+  - |-
+    O `grep` tem uma opção que conta em vez de mostrar.
+  - |-
+    `grep -c ERRO /var/log/vendas.log`
+setup:
+  - run: |-
+      for i in $(seq 400); do
+        if [ $((i % 23)) -eq 0 ]; then echo "10:$((i % 60)) ERRO venda $i: cartão recusado"
+        elif [ $((i % 41)) -eq 0 ]; then echo "11:$((i % 60)) ERRO venda $i: estoque negativo"
+        else echo "09:$((i % 60)) INFO venda $i concluída"; fi
+      done > /var/log/vendas.log
+      echo '12:00 INFO relatório de ERROS enviado ao gerente' >> /var/log/vendas.log
+goal:
+  type: "resposta"
+  label: "Número de linhas com ERRO"
+  run: "grep -cw ERRO /var/log/vendas.log"
+solution:
+  - cmd: "grep -c ERRO /var/log/vendas.log"
+    what: |-
+      Conta as linhas com `ERRO`, mas também pega `ERROS` da última linha, que não é um erro.
+  - cmd: "grep -cw ERRO /var/log/vendas.log"
+    what: |-
+      O `-w` (*word*) só aceita a palavra inteira, então `ERROS` não conta. A resposta é 26.
+takeaway: |-
+  `grep -c` conta linhas e `-w` exige palavra inteira. A diferença entre 27 e 26 aqui é a diferença entre um
+  alarme que dispara à toa e um que acerta.

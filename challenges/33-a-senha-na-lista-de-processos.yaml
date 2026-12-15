@@ -1,0 +1,42 @@
+id: "a-senha-na-lista-de-processos"
+title: "A senha na lista de processos"
+theme: "processos"
+level: 2
+commands: ["ps aux", "grep"]
+host: "backup"
+story: |-
+  Na Contabilidade Ponto Certo, o backup noturno recebe a senha do servidor de cópias como parâmetro do comando.
+  O estagiário diz que isso não tem problema, porque "ninguém vê". Prove que vê: a senha é a flag.
+hints:
+  - |-
+    Todo usuário da máquina pode ver a lista de processos, com o comando completo de cada um.
+  - |-
+    `ps aux` mostra a linha de comando inteira na última coluna.
+  - |-
+    `ps aux | grep backup`
+setup:
+  - run: |-
+      cat > /usr/local/bin/backup-noturno <<'EOF'
+      #!/bin/sh
+      while true; do sleep 30; done
+      EOF
+      chmod +x /usr/local/bin/backup-noturno
+  - run: |-
+      backup-noturno --destino=copias.local --senha={{FLAG}}
+    detach: true
+goal:
+  type: "flag"
+solution:
+  - cmd: "ps aux | grep backup"
+    what: |-
+      A coluna COMMAND mostra o comando com todos os parâmetros, inclusive `--senha=`.
+  - cmd: |-
+      cat /proc/$(pgrep -f '[b]ackup-noturno')/cmdline | tr '\0' ' '
+    what: |-
+      A mesma informação vem de `/proc/PID/cmdline`, com os parâmetros separados pelo caractere nulo, que o `tr` troca por espaço.
+solve:
+  - |-
+    ps aux | grep '[b]ackup-noturno'
+takeaway: |-
+  Parâmetro de comando é público para todo usuário da máquina. Senha vai em arquivo com permissão 600 ou em
+  variável de ambiente, nunca na linha de comando.

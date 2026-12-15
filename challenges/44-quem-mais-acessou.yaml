@@ -1,0 +1,45 @@
+id: "quem-mais-acessou"
+title: "Quem mais acessou o site"
+theme: "scripts"
+level: 2
+commands: ["cut", "sort", "uniq -c"]
+host: "acesso"
+story: |-
+  O site da Pousada Serra Azul ficou lento de madrugada. O log de acesso está em `/var/log/acesso.log`, uma
+  linha por pedido, começando pelo IP de quem pediu. Qual IP fez mais pedidos?
+hints:
+  - |-
+    Primeiro isole o IP de cada linha: ele é o primeiro campo, antes do espaço.
+  - |-
+    Depois conte quantas vezes cada IP aparece: `sort | uniq -c` conta as repetições.
+  - |-
+    `cut -d' ' -f1 /var/log/acesso.log | sort | uniq -c | sort -n | tail -n 3`
+setup:
+  - run: |-
+      {
+        for i in $(seq 37); do echo "10.0.0.5 - - [14/Dec/2026:02:$((i % 60)):00] \"GET /quartos HTTP/1.1\" 200"; done
+        for i in $(seq 58); do echo "203.0.113.9 - - [14/Dec/2026:03:$((i % 60)):00] \"GET /reservar?q=$i HTTP/1.1\" 200"; done
+        for i in $(seq 41); do echo "10.0.0.12 - - [14/Dec/2026:01:$((i % 60)):00] \"GET / HTTP/1.1\" 200"; done
+        for i in $(seq 9); do echo "198.51.100.4 - - [14/Dec/2026:04:$((i % 60)):00] \"GET /fotos HTTP/1.1\" 404"; done
+      } | shuf > /var/log/acesso.log
+goal:
+  type: "resposta"
+  label: "O IP que mais pediu"
+  run: |-
+    cut -d' ' -f1 /var/log/acesso.log | sort | uniq -c | sort -n | tail -n 1 | awk '{print $2}'
+solution:
+  - cmd: |-
+      cut -d' ' -f1 /var/log/acesso.log
+    what: |-
+      Corta cada linha nos espaços e fica com o primeiro pedaço, o IP.
+  - cmd: |-
+      cut -d' ' -f1 /var/log/acesso.log | sort | uniq -c
+    what: |-
+      O `sort` junta os IPs iguais e o `uniq -c` (*count*) conta quantos tem de cada.
+  - cmd: |-
+      cut -d' ' -f1 /var/log/acesso.log | sort | uniq -c | sort -n | tail -n 1
+    what: |-
+      O segundo `sort -n` ordena pelo número, e o maior fica no fim: `58 203.0.113.9`.
+takeaway: |-
+  Essa linha de quatro comandos responde "quem mais fez X?" em qualquer log: troque o campo do `cut` para contar
+  caminhos, códigos de status ou horários. Ela é das mais usadas em investigação de incidente.

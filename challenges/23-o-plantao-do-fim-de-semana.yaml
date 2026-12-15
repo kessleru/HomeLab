@@ -1,0 +1,46 @@
+id: "o-plantao-do-fim-de-semana"
+title: "O plantão do fim de semana"
+theme: "editar"
+level: 1
+commands: ["nano", "cat"]
+host: "recepcao"
+editor: "nano"
+story: |-
+  A Clínica Vida Plena precisa de um arquivo novo, `/srv/recepcao/plantao.txt`, com o plantão do fim de semana.
+  Ele deve ter exatamente estas duas linhas:
+
+  ```
+  medico=Dra. Paula Reis
+  telefone=34 3268-4400
+  ```
+hints:
+  - |-
+    O nano cria o arquivo se ele ainda não existir: `nano /srv/recepcao/plantao.txt`.
+  - "Digite as duas linhas, com Enter entre elas."
+  - |-
+    Ctrl+O e Enter gravam, Ctrl+X sai. Confira com `cat`.
+setup:
+  - run: |-
+      mkdir -p /srv/recepcao && echo 'plantão anterior: Dr. Ivo' > /srv/recepcao/antigo.txt
+goal:
+  type: "estado"
+  run: |-
+    [ "$(grep -v '^$' /srv/recepcao/plantao.txt)" = "$(printf 'medico=Dra. Paula Reis\ntelefone=34 3268-4400')" ]
+  failHint: |-
+    O arquivo /srv/recepcao/plantao.txt não existe ou não tem exatamente as duas linhas. Confira com cat, letra por letra.
+solution:
+  - cmd: "nano /srv/recepcao/plantao.txt"
+    what: |-
+      Abre um arquivo vazio, que passa a existir quando você grava.
+  - cmd: "(digite as duas linhas)"
+    what: "Uma embaixo da outra, com Enter no meio."
+  - cmd: "Ctrl+O, Enter, Ctrl+X"
+    what: "Grava e sai."
+  - cmd: "cat /srv/recepcao/plantao.txt"
+    what: "Confere o conteúdo."
+solve:
+  - |-
+    printf 'medico=Dra. Paula Reis\ntelefone=34 3268-4400\n' > /srv/recepcao/plantao.txt
+takeaway: |-
+  Para arquivos curtos, dá para criar sem editor: `echo 'texto' > arquivo` ou `printf` com `\n` entre as
+  linhas. O editor ganha quando o arquivo é longo ou quando você precisa ver o que está escrevendo.

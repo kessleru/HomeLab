@@ -1,0 +1,52 @@
+id: "o-cofre-pelo-nome"
+title: "O cofre pelo nome"
+theme: "rede"
+level: 2
+commands: ["/etc/hosts", "getent"]
+host: "cofre-dns"
+story: |-
+  O script `abrir-cofre` do Banco Fictício busca a flag em `http://cofre.interno:8080/`, mas ninguém configurou
+  o nome `cofre.interno`, e o script falha. O serviço do cofre está rodando nesta mesma máquina. Faça o nome funcionar,
+  sem mexer no script, e clique em conferir.
+hints:
+  - |-
+    Rode `abrir-cofre` e leia o erro: o problema é achar o nome, não a conexão.
+  - |-
+    O `/etc/hosts` liga um nome a um IP só nesta máquina. O cofre está na própria máquina, então o IP é o da `lo`.
+  - |-
+    `echo '127.0.0.1 cofre.interno' >> /etc/hosts` e rode `abrir-cofre` de novo.
+setup:
+  - run: |-
+      mkdir -p /srv/cofre && echo 'Cofre aberto.' > /srv/cofre/index.html
+      cat > /usr/local/bin/abrir-cofre <<'EOF'
+      #!/bin/sh
+      wget -qO- -T 3 http://cofre.interno:8080/
+      EOF
+      chmod +x /usr/local/bin/abrir-cofre
+  - run: "mini-web 8080 /srv/cofre"
+    detach: true
+goal:
+  type: "estado"
+  run: |-
+    getent hosts cofre.interno | grep -q '^127\.' && abrir-cofre | grep -q 'Cofre aberto'
+  failHint: |-
+    O nome cofre.interno ainda não leva até esta máquina. Confira com getent hosts cofre.interno.
+solution:
+  - cmd: "abrir-cofre"
+    what: |-
+      Falha com `bad address 'cofre.interno'`: o nome não existe.
+  - cmd: |-
+      echo '127.0.0.1 cofre.interno' >> /etc/hosts
+    what: |-
+      Acrescenta uma linha no `/etc/hosts`, ligando o nome ao IP da própria máquina.
+  - cmd: "getent hosts cofre.interno"
+    what: |-
+      Confere como os programas vão resolver o nome: `127.0.0.1`.
+  - cmd: "abrir-cofre"
+    what: "Agora o script acha o cofre."
+solve:
+  - |-
+    echo '127.0.0.1 cofre.interno' >> /etc/hosts
+takeaway: |-
+  O `/etc/hosts` vem antes do DNS e vale só na máquina em que está. É ótimo para testar e perigoso para esquecer:
+  meses depois, a linha continua mandando o nome para um lugar que mudou.

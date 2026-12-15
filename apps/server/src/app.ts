@@ -2,7 +2,17 @@ import Fastify, { type FastifyInstance } from "fastify";
 import websocket from "@fastify/websocket";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
-import { toLessonSummary, toPublicLesson, toPublic, toSummary, type Case, type HealthInfo, type Lesson } from "@homelab/shared";
+import {
+  toLessonSummary,
+  toPublicChallenge,
+  toPublicLesson,
+  toPublic,
+  toSummary,
+  type Case,
+  type Challenge,
+  type HealthInfo,
+  type Lesson,
+} from "@homelab/shared";
 import type { LoadedSceneExample } from "@homelab/shared/loader";
 import type { Runtime } from "./docker/runtime.js";
 import { LabError, LabManager } from "./labs.js";
@@ -13,6 +23,7 @@ import { INSPECT_SCRIPT, parseInspect } from "./inspect.js";
 export interface AppDeps {
   cases: Case[];
   lessons?: Lesson[];
+  challenges?: Challenge[];
   sceneExamples?: LoadedSceneExample[];
   runtime: Runtime;
   labs: LabManager;
@@ -72,6 +83,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!l) return reply.status(404).send({ error: "Lição não encontrada." });
     return toPublicLesson(l);
   });
+  const challenges = (deps.challenges ?? []).map(toPublicChallenge);
+  app.get("/api/challenges", async () => challenges);
+
+  app.post<{ Params: { labId: string }; Body: { text?: unknown } }>("/api/labs/:labId/answer", async (req, reply) => {
+    const text = req.body?.text;
+    if (typeof text !== "string" || !text.trim()) return reply.status(400).send({ error: "Escreva a flag ou a resposta." });
+    return deps.labs.answer(req.params.labId, text.slice(0, 200));
+  });
+
   app.get("/api/scene-examples", async () => deps.sceneExamples ?? []);
 
   app.get<{ Querystring: { after?: string } }>("/api/labs/log", async (req) => deps.labs.logSince(Number(req.query.after) || 0));

@@ -1,0 +1,43 @@
+id: "reajuste-de-precos"
+title: "Reajuste de preços sem editor"
+theme: "editar"
+level: 2
+commands: ["sed -i", "grep"]
+host: "cantina"
+story: |-
+  A Cantina da Nona reajustou os preços: tudo que custava `R$ 12` agora custa `R$ 14`. São muitas linhas em
+  `/srv/cantina/precos.txt`, e abrir no editor para trocar uma por uma é lento. Troque todas de uma vez.
+hints:
+  - |-
+    O `sed` edita texto sem abrir editor: `s/antigo/novo/` troca o primeiro texto pelo segundo.
+  - |-
+    O `g` no fim (`s/antigo/novo/g`) troca todas as ocorrências da linha, e o `-i` grava no próprio arquivo.
+  - |-
+    `sed -i 's/R\$ 12/R$ 14/g' /srv/cantina/precos.txt`. A barra antes do `$` é porque o `$` tem significado especial no sed.
+setup:
+  - run: |-
+      mkdir -p /srv/cantina
+      for p in lasanha nhoque ravioli talharim canelone polenta risoto; do
+        echo "$p individual: R\$ 12"; echo "$p família: R\$ 45"
+      done > /srv/cantina/precos.txt
+      echo 'refrigerante: R$ 6, suco: R$ 12' >> /srv/cantina/precos.txt
+goal:
+  type: "estado"
+  run: |-
+    ! grep -q 'R\$ 12' /srv/cantina/precos.txt && [ $(grep -o 'R\$ 14' /srv/cantina/precos.txt | wc -l) -eq 8 ] && grep -q 'família: R\$ 45' /srv/cantina/precos.txt
+  failHint: |-
+    Ainda tem R$ 12 no arquivo, ou algum preço que não era R$ 12 mudou. Confira com grep 'R\$' /srv/cantina/precos.txt.
+solution:
+  - cmd: |-
+      grep -c 'R\$ 12' /srv/cantina/precos.txt
+    what: "Conta as linhas com o preço antigo: 8."
+  - cmd: |-
+      sed -i 's/R\$ 12/R$ 14/g' /srv/cantina/precos.txt
+    what: |-
+      O `s` substitui, o `g` vale para todas as ocorrências da linha e o `-i` grava no arquivo. O `\$` diz ao sed que é um cifrão de verdade, e não o "fim da linha".
+  - cmd: |-
+      grep 'R\$ 1' /srv/cantina/precos.txt
+    what: "Confere: nenhum R$ 12 sobrou."
+takeaway: |-
+  `sed -i 's/velho/novo/g'` é a forma mais rápida de trocar texto em vários arquivos, e a mais rápida de
+  estragar também. Rode primeiro sem o `-i` para ver o resultado na tela, e só depois grave.

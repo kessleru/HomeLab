@@ -1,0 +1,30 @@
+id: "as-duas-configuracoes"
+title: "Ache a diferença"
+theme: "ler"
+level: 2
+commands: ["diff"]
+host: "config"
+story: |-
+  O servidor de produção da Loja Virtual Estrela funciona e o de testes não. Alguém copiou a configuração de um
+  para o outro e mudou uma linha. As duas cópias estão em `/etc/estrela/producao.conf` e `/etc/estrela/testes.conf`, com
+  mais de cem linhas cada. A linha diferente no arquivo de testes contém a flag.
+hints:
+  - "Comparar cem linhas no olho é pedir para errar."
+  - |-
+    O `diff` compara dois arquivos e mostra só as linhas diferentes.
+  - |-
+    `diff /etc/estrela/producao.conf /etc/estrela/testes.conf`
+setup:
+  - run: |-
+      mkdir -p /etc/estrela
+      for i in $(seq 120); do echo "opcao_$i=valor_$((i * 37 % 101))"; done > /etc/estrela/producao.conf
+      sed '77s/.*/opcao_77={{FLAG}}/' /etc/estrela/producao.conf > /etc/estrela/testes.conf
+goal:
+  type: "flag"
+solution:
+  - cmd: "diff /etc/estrela/producao.conf /etc/estrela/testes.conf"
+    what: |-
+      A saída `77c77` diz que a linha 77 mudou (*c* de *change*). A linha com `<` é a do primeiro arquivo e a com `>` é a do segundo, com a flag.
+takeaway: |-
+  Antes de copiar uma configuração por cima de outra, rode `diff`. Com `diff -u` a saída fica no mesmo formato
+  que o git usa para mostrar mudanças.

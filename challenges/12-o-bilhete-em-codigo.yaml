@@ -1,0 +1,32 @@
+id: "o-bilhete-em-codigo"
+title: "O bilhete em código"
+theme: "ler"
+level: 2
+commands: ["cat", "tr"]
+host: "sala-de-aula"
+story: |-
+  Dois alunos trocaram um bilhete em código e o professor achou em `/root/bilhete.txt`. Eles usaram a cifra
+  mais famosa da internet, o ROT13, que troca cada letra pela que fica 13 posições depois no alfabeto.
+hints:
+  - |-
+    No ROT13, A vira N, B vira O, e assim por diante. Aplicar duas vezes volta ao original.
+  - |-
+    O `tr` troca caracteres de um conjunto pelos de outro, na mesma posição.
+  - |-
+    `tr 'A-Za-z' 'N-ZA-Mn-za-m' < /root/bilhete.txt`
+setup:
+  - run: |-
+      printf 'Depois da aula, no portão. Senha: {{FLAG}}\n' | tr 'A-Za-z' 'N-ZA-Mn-za-m' > /root/bilhete.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /root/bilhete.txt"
+    what: |-
+      O texto parece português embaralhado: o formato `synt{...}` lembra `flag{...}`, com cada letra deslocada.
+  - cmd: |-
+      tr 'A-Za-z' 'N-ZA-Mn-za-m' < /root/bilhete.txt
+    what: |-
+      O `tr` troca cada letra do primeiro conjunto pela da mesma posição no segundo: A por N, N por A. O `<` entrega o arquivo como entrada. Números e símbolos não mudam.
+takeaway: |-
+  O `tr` troca e apaga caracteres: `tr a-z A-Z` põe tudo em maiúscula e `tr -d '\r'` tira o retorno de carro
+  que arquivos do Windows trazem e que quebra script de Linux.

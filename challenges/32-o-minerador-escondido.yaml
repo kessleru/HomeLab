@@ -1,0 +1,46 @@
+id: "o-minerador-escondido"
+title: "O minerador escondido"
+theme: "processos"
+level: 1
+commands: ["top", "ps aux", "kill"]
+host: "lan-house"
+story: |-
+  Os computadores da Lan House Pixel ficaram lentos. Alguém deixou rodando um programa que gasta o processador
+  inteiro. Ache o processo e pare ele.
+hints:
+  - |-
+    O `top` ordena os processos por uso de CPU; o mais gastão fica em cima. `q` sai.
+  - |-
+    Anote o PID (primeira coluna) do processo que está com quase 100% de CPU.
+  - |-
+    `kill PID`, trocando PID pelo número. Confira com `top` de novo.
+setup:
+  - run: |-
+      cat > /usr/local/bin/atualizador-de-drivers <<'EOF'
+      #!/bin/sh
+      while true; do i=$((i + 1)); done
+      EOF
+      chmod +x /usr/local/bin/atualizador-de-drivers
+  - run: "atualizador-de-drivers"
+    detach: true
+goal:
+  type: "estado"
+  run: |-
+    ! pgrep -f '[a]tualizador-de-drivers' > /dev/null
+  failHint: |-
+    O processo ainda está rodando. Ache o PID no top ou no ps aux e mande o kill.
+solution:
+  - cmd: "top"
+    what: |-
+      O primeiro da lista é o `atualizador-de-drivers`, com perto de 100% de CPU. Anote o PID e saia com `q`.
+  - cmd: "ps aux | grep atualizador"
+    what: "Outro jeito de achar o PID, filtrando a lista pelo nome."
+  - cmd: "kill 45"
+    what: |-
+      Manda o sinal TERM para o PID (troque 45 pelo número que você viu). Em geral basta.
+solve:
+  - |-
+    kill $(pgrep -f '[a]tualizador-de-drivers')
+takeaway: |-
+  Nome bonito não quer dizer nada: um programa que gasta 100% de CPU sem motivo é suspeito, chame ele do que
+  chamar. Mande o `kill` normal antes do `kill -9`, que não deixa o programa arrumar nada.

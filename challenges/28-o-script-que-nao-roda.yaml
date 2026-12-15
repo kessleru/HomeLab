@@ -1,0 +1,42 @@
+id: "o-script-que-nao-roda"
+title: "O script que não roda"
+theme: "permissoes"
+level: 1
+commands: ["ls -l", "chmod +x"]
+host: "robo"
+story: |-
+  O técnico da Robótica Faísca escreveu o script `/usr/local/bin/abre-cofre`, que mostra a flag do dia, mas
+  quando roda aparece "Permission denied". Faça o script rodar.
+hints:
+  - |-
+    Para rodar um arquivo pelo nome, ele precisa da permissão `x` (executar).
+  - |-
+    `ls -l /usr/local/bin/abre-cofre` mostra `-rw-r--r--`: nenhum `x`.
+  - |-
+    `chmod +x /usr/local/bin/abre-cofre` e depois `abre-cofre`.
+setup:
+  - run: |-
+      cat > /usr/local/bin/abre-cofre <<EOF
+      #!/bin/sh
+      echo "Cofre aberto. Flag do dia: \$(echo $(printf '%s' '{{FLAG}}' | base64) | base64 -d)"
+      EOF
+      chmod 644 /usr/local/bin/abre-cofre
+goal:
+  type: "flag"
+solution:
+  - cmd: "abre-cofre"
+    what: |-
+      Falha com `Permission denied`: o arquivo existe, mas não pode ser executado.
+  - cmd: "ls -l /usr/local/bin/abre-cofre"
+    what: |-
+      `-rw-r--r--` não tem `x` em lugar nenhum.
+  - cmd: "chmod +x /usr/local/bin/abre-cofre"
+    what: |-
+      O `+x` liga a execução para todos (dono, grupo e outros).
+  - cmd: "abre-cofre"
+    what: "Agora o script roda e mostra a flag."
+solve:
+  - "chmod +x /usr/local/bin/abre-cofre && abre-cofre"
+takeaway: |-
+  Script baixado ou copiado costuma perder o `x`. Outro jeito de rodar sem mexer na permissão é chamar o shell
+  direto: `sh /usr/local/bin/abre-cofre`.

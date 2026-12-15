@@ -1,0 +1,42 @@
+id: "arquivo-com-traco"
+title: "O arquivo que começa com traço"
+theme: "procurar"
+level: 2
+commands: ["cat", "ls", "--"]
+host: "oficina"
+story: |-
+  Na Oficina do Zé, o sistema antigo salvou o recibo do último cliente com um nome estranho dentro de
+  `/srv/oficina`. O `cat` normal não consegue abrir. A flag está dentro desse recibo.
+hints:
+  - "Liste a pasta e repare no nome do arquivo."
+  - |-
+    Para o `cat`, tudo que começa com `-` parece uma opção, não um arquivo.
+  - |-
+    Escreva o caminho de um jeito que não comece com traço: `./` antes do nome resolve.
+setup:
+  - run: |-
+      mkdir -p /srv/oficina
+      echo 'O recibo do último cliente é o arquivo que começa com traço.' > '/srv/oficina/nota fiscal.txt'
+      echo 'Recibo: troca de óleo e filtro. Código de conferência {{FLAG}}' > /srv/oficina/-recibo
+      echo 'agenda da semana: terça alinhamento, quinta revisão' > /srv/oficina/agenda.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "cd /srv/oficina && ls"
+    what: |-
+      A pasta tem `-recibo`, `agenda.txt` e `nota fiscal.txt`, este com espaço no nome.
+  - cmd: |-
+      cat 'nota fiscal.txt'
+    what: |-
+      Nome com espaço precisa de aspas, senão o cat procura dois arquivos, `nota` e `fiscal.txt`.
+  - cmd: "cat -recibo"
+    what: |-
+      Falha com `cat: unrecognized option`, porque o `-r` parece uma opção.
+  - cmd: "cat ./-recibo"
+    what: |-
+      Com `./` na frente, o nome não começa mais com traço e o cat entende que é um arquivo. `cat -- -recibo` também funciona: o `--` avisa que as opções acabaram.
+solve:
+  - "cat /srv/oficina/./-recibo"
+takeaway: |-
+  Nome com espaço pede aspas e nome com traço pede `./` ou `--`. Isso aparece em script que recebe nome de
+  arquivo de outra pessoa, e é por isso que todo script cuidadoso põe aspas em `"$arquivo"`.

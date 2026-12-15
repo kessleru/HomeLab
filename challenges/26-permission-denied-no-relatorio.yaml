@@ -1,0 +1,44 @@
+id: "permission-denied-no-relatorio"
+title: "Permission denied no relatório"
+theme: "permissoes"
+level: 2
+commands: ["ls -ld", "chown", "su"]
+host: "contabil"
+story: |-
+  No Escritório Contábil Exato, o programa de relatórios roda com o usuário `relatorios` e precisa gravar em
+  `/srv/relatorios`, mas recebe "Permission denied". Faça o usuário `relatorios` conseguir gravar na pasta **sem** abrir a
+  pasta para todo mundo (nada de 777).
+hints:
+  - |-
+    `ls -ld /srv/relatorios` mostra o dono e as permissões da pasta.
+  - |-
+    A pasta é do root e só o dono escreve. Dá para entregar a pasta ao usuário certo.
+  - |-
+    `chown relatorios /srv/relatorios`, e teste com `su -s /bin/sh relatorios -c 'touch /srv/relatorios/teste'`.
+setup:
+  - run: |-
+      adduser -D -H -s /bin/sh relatorios
+      mkdir -p /srv/relatorios && chmod 755 /srv/relatorios
+goal:
+  type: "estado"
+  run: |-
+    su -s /bin/sh relatorios -c 'touch /srv/relatorios/.conferencia' && rm -f /srv/relatorios/.conferencia && [ "$(stat -c %a /srv/relatorios)" != 777 ] && [ "$(stat -c %a /srv/relatorios | cut -c3)" -lt 6 ]
+  failHint: |-
+    O usuário relatorios ainda não consegue criar arquivos na pasta, ou a pasta ficou aberta para os outros escreverem.
+solution:
+  - cmd: "ls -ld /srv/relatorios"
+    what: |-
+      `drwxr-xr-x root root`: só o root escreve.
+  - cmd: |-
+      su -s /bin/sh relatorios -c 'touch /srv/relatorios/teste'
+    what: |-
+      Reproduz o erro como o programa vê: `Permission denied`.
+  - cmd: "chown relatorios /srv/relatorios"
+    what: |-
+      Entrega a pasta ao usuário `relatorios`. O `rwx` do dono passa a valer para ele.
+  - cmd: |-
+      su -s /bin/sh relatorios -c 'touch /srv/relatorios/teste'
+    what: "Agora funciona, e os outros continuam só lendo."
+takeaway: |-
+  Diante de "Permission denied", a pergunta é "qual usuário precisa de quê?". O 777 faz o erro sumir e deixa
+  qualquer processo da máquina apagar o que tem ali.

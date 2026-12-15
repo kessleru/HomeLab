@@ -8,6 +8,8 @@ import type {
   LessonSummary,
   PublicLesson,
   PublicCase,
+  PublicChallenge,
+  AnswerResult,
   SceneExample,
 } from "@homelab/shared";
 
@@ -37,6 +39,9 @@ export const api = {
   checkOne: (labId: string, checkId: string) =>
     request<CheckItemResult>(`/api/labs/${labId}/check/${encodeURIComponent(checkId)}`, { method: "POST" }),
   check: (labId: string) => request<CheckResult>(`/api/labs/${labId}/check`, { method: "POST" }),
+  challenges: () => request<PublicChallenge[]>("/api/challenges"),
+  answer: (labId: string, text: string) =>
+    request<AnswerResult>(`/api/labs/${labId}/answer`, { method: "POST", body: JSON.stringify({ text }) }),
 };
 
 export function terminalUrl(labId: string, nodeId: string): string {

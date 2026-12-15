@@ -1,0 +1,67 @@
+id: "a-api-com-chave"
+title: "A API que pede uma chave"
+theme: "rede"
+level: 3
+commands: ["wget --header", "cat"]
+host: "api-estoque"
+story: |-
+  A API de estoque do Atacadão Central roda nesta máquina, na porta 9000. Ela só responde a quem manda a chave
+  certa num cabeçalho HTTP. A documentação está em `/srv/api/LEIAME.txt`. Peça o caminho `/estoque` com a chave: a resposta
+  tem a flag.
+hints:
+  - |-
+    Leia a documentação primeiro: ela diz o nome do cabeçalho e a chave.
+  - |-
+    Sem a chave, a API responde 403. O `wget --header 'Nome: valor'` acrescenta um cabeçalho ao pedido.
+  - |-
+    `wget -qO- --header 'X-Chave: abre-te-sesamo' http://127.0.0.1:9000/estoque`
+setup:
+  - run: |-
+      mkdir -p /srv/api
+      printf 'API de estoque\n\nMande o cabeçalho X-Chave com o valor abre-te-sesamo em todo pedido.\nCaminho: /estoque\n' > /srv/api/LEIAME.txt
+      cat > /usr/local/bin/api-handler <<'EOF'
+      #!/bin/sh
+      IFS= read -r req
+      path=$(printf '%s' "$req" | tr -d '\r' | awk '{print $2}')
+      chave=""
+      while IFS= read -r l; do
+        l=$(printf '%s' "$l" | tr -d '\r')
+        [ -z "$l" ] && break
+        case "$l" in [Xx]-[Cc]have:*) chave=${l#*: } ;; esac
+      done
+      if [ "$chave" != abre-te-sesamo ]; then
+        printf 'HTTP/1.0 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nfalta a chave\n'
+      elif [ "$path" = /estoque ]; then
+        printf 'HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\n\r\ncaixas de leite: 340, flag: %s\n' "$SEGREDO"
+      else
+        printf 'HTTP/1.0 404 Not Found\r\nContent-Type: text/plain\r\n\r\ncaminho desconhecido\n'
+      fi
+      EOF
+      printf '%s' '{{FLAG}}' > /run/api-estoque.txt
+      cat > /usr/local/bin/api-estoque <<'EOF'
+      #!/bin/sh
+      SEGREDO=$(cat /run/api-estoque.txt); rm -f /run/api-estoque.txt; export SEGREDO
+      exec nc -lk -p 9000 -e /usr/local/bin/api-handler
+      EOF
+      chmod +x /usr/local/bin/api-handler /usr/local/bin/api-estoque
+  - run: "api-estoque"
+    detach: true
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /srv/api/LEIAME.txt"
+    what: |-
+      A documentação diz o cabeçalho (`X-Chave`) e o valor.
+  - cmd: "wget -qO- http://127.0.0.1:9000/estoque"
+    what: |-
+      Sem a chave, a API responde `403 Forbidden`.
+  - cmd: |-
+      wget -qO- --header 'X-Chave: abre-te-sesamo' http://127.0.0.1:9000/estoque
+    what: |-
+      O `--header` acrescenta o cabeçalho ao pedido, e a API responde com o estoque e a flag. Com o curl seria `curl -H 'X-Chave: abre-te-sesamo' ...`.
+solve:
+  - |-
+    wget -qO- --header 'X-Chave: abre-te-sesamo' http://127.0.0.1:9000/estoque
+takeaway: |-
+  Chave de API vai num cabeçalho, quase sempre `Authorization` ou um `X-` com outro nome. E fica fora do código e
+  do histórico, pelos motivos dos desafios de processos.

@@ -1,0 +1,46 @@
+id: "caca-ao-tesouro"
+title: "Caça ao tesouro nas pastas"
+theme: "procurar"
+level: 1
+commands: ["cd", "pwd", "cat"]
+host: "escola"
+story: |-
+  A professora de informática da Escola Monte Verde escondeu uma flag no servidor da escola para a turma
+  achar. A primeira pista está em `/home/aluno/pista1.txt`, e cada pista diz onde está a próxima.
+hints:
+  - |-
+    Leia a primeira pista com `cat` e vá até a pasta que ela indica com `cd`.
+  - |-
+    Quando uma pista disser um caminho relativo, ele vale a partir da pasta em que a pista está.
+  - |-
+    `pwd` mostra onde você está, se você se perder no caminho.
+setup:
+  - run: |-
+      mkdir -p /home/aluno /var/lib/escola/sala-3/armario /opt/biblioteca/estante-b/livro-azul /srv/quadra/vestiario
+      echo 'A próxima pista está em /var/lib/escola/sala-3/armario/pista2.txt' > /home/aluno/pista1.txt
+      echo 'Muito bem. A próxima fica na estante b da biblioteca: /opt/biblioteca/estante-b' > /var/lib/escola/sala-3/armario/pista2.txt
+      echo 'Quase lá. Entre em livro-azul, a partir desta pasta, e leia o arquivo que está lá dentro.' > /opt/biblioteca/estante-b/pista3.txt
+      echo 'Esta não é a flag. Volte para a biblioteca.' > /srv/quadra/vestiario/flag.txt
+      echo 'Parabéns, turma! A flag é {{FLAG}}' > /opt/biblioteca/estante-b/livro-azul/ultima-pagina.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /home/aluno/pista1.txt"
+    what: "A primeira pista aponta para o armário da sala 3."
+  - cmd: "cat /var/lib/escola/sala-3/armario/pista2.txt"
+    what: "A segunda aponta para a estante b."
+  - cmd: "cd /opt/biblioteca/estante-b"
+    what: "Entra na pasta da estante (*change directory*)."
+  - cmd: "cat pista3.txt"
+    what: |-
+      Sem a barra no começo, o caminho é relativo à pasta atual. A pista manda entrar em `livro-azul`.
+  - cmd: "cd livro-azul && ls"
+    what: |-
+      Entra e lista. O `&&` só roda o `ls` se o `cd` deu certo.
+  - cmd: "cat ultima-pagina.txt"
+    what: "A flag está na última página."
+solve:
+  - "cat /opt/biblioteca/estante-b/livro-azul/ultima-pagina.txt"
+takeaway: |-
+  Caminho absoluto começa com `/` e vale de qualquer lugar; caminho relativo depende de onde você está. Quase todo
+  "arquivo não encontrado" num script vem de um caminho relativo rodado da pasta errada.

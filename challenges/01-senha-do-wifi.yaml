@@ -1,0 +1,36 @@
+id: "senha-do-wifi"
+title: "A senha do Wi-Fi que alguém esqueceu"
+theme: "procurar"
+level: 1
+commands: ["cd", "ls -a", "cat"]
+host: "padaria"
+story: |-
+  O antigo técnico da Padaria Pão Quente anotou a senha do Wi-Fi dos clientes num arquivo antes de sair, e
+  ninguém sabe qual. Ele deixou um bilhete em `/srv/rede/antigo`. A flag é a senha.
+hints:
+  - "Leia o bilhete que está na pasta antes de qualquer coisa."
+  - |-
+    Arquivos cujo nome começa com ponto ficam escondidos do `ls` comum.
+  - |-
+    `ls -a /srv/rede/antigo` mostra todos, inclusive os escondidos.
+setup:
+  - run: |-
+      mkdir -p /srv/rede/antigo /srv/rede/novo
+      echo 'Deixei a senha num arquivo escondido aqui mesmo. Boa sorte. Marcos' > /srv/rede/antigo/LEIA.txt
+      echo 'roteador modelo AX1800, comprado em 2023' > /srv/rede/antigo/roteador.txt
+      echo 'Wi-Fi Clientes: {{FLAG}}' > /srv/rede/antigo/.wifi
+      echo 'a senha nova ainda não foi definida' > /srv/rede/novo/pendente.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /srv/rede/antigo/LEIA.txt"
+    what: |-
+      Lê o bilhete: ele diz que a senha está num arquivo escondido na mesma pasta.
+  - cmd: "ls -a /srv/rede/antigo"
+    what: |-
+      O `-a` (*all*) mostra também os arquivos que começam com ponto. Aparece o `.wifi`.
+  - cmd: "cat /srv/rede/antigo/.wifi"
+    what: "Mostra o conteúdo do arquivo escondido, com a flag."
+takeaway: |-
+  No Linux, esconder um arquivo é só pôr um ponto no começo do nome. Não é segurança nenhuma: qualquer
+  `ls -a` mostra. Arquivos de configuração do usuário vivem assim, como o `.bashrc` e a pasta `.ssh`.

@@ -1,0 +1,34 @@
+id: "o-arquivo-certo-entre-cem"
+title: "O arquivo certo entre cem"
+theme: "scripts"
+level: 2
+commands: ["grep -rl", "cat"]
+host: "arquivo-escolar"
+story: |-
+  A Escola Raízes guardou cem redações em `/srv/redacoes`, uma por arquivo. Só uma delas foi premiada, e tem a
+  palavra `PREMIADA` dentro. A flag está nessa redação.
+hints:
+  - |-
+    Abrir os cem arquivos um por um não dá. O `grep` procura em vários arquivos de uma vez.
+  - |-
+    O `-l` (*list*) mostra só o nome dos arquivos em que achou, e o `-r` procura na pasta inteira.
+  - |-
+    `grep -rl PREMIADA /srv/redacoes`
+setup:
+  - run: |-
+      mkdir -p /srv/redacoes
+      for i in $(seq 100); do echo "Redação $i: Minhas férias. Nota $((i % 10))." > /srv/redacoes/aluno-$i.txt; done
+      echo 'Redação 63: O rio da minha cidade. PREMIADA. Código {{FLAG}}' > /srv/redacoes/aluno-63.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "grep -rl PREMIADA /srv/redacoes"
+    what: |-
+      Procura em todos os arquivos da pasta e mostra só o nome dos que têm a palavra: `aluno-63.txt`.
+  - cmd: "cat /srv/redacoes/aluno-63.txt"
+    what: "A redação premiada, com a flag."
+solve:
+  - "cat $(grep -rl PREMIADA /srv/redacoes)"
+takeaway: |-
+  `grep -rl` responde "em que arquivo está isso?", como procurar onde uma configuração foi definida num projeto
+  grande. Com `-i` ignora maiúscula e minúscula, e com `--include='*.conf'` olha só um tipo de arquivo.

@@ -1,0 +1,45 @@
+id: "renomear-em-lote"
+title: "Renomeie todas as fotos"
+theme: "scripts"
+level: 3
+commands: ["for", "mv", "${f%.JPG}"]
+host: "fotografo"
+story: |-
+  A câmera do Estúdio Clique salvou 24 fotos com a extensão em maiúscula (`.JPG`), e o site da loja só aceita
+  `.jpg`. As fotos estão em `/srv/fotos`. Renomeie todas para `.jpg` de uma vez, sem perder nenhuma.
+hints:
+  - |-
+    Renomear é `mv velho novo`. Para fazer com todas, use um laço `for`.
+  - |-
+    `${f%.JPG}` é o nome guardado em `f` sem o `.JPG` do fim.
+  - |-
+    `for f in /srv/fotos/*.JPG; do mv "$f" "${f%.JPG}.jpg"; done`
+setup:
+  - run: |-
+      mkdir -p /srv/fotos
+      for i in $(seq 24); do echo "foto $i" > /srv/fotos/IMG_$((1000 + i)).JPG; done
+      echo 'contrato' > /srv/fotos/contrato.pdf
+goal:
+  type: "estado"
+  run: |-
+    [ $(ls /srv/fotos/*.jpg 2>/dev/null | wc -l) -eq 24 ] && ! ls /srv/fotos/*.JPG > /dev/null 2>&1 && [ -f /srv/fotos/contrato.pdf ] && grep -q 'foto 17' /srv/fotos/IMG_1017.jpg
+  failHint: |-
+    Ainda não são 24 arquivos .jpg, sobrou algum .JPG, ou o contrato.pdf sumiu. Confira com ls /srv/fotos.
+solution:
+  - cmd: "ls /srv/fotos | head"
+    what: |-
+      Os nomes são `IMG_1001.JPG` até `IMG_1024.JPG`, e tem um `contrato.pdf` que não deve mudar.
+  - cmd: |-
+      for f in /srv/fotos/*.JPG; do echo mv "$f" "${f%.JPG}.jpg"; done
+    what: |-
+      Ensaio: o `echo` na frente só mostra os comandos que rodariam. O `${f%.JPG}` tira o `.JPG` do fim do nome, e as aspas protegem nomes com espaço.
+  - cmd: |-
+      for f in /srv/fotos/*.JPG; do mv "$f" "${f%.JPG}.jpg"; done
+    what: |-
+      Sem o `echo`, roda de verdade.
+solve:
+  - |-
+    for f in /srv/fotos/*.JPG; do mv "$f" "${f%.JPG}.jpg"; done
+takeaway: |-
+  Antes de um laço que muda arquivos, rode o mesmo laço com `echo` na frente do comando: você vê tudo o que vai
+  acontecer, sem acontecer nada.

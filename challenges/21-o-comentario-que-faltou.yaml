@@ -1,0 +1,49 @@
+id: "o-comentario-que-faltou"
+title: "O comentário que faltou"
+theme: "editar"
+level: 2
+commands: ["nano", "#"]
+host: "jardim"
+story: |-
+  O site da Floricultura Jardim Secreto ficou preso em "em manutenção" desde ontem. Em `/etc/jardim/app.conf`,
+  a linha `modo_manutencao=sim` devia estar desligada com um `#` no começo, que transforma a linha em comentário. Ponha o
+  `#` sem apagar a linha, porque o time quer lembrar que ela existe.
+hints:
+  - |-
+    Linhas que começam com `#` são comentários: o programa ignora.
+  - |-
+    Abra com `nano /etc/jardim/app.conf`, vá até a linha com as setas e aperte Home para ir ao começo dela.
+  - |-
+    Digite `# ` no começo da linha, grave com Ctrl+O e Enter e saia com Ctrl+X.
+setup:
+  - run: |-
+      mkdir -p /etc/jardim
+      cat > /etc/jardim/app.conf <<'EOF'
+      # Configuração da loja da Floricultura Jardim Secreto
+      porta=80
+      moeda=BRL
+      modo_manutencao=sim
+      entrega_gratis_acima=150
+      EOF
+goal:
+  type: "estado"
+  run: |-
+    grep -Eq '^# ?modo_manutencao=sim$' /etc/jardim/app.conf && ! grep -q '^modo_manutencao' /etc/jardim/app.conf && grep -qx 'porta=80' /etc/jardim/app.conf && grep -qx 'entrega_gratis_acima=150' /etc/jardim/app.conf
+  failHint: |-
+    A linha modo_manutencao=sim precisa continuar no arquivo, com # no começo, e as outras linhas precisam ficar iguais.
+solution:
+  - cmd: "nano /etc/jardim/app.conf"
+    what: "Abre a configuração."
+  - cmd: "(seta até a linha, Home, digite # e espaço)"
+    what: "O Home leva o cursor para o começo da linha."
+  - cmd: "Ctrl+O, Enter, Ctrl+X"
+    what: "Grava e sai."
+  - cmd: "grep manutencao /etc/jardim/app.conf"
+    what: |-
+      Confere: a linha aparece com `#` na frente.
+solve:
+  - |-
+    sed -i 's/^modo_manutencao=sim$/# modo_manutencao=sim/' /etc/jardim/app.conf
+takeaway: |-
+  Comentar em vez de apagar é o jeito de desligar uma opção e deixar registrado que ela existe. Depois, o
+  programa precisa reler a configuração: reiniciar o serviço ou mandar o sinal HUP.

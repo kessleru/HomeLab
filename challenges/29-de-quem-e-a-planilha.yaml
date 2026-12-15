@@ -1,0 +1,38 @@
+id: "de-quem-e-a-planilha"
+title: "De quem é a planilha"
+theme: "permissoes"
+level: 1
+commands: ["ls -l", "stat"]
+host: "escritorio"
+story: |-
+  Alguém apagou dados da planilha de orçamentos do Escritório Alfa, em `/srv/escritorio/orcamento.ods`. Antes de
+  conversar com a equipe, o gerente quer saber qual usuário é dono do arquivo. Qual é o nome do usuário?
+hints:
+  - |-
+    O `ls -l` mostra o dono na terceira coluna.
+  - |-
+    `ls -l /srv/escritorio/orcamento.ods`
+  - |-
+    O `stat -c %U arquivo` mostra só o nome do dono.
+setup:
+  - run: |-
+      for u in carla diego fernanda; do adduser -D -s /bin/sh $u; done
+      mkdir -p /srv/escritorio
+      for f in orcamento.ods contratos.pdf agenda.txt; do echo dados > /srv/escritorio/$f; done
+      chown carla /srv/escritorio/contratos.pdf
+      chown fernanda /srv/escritorio/orcamento.ods
+      chown diego /srv/escritorio/agenda.txt
+goal:
+  type: "resposta"
+  label: "Nome do usuário dono"
+  run: "stat -c %U /srv/escritorio/orcamento.ods"
+solution:
+  - cmd: "ls -l /srv/escritorio"
+    what: |-
+      A terceira coluna é o dono, e a quarta é o grupo. A planilha é da `fernanda`.
+  - cmd: "stat -c %U /srv/escritorio/orcamento.ods"
+    what: |-
+      O `stat` mostra os detalhes de um arquivo, e o `-c %U` escolhe só o nome do dono.
+takeaway: |-
+  O dono do arquivo é quem criou ou quem recebeu com `chown`, e não necessariamente quem mexeu por último. Para
+  saber quem mexeu, só log de auditoria.

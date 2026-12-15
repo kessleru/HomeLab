@@ -1,0 +1,32 @@
+id: "qual-e-o-meu-ip"
+title: "Qual é o meu IP"
+theme: "rede"
+level: 1
+commands: ["ip -br addr"]
+host: "estacao"
+story: |-
+  O suporte da Transportadora Rota Certa pediu por telefone o IP da interface `eth0` desta máquina, sem a máscara.
+  Qual é?
+hints:
+  - |-
+    O `ip -br addr` mostra uma linha por interface.
+  - |-
+    Procure a linha da `eth0` e pegue o endereço antes da barra.
+  - |-
+    O endereço está no formato `10.60.1.10/24`, e a resposta é só a parte antes do `/`.
+setup:
+  - run: "true"
+goal:
+  type: "resposta"
+  label: "IP da eth0, sem a máscara"
+  run: |-
+    ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1
+solution:
+  - cmd: "ip -br addr"
+    what: |-
+      A linha `eth0` mostra `10.60.1.10/24`. O `/24` é a máscara, então o IP é `10.60.1.10`.
+  - cmd: "hostname -i"
+    what: "Outro jeito curto, que mostra o IP pelo nome da máquina."
+takeaway: |-
+  Ao passar um IP para alguém, diga também a máscara ou a rede (`10.60.1.10/24`): sem ela, não dá para saber quem
+  está na mesma rede.

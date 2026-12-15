@@ -6,8 +6,27 @@ import { terminalUrl } from "../api";
 import { markFocused, registerTerminal } from "../lib/terminalBus";
 
 /** Um terminal de verdade dentro do container, via WebSocket. Ajusta o tamanho sozinho. */
-export function XTerm({ labId, nodeId, autoFocus = true }: { labId: string; nodeId: string; autoFocus?: boolean }) {
+export function XTerm({
+  labId,
+  nodeId,
+  autoFocus = true,
+  onInput,
+  onOutput,
+}: {
+  labId: string;
+  nodeId: string;
+  autoFocus?: boolean;
+  /** O que a pessoa digitou (os desafios usam para saber quando um editor abriu). */
+  onInput?: (data: string) => void;
+  /** O que o terminal recebeu da máquina. */
+  onOutput?: (data: string) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
+  // Guardados em ref para o terminal não ser recriado quando a página troca as funções.
+  const inputRef = useRef(onInput);
+  const outputRef = useRef(onOutput);
+  inputRef.current = onInput;
+  outputRef.current = onOutput;
 
   useEffect(() => {
     const el = host.current!;
@@ -57,11 +76,18 @@ export function XTerm({ labId, nodeId, autoFocus = true }: { labId: string; node
       sendSize();
       if (autoFocus) term.focus();
     };
-    ws.onmessage = (ev) => term.write(typeof ev.data === "string" ? ev.data : "");
+    ws.onmessage = (ev) => {
+      const data = typeof ev.data === "string" ? ev.data : "";
+      term.write(data);
+      outputRef.current?.(data);
+    };
     ws.onclose = (ev) => {
       if (ev.code !== 1000) term.writeln(`\r\n\x1b[90m[conexão encerrada]\x1b[0m`);
     };
-    const input = term.onData((data) => send({ type: "input", data }));
+    const input = term.onData((data) => {
+      send({ type: "input", data });
+      inputRef.current?.(data);
+    });
     // Texto vindo de fora (botão "Colar" da caixa de ferramentas): entra como se a pessoa tivesse digitado.
     const unregister = registerTerminal(nodeId, (text) => {
       // Enter de terminal é \r, como o xterm faz ao colar: assim cada linha de um bloco roda como se fosse digitada.

@@ -1,0 +1,44 @@
+id: "preso-no-vi"
+title: "Preso no vi"
+theme: "editar"
+level: 2
+commands: ["vi", "i", ":wq"]
+host: "servidor-antigo"
+editor: "vi"
+story: |-
+  O servidor antigo do Laboratório Análise só tem o editor `vi`. Acrescente uma linha no fim de `/etc/motd` (a
+  mensagem que aparece para quem entra no servidor) dizendo exatamente: `aviso=sistema novo em janeiro`.
+hints:
+  - |-
+    O vi abre no modo de comando, onde as teclas são ordens e não texto. Aperte `i` para escrever.
+  - |-
+    Vá até o fim do arquivo com as setas, aperte `o` (abre uma linha nova embaixo e já entra no modo de escrever) e digite.
+  - |-
+    Aperte Esc para sair do modo de escrever, digite `:wq` e Enter para gravar e sair.
+setup:
+  - run: |-
+      printf 'Bem-vindo ao servidor do Laboratório Análise.\nManutenção às sextas, das 18h às 20h.\n' > /etc/motd
+goal:
+  type: "estado"
+  run: |-
+    grep -qx 'aviso=sistema novo em janeiro' /etc/motd && grep -q 'Bem-vindo' /etc/motd && grep -q 'Manutenção às sextas' /etc/motd
+  failHint: |-
+    O /etc/motd ainda não tem a linha aviso=sistema novo em janeiro, ou as linhas antigas sumiram.
+solution:
+  - cmd: "vi /etc/motd"
+    what: "Abre no modo de comando."
+  - cmd: "G"
+    what: "Vai para a última linha (G maiúsculo)."
+  - cmd: "o"
+    what: "Abre uma linha nova embaixo e entra no modo de escrever."
+  - cmd: "aviso=sistema novo em janeiro"
+    what: "Digita o texto."
+  - cmd: "Esc, :wq, Enter"
+    what: |-
+      Volta ao modo de comando, grava (*write*) e sai (*quit*). Para sair sem gravar seria `:q!`.
+solve:
+  - |-
+    echo 'aviso=sistema novo em janeiro' >> /etc/motd
+takeaway: |-
+  Todo servidor Linux tem o vi, e ele aparece sozinho no `git commit` e no `crontab -e`. Guarde o mínimo: `i`
+  para escrever, Esc para parar, `:wq` para gravar e sair, `:q!` para fugir sem gravar.

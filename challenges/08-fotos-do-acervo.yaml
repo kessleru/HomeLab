@@ -1,0 +1,40 @@
+id: "fotos-do-acervo"
+title: "Quantas fotos tem no acervo"
+theme: "procurar"
+level: 1
+commands: ["find -name", "wc -l"]
+host: "museu"
+story: |-
+  O Museu da Cidade vai mandar as fotos do acervo para restauração e precisa saber quantas existem. Elas estão
+  espalhadas em várias pastas dentro de `/srv/museu`, misturadas com outros arquivos. Quantos arquivos `.jpg` existem?
+hints:
+  - |-
+    O `find` procura dentro de todas as subpastas. `-name '*.jpg'` filtra pelo final do nome.
+  - |-
+    Cada arquivo achado aparece numa linha. Contar arquivos é contar linhas.
+  - |-
+    `find /srv/museu -name '*.jpg' | wc -l`
+setup:
+  - run: |-
+      mkdir -p /srv/museu/sala-1/vitrine-a /srv/museu/sala-2 /srv/museu/reserva/caixa-7 /srv/museu/documentos
+      for i in 1 2 3 4 5 6 7; do touch /srv/museu/sala-1/vitrine-a/peca-$i.jpg; done
+      for i in 1 2 3 4 5; do touch /srv/museu/sala-2/quadro-$i.jpg /srv/museu/sala-2/quadro-$i.txt; done
+      for i in 1 2 3 4 5 6 7 8 9; do touch /srv/museu/reserva/caixa-7/foto-$i.jpg; done
+      touch /srv/museu/documentos/inventario.pdf /srv/museu/documentos/capa.png /srv/museu/sala-1/planta.jpeg
+goal:
+  type: "resposta"
+  label: "Quantidade de arquivos .jpg"
+  run: |-
+    find /srv/museu -name '*.jpg' | wc -l
+solution:
+  - cmd: |-
+      find /srv/museu -name '*.jpg'
+    what: |-
+      Lista cada arquivo terminado em `.jpg`, em qualquer subpasta. As aspas impedem o shell de trocar o `*` antes do find ver. O `planta.jpeg` não entra, porque termina diferente.
+  - cmd: |-
+      find /srv/museu -name '*.jpg' | wc -l
+    what: |-
+      O `|` entrega a lista ao `wc -l`, que conta as linhas: 21.
+takeaway: |-
+  `comando | wc -l` conta qualquer coisa que sai uma por linha: arquivos, processos, linhas de erro num log.
+  Repare que `.jpeg` e `.JPG` ficaram de fora; com `-iname` o find ignora maiúscula e minúscula.

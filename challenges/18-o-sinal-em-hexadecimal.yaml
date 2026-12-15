@@ -1,0 +1,31 @@
+id: "o-sinal-em-hexadecimal"
+title: "O sinal em hexadecimal"
+theme: "ler"
+level: 3
+commands: ["xxd -r -p"]
+host: "sonda"
+story: |-
+  A Sonda Meteorológica do Pico Alto mandou uma mensagem para a base, e o rádio gravou os bytes em hexadecimal
+  (dois dígitos de 0 a f para cada caractere) em `/root/sinal.hex`. Converta de volta para texto.
+hints:
+  - |-
+    Cada par de caracteres é um byte: `66` é a letra f, `6c` é a letra l.
+  - |-
+    O `xxd` converte para hexadecimal, e com `-r` (*reverse*) faz o caminho de volta.
+  - |-
+    `xxd -r -p /root/sinal.hex` (o `-p` diz que o arquivo é hexadecimal puro, sem endereços).
+setup:
+  - run: |-
+      printf 'Temperatura -3 graus, vento forte. Chave {{FLAG}}' | xxd -p > /root/sinal.hex
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /root/sinal.hex"
+    what: |-
+      Só dígitos de 0 a 9 e letras de a até f, em pares: é hexadecimal.
+  - cmd: "xxd -r -p /root/sinal.hex"
+    what: |-
+      O `-r` reverte a conversão e o `-p` (*plain*) diz que o arquivo não tem a coluna de endereços que o xxd normalmente escreve.
+takeaway: |-
+  Hexadecimal é como programas mostram bytes: endereço MAC, cores do CSS (`#3B6EF5`), hash de commit. `xxd arquivo`
+  mostra qualquer arquivo nesse formato, byte por byte.

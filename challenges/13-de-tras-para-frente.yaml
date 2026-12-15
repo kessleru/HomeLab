@@ -1,0 +1,31 @@
+id: "de-tras-para-frente"
+title: "De trás para frente"
+theme: "ler"
+level: 1
+commands: ["rev", "tac"]
+host: "espelho"
+story: |-
+  O letreiro digital da Loja Espelho Meu ficou com o texto invertido. O conteúdo está em `/root/letreiro.txt`:
+  as linhas estão na ordem contrária, e cada linha está escrita de trás para frente. A flag está no texto.
+hints:
+  - |-
+    Dois problemas: a ordem das linhas e a ordem das letras dentro de cada linha.
+  - |-
+    `tac` é o `cat` ao contrário: mostra as linhas da última para a primeira. `rev` inverte as letras de cada linha.
+  - |-
+    `tac /root/letreiro.txt | rev`
+setup:
+  - run: |-
+      printf 'Promoção de fim de ano\nTudo com 30%% de desconto\nCupom: {{FLAG}}\n' | rev | tac > /root/letreiro.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /root/letreiro.txt"
+    what: |-
+      A primeira linha é o cupom, invertido. O texto está de cabeça para baixo e espelhado.
+  - cmd: "tac /root/letreiro.txt | rev"
+    what: |-
+      O `tac` desvira a ordem das linhas e o `rev` desvira as letras de cada uma.
+takeaway: |-
+  `tac` é útil de verdade em log: `tac app.log | grep -m 1 ERRO` acha o último erro sem ler o arquivo inteiro
+  de cima para baixo.

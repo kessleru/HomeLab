@@ -1,0 +1,39 @@
+id: "a-porta-misteriosa"
+title: "A porta misteriosa"
+theme: "processos"
+level: 2
+commands: ["netstat -tln", "wget"]
+host: "cofre"
+story: |-
+  O servidor da Joalheria Brilho tem um serviço que ninguém lembra de ter instalado, escutando numa porta alta. Ache a porta e peça a página a ele: a flag está lá.
+hints:
+  - |-
+    O `netstat -tln` lista as portas TCP que estão esperando conexão.
+  - |-
+    Ignore as que você reconhece: a 80 é o site da loja e a que está em `127.0.0.11` é o DNS do Docker.
+  - |-
+    `wget -qO- http://127.0.0.1:PORTA/`, trocando PORTA pelo número.
+setup:
+  - run: |-
+      mkdir -p /var/lib/.cache-joias && echo 'Serviço esquecido. Flag {{FLAG}}' > /var/lib/.cache-joias/index.html && mkdir -p /srv/loja && echo '<h1>Joalheria Brilho</h1>' > /srv/loja/index.html
+  - run: "mini-web 80 /srv/loja"
+    detach: true
+  - run: "mini-web 31337 /var/lib/.cache-joias"
+    detach: true
+goal:
+  type: "flag"
+solution:
+  - cmd: "netstat -tln"
+    what: |-
+      Aparecem a porta 80 (o site da loja), a do DNS do Docker e uma porta 31337 em `0.0.0.0`.
+  - cmd: "wget -qO- http://127.0.0.1:31337/"
+    what: |-
+      Pede a página inicial para o serviço da porta 31337, que devolve a flag.
+  - cmd: "netstat -tlnp"
+    what: |-
+      Com `-p`, mostra qual programa abriu cada porta. É o próximo passo para descobrir de onde o serviço veio.
+solve:
+  - "wget -qO- http://127.0.0.1:31337/"
+takeaway: |-
+  31337 é "eleet" escrito com números, uma porta clássica de backdoor. Num servidor de verdade, porta aberta que
+  ninguém sabe explicar é para investigar antes de fechar, porque ela pode ser a pista de uma invasão.

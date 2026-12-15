@@ -1,0 +1,40 @@
+id: "a-senha-exposta"
+title: "A senha que todo mundo lê"
+theme: "permissoes"
+level: 1
+commands: ["ls -l", "chmod 600"]
+host: "clinica"
+story: |-
+  Uma auditoria na Clínica Sorriso achou que `/etc/clinica/banco.env`, o arquivo com a senha do banco de dados,
+  pode ser lido por qualquer usuário da máquina. Deixe só o dono ler e escrever.
+hints:
+  - |-
+    `ls -l /etc/clinica/banco.env` mostra `rw-r--r--`: o último `r` é dos outros.
+  - |-
+    Só o dono lendo e escrevendo é `rw-------`, que em número é 600.
+  - |-
+    `chmod 600 /etc/clinica/banco.env`
+setup:
+  - run: |-
+      adduser -D -s /bin/sh visitante
+      mkdir -p /etc/clinica && echo 'DB_SENHA=s0rr1s0-2026' > /etc/clinica/banco.env && chmod 644 /etc/clinica/banco.env
+goal:
+  type: "estado"
+  run: |-
+    [ "$(stat -c %a /etc/clinica/banco.env)" = 600 ] && ! su visitante -c 'cat /etc/clinica/banco.env' 2>/dev/null
+  failHint: |-
+    A permissão de /etc/clinica/banco.env ainda não é 600. Confira com ls -l.
+solution:
+  - cmd: |-
+      su visitante -c 'cat /etc/clinica/banco.env'
+    what: "Prova o problema: um usuário qualquer lê a senha."
+  - cmd: "chmod 600 /etc/clinica/banco.env"
+    what: |-
+      6 para o dono (4 de ler + 2 de escrever), 0 para o grupo e 0 para os outros.
+  - cmd: |-
+      su visitante -c 'cat /etc/clinica/banco.env'
+    what: |-
+      Agora dá `Permission denied`.
+takeaway: |-
+  Arquivo com senha, chave SSH ou token é 600. O próprio SSH recusa usar uma chave privada com permissão mais
+  aberta que isso.

@@ -1,0 +1,50 @@
+id: "o-livro-trancado"
+title: "O livro trancado da biblioteca"
+theme: "procurar"
+level: 2
+commands: ["find -user", "find -perm", "cat"]
+host: "biblioteca"
+story: |-
+  O acervo digital da Biblioteca Municipal fica em `/srv/acervo`, com dezenas de arquivos. A bibliotecária
+  diz que o arquivo da flag é o único que é dela **e** que ninguém além dela pode ler.
+hints:
+  - |-
+    Procurar um por um não dá. O `find` filtra por dono e por permissão.
+  - |-
+    `-user bibliotecaria` filtra o dono e `-perm 600` filtra a permissão exata (só o dono lê e escreve).
+  - |-
+    `find /srv/acervo -user bibliotecaria -perm 600`
+setup:
+  - run: |-
+      adduser -D -s /bin/sh bibliotecaria
+      adduser -D -s /bin/sh estagiario
+      mkdir -p /srv/acervo/romances /srv/acervo/historia /srv/acervo/infantil
+      n=0
+      for pasta in romances historia infantil; do
+        for i in 1 2 3 4 5 6 7 8; do
+          n=$((n + 1))
+          f=/srv/acervo/$pasta/livro-$n.txt
+          echo "livro $n, sem nada de especial" > $f
+          if [ $((n % 2)) -eq 0 ]; then chown bibliotecaria $f; else chown estagiario $f; fi
+          chmod 644 $f
+        done
+      done
+      chmod 600 /srv/acervo/historia/livro-11.txt
+      echo 'Livro raro, cópia única. Registro {{FLAG}}' > /srv/acervo/infantil/livro-20.txt
+      chown bibliotecaria /srv/acervo/infantil/livro-20.txt
+      chmod 600 /srv/acervo/infantil/livro-20.txt
+      chown estagiario /srv/acervo/historia/livro-11.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "find /srv/acervo -user bibliotecaria -perm 600"
+    what: |-
+      O `find` aceita várias condições, e todas precisam valer. Só um arquivo é da bibliotecária e tem `rw-------`. O `livro-11` também é 600, mas é do estagiário.
+  - cmd: "cat /srv/acervo/infantil/livro-20.txt"
+    what: |-
+      Você é root, então lê mesmo sem a permissão. Lá está a flag.
+solve:
+  - "cat $(find /srv/acervo -user bibliotecaria -perm 600)"
+takeaway: |-
+  O `find` procura por quase tudo: dono (`-user`), permissão (`-perm`), tamanho (`-size +100M`), data
+  (`-mtime -1`, mudou no último dia). Auditorias de segurança usam exatamente isso para achar arquivo aberto demais.

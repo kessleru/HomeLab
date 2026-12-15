@@ -1,0 +1,44 @@
+id: "caixa-dentro-de-caixa"
+title: "Caixa dentro de caixa"
+theme: "ler"
+level: 2
+commands: ["tar -xzf", "gunzip", "cat"]
+host: "arquivo-morto"
+story: |-
+  O Cartório Central guardou um documento antigo em `/root/backup.tar.gz`. Dentro do pacote tem uma pasta, e
+  dentro dela outro arquivo compactado. A flag está no documento final.
+hints:
+  - |-
+    `.tar.gz` é um pacote de arquivos (tar) compactado (gz). O `tar -xzf` abre os dois de uma vez.
+  - |-
+    Depois de abrir, liste o que saiu. Um arquivo `.gz` sozinho se abre com `gunzip`.
+  - |-
+    `tar -xzf backup.tar.gz`, depois `gunzip dentro/caixa.gz` e `cat dentro/caixa`.
+setup:
+  - run: |-
+      mkdir -p /tmp/montar/dentro && cd /tmp/montar
+      printf 'Escritura de 1987, livro 12, folha 33. Selo {{FLAG}}\n' > dentro/caixa
+      gzip dentro/caixa
+      echo 'O documento está compactado de novo dentro desta pasta.' > dentro/LEIA.txt
+      tar -czf /root/backup.tar.gz dentro
+      cd / && rm -rf /tmp/montar
+goal:
+  type: "flag"
+solution:
+  - cmd: "cd /root && tar -xzf backup.tar.gz"
+    what: |-
+      O `tar` abre o pacote: `-x` extrai, `-z` descompacta o gzip e `-f` diz o arquivo. Sai a pasta `dentro`.
+  - cmd: "ls dentro"
+    what: |-
+      Dentro tem `caixa.gz` e um aviso.
+  - cmd: "gunzip dentro/caixa.gz"
+    what: |-
+      Descompacta, trocando `caixa.gz` por `caixa`.
+  - cmd: "cat dentro/caixa"
+    what: "O documento, com a flag."
+solve:
+  - |-
+    cd /root && tar -xzf backup.tar.gz && gunzip dentro/caixa.gz && cat dentro/caixa
+takeaway: |-
+  Para ver o que tem num pacote sem abrir, use `tar -tzf pacote.tar.gz` (o `-t` lista). Abrir pacote de
+  origem desconhecida direto na pasta errada já espalhou arquivo por servidor inteiro.

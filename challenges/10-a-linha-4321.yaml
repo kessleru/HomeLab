@@ -1,0 +1,35 @@
+id: "a-linha-4321"
+title: "A linha 4321"
+theme: "ler"
+level: 1
+commands: ["head", "tail", "sed -n"]
+host: "fabrica"
+story: |-
+  A máquina de embalar da Fábrica de Biscoitos Crocante escreve uma linha por pacote em
+  `/var/log/embaladora.log`. O supervisor quer ver o pacote número 4321, que é a linha 4321 do arquivo.
+hints:
+  - |-
+    O arquivo tem milhares de linhas. Não tente rolar a tela até lá.
+  - |-
+    `head -n 4321` pega as primeiras 4321 linhas, e a última delas é a que você quer.
+  - |-
+    `head -n 4321 /var/log/embaladora.log | tail -n 1`
+setup:
+  - run: |-
+      seq 9000 | sed 's/.*/pacote &: peso ok, lacre ok/' > /var/log/embaladora.log
+      sed -i '4321s/.*/pacote 4321: separado para inspeção, etiqueta {{FLAG}}/' /var/log/embaladora.log
+goal:
+  type: "flag"
+solution:
+  - cmd: "wc -l /var/log/embaladora.log"
+    what: "Confirma o tamanho: 9000 linhas."
+  - cmd: "head -n 4321 /var/log/embaladora.log | tail -n 1"
+    what: |-
+      O `head` corta depois da linha 4321 e o `tail -n 1` fica com a última dessas, que é a 4321.
+  - cmd: |-
+      sed -n '4321p' /var/log/embaladora.log
+    what: |-
+      O mesmo resultado com o `sed`: o `-n` não imprime nada sozinho e o `4321p` imprime só a linha 4321.
+takeaway: |-
+  `head | tail` e `sed -n 'Np'` buscam uma linha pelo número. Erros de compilação e de configuração costumam
+  dizer "linha 4321", e esse é o jeito de ir direto nela.

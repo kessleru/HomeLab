@@ -1,0 +1,38 @@
+id: "o-atalho-de-verdade"
+title: "Para onde aponta o atalho"
+theme: "procurar"
+level: 2
+commands: ["ls -l", "readlink -f"]
+host: "cinema"
+story: |-
+  No Cine Paradiso, a programação da semana é lida de `/opt/cinema/programacao`, mas isso é um atalho
+  (um link simbólico), que aponta para outro atalho, que aponta para outro. Qual é o caminho completo do arquivo de verdade?
+hints:
+  - |-
+    `ls -l` mostra um link com uma seta: `nome -> destino`.
+  - |-
+    Dá para seguir as setas uma por uma, ou pedir para o Linux seguir todas de uma vez.
+  - |-
+    `readlink -f` segue a corrente inteira e escreve o caminho final.
+setup:
+  - run: |-
+      mkdir -p /srv/cinema/2026/dezembro /srv/cinema/antigo /opt/cinema /var/cinema
+      echo 'semana 51: Vidas Secas, O Pagador de Promessas' > /srv/cinema/2026/dezembro/semana-51.txt
+      echo 'programação de 2019, não usar' > /srv/cinema/antigo/semana-01.txt
+      ln -s /srv/cinema/2026/dezembro/semana-51.txt /var/cinema/em-cartaz
+      ln -s /var/cinema/em-cartaz /opt/cinema/atual
+      ln -s /opt/cinema/atual /opt/cinema/programacao
+goal:
+  type: "resposta"
+  label: "Caminho completo do arquivo"
+  run: "readlink -f /opt/cinema/programacao"
+solution:
+  - cmd: "ls -l /opt/cinema"
+    what: |-
+      A linha começa com `l` (link) e mostra `programacao -> /opt/cinema/atual`. O próprio `atual` também é link.
+  - cmd: "readlink -f /opt/cinema/programacao"
+    what: |-
+      O `readlink` mostra para onde um link aponta, e o `-f` (*follow*) segue a corrente toda até o arquivo real: `/srv/cinema/2026/dezembro/semana-51.txt`.
+takeaway: |-
+  Links simbólicos são a base de muito deploy: a pasta `atual` aponta para a versão em uso, e voltar uma versão
+  é trocar o link. Quando algo "mudou sozinho", vale conferir para onde os links estão apontando.

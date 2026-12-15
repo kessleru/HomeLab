@@ -1,0 +1,44 @@
+id: "o-pao-de-queijo-duplicado"
+title: "O pão de queijo duplicado"
+theme: "editar"
+level: 2
+commands: ["nano", "Ctrl+K", "grep -c"]
+host: "cardapio"
+editor: "nano"
+story: |-
+  O cardápio digital da Lanchonete Trem Bão mostra o pão de queijo duas vezes. O arquivo é
+  `/srv/cardapio/itens.txt`. Apague uma das linhas repetidas e deixe o resto como está.
+hints:
+  - |-
+    `grep -n 'pão de queijo' /srv/cardapio/itens.txt` mostra em que linhas ele aparece.
+  - |-
+    No nano, Ctrl+K recorta a linha inteira em que o cursor está, e recortar sem colar é apagar.
+  - |-
+    Vá até uma das linhas repetidas, aperte Ctrl+K uma vez, grave com Ctrl+O e saia com Ctrl+X.
+setup:
+  - run: |-
+      mkdir -p /srv/cardapio
+      printf 'coxinha;7,00\npão de queijo;5,00\nesfiha;6,50\nsuco de laranja;8,00\npão de queijo;5,00\nbolo de fubá;6,00\n' > /srv/cardapio/itens.txt
+goal:
+  type: "estado"
+  run: |-
+    [ $(grep -c '^pão de queijo;5,00$' /srv/cardapio/itens.txt) -eq 1 ] && [ $(grep -c . /srv/cardapio/itens.txt) -eq 5 ] && grep -q '^bolo de fubá;6,00$' /srv/cardapio/itens.txt
+  failHint: |-
+    O cardápio precisa ficar com 5 itens e um pão de queijo só. Confira com cat.
+solution:
+  - cmd: |-
+      grep -n 'pão de queijo' /srv/cardapio/itens.txt
+    what: |-
+      O `-n` mostra o número das linhas: 2 e 5.
+  - cmd: "nano /srv/cardapio/itens.txt"
+    what: "Abre o cardápio."
+  - cmd: "(cursor na linha 5, Ctrl+K)"
+    what: "Recorta a linha inteira. Ela some do arquivo."
+  - cmd: "Ctrl+O, Enter, Ctrl+X"
+    what: "Grava e sai."
+solve:
+  - |-
+    sed -i '5d' /srv/cardapio/itens.txt
+takeaway: |-
+  Ctrl+K e Ctrl+U são o recortar e colar de linha inteira do nano: dá para mover uma linha de lugar recortando
+  num ponto e colando em outro.

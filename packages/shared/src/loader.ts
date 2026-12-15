@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import type { ZodType, ZodTypeDef } from "zod";
 import { CaseSchema, type Case } from "./schema.js";
 import { LessonSchema, SceneExampleSchema, type Lesson, type SceneExample } from "./lesson.js";
+import { ChallengeSchema, type Challenge } from "./challenge.js";
 
 export class CaseLoadError extends Error {
   constructor(
@@ -113,4 +114,20 @@ export function checkCaseLessons(cases: Case[], lessons: Lesson[]): void {
     const missing = c.learn.filter((l) => !ids.has(l));
     if (missing.length) throw new CaseLoadError(c.id, [`learn cita lição que não existe: ${missing.join(", ")}`]);
   }
+}
+
+export function parseChallenge(source: string, file = "<texto>"): Challenge {
+  return parseWith(ChallengeSchema, source, file);
+}
+
+/** Lê os desafios de uma pasta (um arquivo por desafio) e confere ids repetidos. */
+export async function loadChallenges(dir: string): Promise<Challenge[]> {
+  const list: Challenge[] = [];
+  for (const file of await yamlFiles(dir)) {
+    const path = join(dir, file);
+    list.push(parseChallenge(await readFile(path, "utf8"), path));
+  }
+  const ids = new Set(list.map((c) => c.id));
+  if (ids.size !== list.length) throw new CaseLoadError(dir, ["dois desafios com o mesmo id"]);
+  return list;
 }

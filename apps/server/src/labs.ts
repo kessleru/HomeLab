@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { Check, CheckItemResult, CheckResult, LabLog, LabLogLine, LabSpec, LabState } from "@homelab/shared";
+import { CHALLENGE_CHECK, newFlag, sameAnswer } from "@homelab/shared";
+import type { AnswerResult, Check, CheckItemResult, CheckResult, LabLog, LabLogLine, LabSpec, LabState } from "@homelab/shared";
 import { LABEL_APP, LABEL_LAB, planLab, type LabPlan } from "./docker/planner.js";
 import type { Runtime } from "./docker/runtime.js";
 import { PRELUDE } from "./prelude.js";
@@ -18,6 +19,8 @@ interface ActiveLab {
   state: LabState;
   plan: LabPlan;
   spec: LabSpec;
+  /** Flag desta subida (só desafios). Nunca sai do servidor. */
+  flag?: string;
 }
 
 const SETUP_TIMEOUT_MS = 60_000;
@@ -49,6 +52,7 @@ export class LabManager {
     private readonly specs: Map<string, LabSpec>,
     private readonly image: string,
     private readonly newId: () => string = () => randomBytes(3).toString("hex"),
+    private readonly makeFlag: () => string = () => newFlag(),
   ) {}
 
   /** Executa uma operação por vez (evita corrida com cliques repetidos). */
@@ -132,7 +136,8 @@ export class LabManager {
         nodes: plan.containers.map((c) => ({ id: c.nodeId, container: c.name, running: false })),
         startedAt: new Date().toISOString(),
       };
-      this.active = { state, plan, spec };
+      const flag = spec.flag ? this.makeFlag() : undefined;
+      this.active = { state, plan, spec, ...(flag ? { flag } : {}) };
 
       try {
         for (const net of plan.networks) {
@@ -153,10 +158,11 @@ export class LabManager {
         for (const [i, step] of spec.setup.entries()) {
           this.log("info", `[${step.node}] preparando o cenário, passo ${i + 1} de ${spec.setup.length}`);
           const container = plan.containers.find((c) => c.nodeId === step.node)!.name;
+          const run = flag ? step.run.replaceAll("{{FLAG}}", flag) : step.run;
           if (step.detach) {
-            await this.runtime.exec(container, step.run, { detach: true });
+            await this.runtime.exec(container, run, { detach: true });
           } else {
-            await this.mustRun(container, step.run, `passo ${i + 1} do setup (nó ${step.node})`);
+            await this.mustRun(container, run, `passo ${i + 1} do setup (nó ${step.node})`);
           }
         }
         state.nodes = await Promise.all(
@@ -227,6 +233,25 @@ export class LabManager {
     const check = lab.spec.checks.find((c) => c.id === checkId);
     if (!check) throw new LabError(`Verificação não encontrada: ${checkId}`, 404);
     return this.runCheck(lab, check);
+  }
+
+  /**
+   * Confere a flag ou a resposta de um desafio. Na resposta, o check "resolvido" roda na máquina e escreve a
+   * resposta certa; o que a pessoa digitou é comparado com isso, e a resposta certa nunca vai para o navegador.
+   */
+  async answer(labId: string, typed: string): Promise<AnswerResult> {
+    const lab = this.get(labId);
+    if (lab.spec.answer) {
+      const check = lab.spec.checks.find((c) => c.id === CHALLENGE_CHECK);
+      if (!check) throw new LabError("Este desafio não tem resposta para conferir.", 400);
+      const container = lab.plan.containers.find((c) => c.nodeId === check.node)!.name;
+      const r = await this.runtime.exec(container, check.run, { timeoutMs: check.timeoutSec * 1000 }).catch(() => {
+        throw new LabError(`A máquina ${check.node} não respondeu. Se o lab caiu, suba de novo.`, 409);
+      });
+      return { correct: !r.timedOut && r.exitCode === 0 && sameAnswer(typed, r.stdout) };
+    }
+    if (!lab.flag) throw new LabError("Este lab não é um desafio com flag.", 400);
+    return { correct: sameAnswer(typed, lab.flag) };
   }
 
   private async runCheck(lab: ActiveLab, check: Check): Promise<CheckItemResult> {

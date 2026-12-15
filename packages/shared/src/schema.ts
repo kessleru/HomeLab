@@ -326,7 +326,13 @@ export function gatewayFor(subnet: string): string {
  * O que o motor de labs precisa para subir e conferir. Caso, prática de lição e montador viram isto.
  * `debrief` só existe para casos: é o que aparece quando tudo passa.
  */
-export type LabSpec = Pick<Case, "id" | "networks" | "nodes" | "setup" | "checks"> & { debrief?: () => Debrief };
+export type LabSpec = Pick<Case, "id" | "networks" | "nodes" | "setup" | "checks"> & {
+  debrief?: () => Debrief;
+  /** Desafio: gera uma flag por subida e troca {{FLAG}} no setup por ela. */
+  flag?: boolean;
+  /** Desafio de resposta: o check "resolvido" escreve a resposta certa na saída. */
+  answer?: boolean;
+};
 
 export function caseToLabSpec(c: Case): LabSpec {
   return { id: c.id, networks: c.networks, nodes: c.nodes, setup: c.setup, checks: c.checks, debrief: () => toDebrief(c) };

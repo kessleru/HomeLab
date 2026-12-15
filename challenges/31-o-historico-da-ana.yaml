@@ -1,0 +1,41 @@
+id: "o-historico-da-ana"
+title: "O que a Ana digitou"
+theme: "permissoes"
+level: 2
+commands: ["ls -a", "cat", "~/.ash_history"]
+host: "estudio"
+story: |-
+  No Estúdio Foco, a Ana colou uma senha direto num comando no terminal semana passada. O shell guarda os
+  comandos digitados num arquivo escondido na pasta pessoal de cada usuário. Ache a senha que ela usou: é a flag.
+hints:
+  - |-
+    A pasta pessoal da Ana é `/home/ana`. Use `ls -a` para ver os escondidos.
+  - |-
+    O shell `ash` guarda o histórico em `.ash_history`; o `bash` usa `.bash_history`.
+  - |-
+    `cat /home/ana/.ash_history`
+setup:
+  - run: |-
+      adduser -D -s /bin/sh ana
+      cat > /home/ana/.ash_history <<'EOF'
+      ls
+      cd fotos/casamento-julia
+      du -sh .
+      rsync -a . backup:/fotos/
+      export SENHA_DO_BACKUP={{FLAG}}
+      clear
+      exit
+      EOF
+      chown ana /home/ana/.ash_history && chmod 600 /home/ana/.ash_history
+goal:
+  type: "flag"
+solution:
+  - cmd: "ls -a /home/ana"
+    what: |-
+      Aparece o `.ash_history`, que o `ls` sem `-a` esconderia.
+  - cmd: "cat /home/ana/.ash_history"
+    what: |-
+      Cada linha é um comando que a Ana digitou, na ordem. A senha está no `export`.
+takeaway: |-
+  Tudo que você digita no terminal fica no histórico, inclusive senha passada como parâmetro. Com um espaço no
+  começo do comando, o bash da maioria das distribuições não guarda a linha, e `history -c` apaga o histórico da sessão.

@@ -1,0 +1,38 @@
+id: "o-arquivo-gigante"
+title: "O arquivo gigante"
+theme: "procurar"
+level: 2
+commands: ["du", "sort", "head"]
+host: "grafica"
+story: |-
+  O disco da Gráfica Rápida está quase cheio e o dono quer saber qual é o maior arquivo dentro de `/dados`.
+  A primeira linha do maior arquivo é a flag.
+hints:
+  - |-
+    O `du` mostra quanto cada coisa ocupa. Com `-a` ele lista arquivos, não só pastas.
+  - |-
+    Ordene a saída do `du` pelo tamanho com `sort -h` e olhe o fim da lista.
+  - |-
+    O arquivo é grande e cheio de zeros: leia só a primeira linha com `head -n 1`.
+setup:
+  - run: |-
+      mkdir -p /dados/clientes/ana /dados/clientes/beto /dados/arte/2026 /dados/tmp
+      for f in /dados/clientes/ana/cartao.pdf /dados/clientes/beto/banner.pdf /dados/arte/2026/logo.png /dados/tmp/upload.part; do
+        head -c $(( (RANDOM % 400 + 50) * 1024 )) /dev/zero > "$f" 2>/dev/null || head -c 300000 /dev/zero > "$f"
+      done
+      head -c 900000 /dev/zero > /dados/arte/2026/catalogo.psd
+      { echo '{{FLAG}}'; head -c 2500000 /dev/zero; } > /dados/clientes/beto/video-promocional.mp4
+goal:
+  type: "flag"
+solution:
+  - cmd: "du -ah /dados | sort -h | tail -n 3"
+    what: |-
+      `du -a` lista cada arquivo com o tamanho, `-h` escreve em K e M, o `sort -h` ordena entendendo essas letras e o `tail -n 3` mostra os 3 maiores, no fim.
+  - cmd: "head -n 1 /dados/clientes/beto/video-promocional.mp4"
+    what: |-
+      O maior é o vídeo, com 2,4 MB. O `head -n 1` mostra só a primeira linha, sem despejar os zeros na tela.
+solve:
+  - "head -n 1 /dados/clientes/beto/video-promocional.mp4"
+takeaway: |-
+  `du -ah | sort -h | tail` é o atalho para achar o que está enchendo um disco. Em pasta grande demais, troque
+  por `du -sh pasta/*` e vá descendo de pasta em pasta.

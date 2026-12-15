@@ -1,0 +1,31 @@
+id: "o-cupom-sem-par"
+title: "O cupom sem par"
+theme: "ler"
+level: 2
+commands: ["sort", "uniq -u"]
+host: "mercado"
+story: |-
+  O Mercado Bom Preço imprimiu todos os cupons de desconto em dobro, menos um, que saiu uma vez só. A lista está
+  em `/var/mercado/cupons.txt`, embaralhada, com centenas de linhas. O cupom que aparece uma vez só é a flag.
+hints:
+  - |-
+    O `uniq` compara uma linha com a de baixo, então as iguais precisam estar juntas.
+  - |-
+    Ordene antes com `sort`, e o `uniq -u` (*unique*) mostra só as linhas que não se repetem.
+  - |-
+    `sort /var/mercado/cupons.txt | uniq -u`
+setup:
+  - run: |-
+      mkdir -p /var/mercado
+      { for i in $(seq 300); do echo "CUPOM-$((i * 7919 % 100000))"; echo "CUPOM-$((i * 7919 % 100000))"; done; echo '{{FLAG}}'; } | shuf > /var/mercado/cupons.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "wc -l /var/mercado/cupons.txt"
+    what: "601 linhas: 300 cupons em dobro e um sozinho."
+  - cmd: "sort /var/mercado/cupons.txt | uniq -u"
+    what: |-
+      O `sort` põe as linhas iguais uma embaixo da outra. O `uniq -u` mostra só as que aparecem uma vez. Sobra a flag.
+takeaway: |-
+  `sort | uniq` é a dupla para comparar listas: `-d` mostra as repetidas, `-u` as únicas e `-c` conta quantas vezes
+  cada uma aparece. O `uniq` sozinho, sem o `sort`, só junta as iguais que já estão vizinhas.

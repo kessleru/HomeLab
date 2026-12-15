@@ -34,6 +34,10 @@ React. Toda a interface e os textos dos casos são em português do Brasil.
 - `lessons/*.yaml`: lições (páginas de blocos: text, note, scene, terminal, table, widget, try). A prática
   (`practice`) sobe máquinas de verdade; cada `try` tem solução testada em `integration.test.ts`
   (`lessonSolutions`). Motor de cenas: `docs/motor-de-cenas.md` e exemplos em `docs/cenas/`.
+- `challenges/*.yaml`: desafios de Linux (capture the flag). Schema em `packages/shared/src/challenge.ts`; o setup
+  recebe `{{FLAG}}` trocado por uma flag nova a cada subida, e a conferência da flag ou da resposta roda no servidor
+  (`LabManager.answer`). Segredo de processo passa por arquivo temporário, nunca pela linha de comando.
+  `apps/server/test/challenges.docker.test.ts` resolve cada um de verdade. Telas: `pages/Challenges` e `pages/ChallengeView`.
 - `cases/*.yaml`: um caso por arquivo. Cada caso tem cena de massinha (`photo.alt` no YAML, arquivo em
   `apps/web/public/casos/<id>.webp`); a receita do estilo está em `docs/arte-dos-casos.md`. Todo caso precisa de cenário em `apps/server/test/integration.test.ts`
   (com `shortcutFailsOn`) e de desenho em `illustrations/` (há teste para os dois).

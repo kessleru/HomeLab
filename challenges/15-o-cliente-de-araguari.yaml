@@ -1,0 +1,43 @@
+id: "o-cliente-de-araguari"
+title: "O cliente de Araguari"
+theme: "ler"
+level: 2
+commands: ["grep", "cut -d"]
+host: "farmacia"
+story: |-
+  A Farmácia Saúde Total exportou os clientes para `/srv/farmacia/clientes.csv`, uma linha por cliente, com os
+  campos separados por vírgula: nome, cidade, telefone e código. A flag é o código do único cliente de Araguari.
+hints:
+  - |-
+    Primeiro ache a linha certa com `grep`, depois pegue só o campo que interessa.
+  - |-
+    O `cut -d, -f4` corta a linha em cada vírgula (`-d,`) e mostra o quarto pedaço (`-f4`).
+  - |-
+    `grep ',Araguari,' /srv/farmacia/clientes.csv | cut -d, -f4`
+setup:
+  - run: |-
+      mkdir -p /srv/farmacia
+      {
+        echo 'nome,cidade,telefone,codigo'
+        for n in Ana Bruno Carla Diego Elisa Fabio Gabi Hugo Iara Joel; do
+          for c in Uberlândia Ituiutaba Uberaba Patos Monte-Carmelo; do echo "$n $c,$c,34 9$RANDOM,C-$RANDOM"; done
+        done
+        echo 'Marta Silveira,Araguari,34 99887-6655,{{FLAG}}'
+      } > /srv/farmacia/clientes.csv
+goal:
+  type: "flag"
+solution:
+  - cmd: "head -n 3 /srv/farmacia/clientes.csv"
+    what: |-
+      Mostra o cabeçalho e duas linhas, para entender o formato: quatro campos separados por vírgula.
+  - cmd: |-
+      grep ',Araguari,' /srv/farmacia/clientes.csv
+    what: |-
+      As vírgulas em volta garantem que a palavra está no campo da cidade, e não no meio de um nome.
+  - cmd: |-
+      grep ',Araguari,' /srv/farmacia/clientes.csv | cut -d, -f4
+    what: |-
+      O `cut` separa a linha nas vírgulas e mostra só o quarto campo, o código.
+takeaway: |-
+  `cut -d SEPARADOR -f CAMPO` resolve CSV simples e arquivos como o `/etc/passwd` (`cut -d: -f1` lista os
+  usuários). CSV com vírgula dentro de aspas já precisa de uma ferramenta de verdade.

@@ -1,0 +1,46 @@
+id: "o-sinal-do-relatorio"
+title: "O sinal do relatório"
+theme: "processos"
+level: 3
+commands: ["pgrep", "kill -USR1"]
+host: "relogio"
+story: |-
+  O programa `relogio-de-ponto` da Fábrica Engrenagem guarda as batidas de ponto na memória e só escreve o
+  relatório em `/tmp/relatorio.txt` quando recebe o sinal **USR1**, um sinal livre que cada programa usa como quiser.
+  Peça o relatório sem parar o programa. A flag está no relatório.
+hints:
+  - |-
+    `kill` não serve só para matar: ele manda qualquer sinal. `kill -l` lista os sinais.
+  - |-
+    Ache o PID com `pgrep -f '[r]elogio'`.
+  - |-
+    `kill -USR1 PID` e depois `cat /tmp/relatorio.txt`.
+setup:
+  - run: |-
+      cat > /usr/local/bin/relogio-de-ponto <<'EOF'
+      #!/bin/sh
+      fechamento=$(cat /run/fechamento.txt); rm -f /run/fechamento.txt
+      trap 'echo "relatório do dia: 42 batidas. Fechamento $fechamento" > /tmp/relatorio.txt' USR1
+      while true; do sleep 1; done
+      EOF
+      printf '%s' '{{FLAG}}' > /run/fechamento.txt
+      chmod +x /usr/local/bin/relogio-de-ponto
+  - run: "relogio-de-ponto"
+    detach: true
+goal:
+  type: "flag"
+solution:
+  - cmd: |-
+      pgrep -f '[r]elogio'
+    what: "Mostra o PID do relógio de ponto."
+  - cmd: "kill -USR1 PID"
+    what: |-
+      Troque PID pelo número. O sinal USR1 não mata: o programa trata o sinal escrevendo o relatório.
+  - cmd: "cat /tmp/relatorio.txt"
+    what: "O relatório aparece em até um segundo, com a flag."
+solve:
+  - |-
+    kill -USR1 $(pgrep -f '[r]elogio-de-ponto' | head -n 1); sleep 2; cat /tmp/relatorio.txt
+takeaway: |-
+  Muitos serviços usam sinais para receber ordens sem parar: o nginx relê a configuração com HUP e reabre os logs
+  com USR1. É por isso que o comando se chama `kill` mas serve para muito mais.

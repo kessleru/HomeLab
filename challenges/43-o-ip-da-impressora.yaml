@@ -1,0 +1,33 @@
+id: "o-ip-da-impressora"
+title: "O IP da impressora"
+theme: "rede"
+level: 1
+commands: ["getent hosts", "cat /etc/hosts"]
+host: "secretaria"
+story: |-
+  A Secretaria Escolar imprime pelo nome `impressora.local`. A impressora parou e o técnico precisa do IP que
+  esta máquina usa para esse nome. Qual é?
+hints:
+  - |-
+    O nome pode vir do `/etc/hosts` ou do DNS. Pergunte do mesmo jeito que os programas perguntam.
+  - |-
+    `getent hosts impressora.local`
+  - "A resposta é o primeiro campo da linha, só o IP."
+setup:
+  - run: |-
+      echo '10.60.1.77 impressora.local impressora' >> /etc/hosts
+goal:
+  type: "resposta"
+  label: "IP de impressora.local"
+  run: |-
+    getent hosts impressora.local | awk '{print $1}'
+solution:
+  - cmd: "getent hosts impressora.local"
+    what: |-
+      Segue a mesma ordem dos programas (primeiro o `/etc/hosts`, depois o DNS) e responde `10.60.1.77`.
+  - cmd: "grep impressora /etc/hosts"
+    what: |-
+      Mostra de onde veio a resposta: uma linha no `/etc/hosts`.
+takeaway: |-
+  Para saber o IP que um programa vai usar, `getent hosts` é mais fiel que `nslookup`, que pergunta direto ao DNS e
+  pula o `/etc/hosts`.

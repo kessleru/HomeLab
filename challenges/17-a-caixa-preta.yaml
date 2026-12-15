@@ -1,0 +1,32 @@
+id: "a-caixa-preta"
+title: "A caixa-preta"
+theme: "ler"
+level: 3
+commands: ["strings", "grep"]
+host: "caixa-preta"
+story: |-
+  O drone de entregas da Voa Pizza caiu e a equipe recuperou a caixa-preta, copiada em `/root/caixa-preta.bin`. O
+  arquivo é binário, cheio de bytes sem sentido, e tentar ler com `cat` estraga a tela. Em algum lugar do meio dele
+  tem um texto com a flag.
+hints:
+  - |-
+    Arquivo binário não é para ler com `cat`. Se a tela ficar estranha, digite `reset` e Enter.
+  - |-
+    O `strings` puxa de qualquer arquivo só os pedaços que são texto legível.
+  - |-
+    `strings /root/caixa-preta.bin | grep flag`
+setup:
+  - run: |-
+      { head -c 30000 /dev/urandom; printf 'registro de voo: pouso forcado, codigo {{FLAG}}'; head -c 30000 /dev/urandom; } > /root/caixa-preta.bin
+goal:
+  type: "flag"
+solution:
+  - cmd: "ls -l /root/caixa-preta.bin"
+    what: |-
+      Uns 60 KB de dados. O `cat` mostraria caracteres de controle que bagunçam o terminal.
+  - cmd: "strings /root/caixa-preta.bin | grep flag"
+    what: |-
+      O `strings` mostra cada trecho de 4 ou mais caracteres legíveis seguidos, e o `grep` filtra o que tem `flag`.
+takeaway: |-
+  `strings` serve para espiar programas e arquivos desconhecidos: mensagens de erro, endereços e às vezes senhas
+  esquecidas no código. É um dos primeiros passos de quem analisa um programa suspeito.

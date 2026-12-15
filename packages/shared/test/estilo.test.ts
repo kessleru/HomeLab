@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * Olha os casos, a interface, as mensagens do servidor e o README.
  */
 const ROOT = join(__dirname, "../../..");
-const TARGETS = ["cases", "lessons", "apps/web/src", "apps/server/src", "README.md"];
+const TARGETS = ["cases", "lessons", "challenges", "apps/web/src", "apps/server/src", "README.md"];
 
 const BANNED: [RegExp, string][] = [
   [/—/, "travessão: troque por vírgula, ponto, dois-pontos ou parênteses"],

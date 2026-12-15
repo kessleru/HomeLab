@@ -1,0 +1,39 @@
+id: "o-caminho-proibido"
+title: "O caminho proibido"
+theme: "rede"
+level: 2
+commands: ["wget", "robots.txt"]
+host: "vitrine"
+story: |-
+  O site da Loja Vitrine Online está no ar nesta máquina, na porta 80. Os sites costumam ter um arquivo
+  `/robots.txt` que diz aos buscadores (como o Google) quais caminhos não devem aparecer na busca. Às vezes ele entrega
+  justamente o que alguém queria esconder. Ache a página escondida: a flag está nela.
+hints:
+  - |-
+    Peça o arquivo: `wget -qO- http://127.0.0.1/robots.txt`.
+  - |-
+    Cada linha `Disallow:` é um caminho que o site pediu para não indexar.
+  - |-
+    Peça o caminho que parece interessante, com a página `index.html` dentro dele.
+setup:
+  - run: |-
+      mkdir -p /www/painel-antigo-2019 /www/produtos
+      echo '<h1>Vitrine Online</h1>' > /www/index.html
+      echo '<p>Camisetas e canecas</p>' > /www/produtos/index.html
+      printf 'User-agent: *\nDisallow: /carrinho/\nDisallow: /painel-antigo-2019/\n' > /www/robots.txt
+      echo 'Painel antigo, desativar. Chave {{FLAG}}' > /www/painel-antigo-2019/index.html
+  - run: "mini-web 80 /www"
+    detach: true
+goal:
+  type: "flag"
+solution:
+  - cmd: "wget -qO- http://127.0.0.1/robots.txt"
+    what: |-
+      O arquivo pede aos buscadores para não indexar `/carrinho/` e `/painel-antigo-2019/`.
+  - cmd: "wget -qO- http://127.0.0.1/painel-antigo-2019/index.html"
+    what: "O painel esquecido continua no ar, com a flag."
+solve:
+  - "wget -qO- http://127.0.0.1/painel-antigo-2019/index.html"
+takeaway: |-
+  O `robots.txt` é um pedido educado aos buscadores, não uma tranca, e qualquer pessoa pode ler. Página que não
+  deve ser pública precisa de senha ou precisa sair do servidor.

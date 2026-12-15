@@ -1,0 +1,53 @@
+id: "o-log-apagado"
+title: "O log que foi apagado e continua lá"
+theme: "processos"
+level: 3
+commands: ["ls -l /proc/PID/fd", "cat"]
+host: "fotos"
+story: |-
+  Na Revelação Express, alguém apagou `/var/log/fotos/debug.log` sem parar o programa que escreve nele. O arquivo
+  sumiu da pasta, mas o programa `processa-fotos` continua com ele aberto. A última linha do log tem a flag.
+hints:
+  - |-
+    Um arquivo apagado continua existindo enquanto algum processo estiver com ele aberto.
+  - |-
+    Os arquivos abertos de um processo aparecem em `/proc/PID/fd`. Os apagados vêm com `(deleted)`.
+  - |-
+    Ache o PID com `pgrep -f`, rode `ls -l /proc/PID/fd` e leia o número marcado como deleted com `cat /proc/PID/fd/NÚMERO`.
+setup:
+  - run: |-
+      mkdir -p /var/log/fotos
+      cat > /usr/local/bin/processa-fotos <<'EOF'
+      #!/bin/sh
+      exec 3>>/var/log/fotos/debug.log
+      echo "processando lote 1 de 3" >&3
+      echo "processando lote 2 de 3" >&3
+      echo "processando lote 3 de 3, lote fechado: $(cat /run/lote.txt)" >&3
+      rm -f /run/lote.txt
+      while true; do sleep 30; done
+      EOF
+      printf '%s' '{{FLAG}}' > /run/lote.txt
+      chmod +x /usr/local/bin/processa-fotos
+  - run: "processa-fotos"
+    detach: true
+  - run: "sleep 1; rm -f /var/log/fotos/debug.log"
+goal:
+  type: "flag"
+solution:
+  - cmd: "ls /var/log/fotos"
+    what: "A pasta está vazia: o nome do arquivo foi apagado."
+  - cmd: |-
+      pgrep -f '[p]rocessa-fotos'
+    what: "Mostra o PID do programa."
+  - cmd: "ls -l /proc/PID/fd"
+    what: |-
+      O número 3 aponta para `/var/log/fotos/debug.log (deleted)`.
+  - cmd: "cat /proc/PID/fd/3"
+    what: |-
+      Lê o arquivo pelo atalho do processo: o conteúdo continua lá, com a flag.
+solve:
+  - |-
+    cat /proc/$(pgrep -f '[p]rocessa-fotos' | head -n 1)/fd/3
+takeaway: |-
+  Esse truque já salvou muito log e muita planilha apagados por engano: enquanto o processo não fecha o arquivo,
+  dá para copiar de volta com `cp /proc/PID/fd/3 /tmp/recuperado.log`.

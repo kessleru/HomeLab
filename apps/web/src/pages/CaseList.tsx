@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AREAS, LEVELS, type Area, type CaseSummary, type Level } from "@homelab/shared";
-import { BookOpen, Check, Library } from "lucide-react";
+import { BookOpen, Check, Flag, Library } from "lucide-react";
 import { PixelHero } from "../components/PixelHero";
 import { AreaIcon } from "../components/AreaIcon";
 import { ClayLoading } from "../components/ClayLoading";
@@ -47,6 +47,13 @@ export function CaseList() {
           >
             <Library className="size-4" aria-hidden="true" />
             Todas as lições
+          </a>
+          <a
+            href="#/desafios"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-medium text-ink ring-1 ring-line transition-colors hover:bg-bench"
+          >
+            <Flag className="size-4" aria-hidden="true" />
+            Desafios de Linux
           </a>
         </div>
       </section>

@@ -1,0 +1,31 @@
+id: "mensagem-em-base64"
+title: "A mensagem em base64"
+theme: "ler"
+level: 1
+commands: ["cat", "base64 -d"]
+host: "correio"
+story: |-
+  Chegou um e-mail estranho na caixa da Agência Correio Rápido, salvo em `/root/mensagem.txt`. O texto é só uma
+  sopa de letras, números e um `=` no fim. A flag está dentro da mensagem.
+hints:
+  - |-
+    Letras maiúsculas, minúsculas, números e um ou dois `=` no fim são a cara do base64.
+  - |-
+    Base64 não é criptografia: é só um jeito de escrever dados como texto, e qualquer um desfaz.
+  - |-
+    `base64 -d /root/mensagem.txt`
+setup:
+  - run: |-
+      printf 'Oi, aqui está o código de rastreio do pacote: {{FLAG}}\n' | base64 > /root/mensagem.txt
+goal:
+  type: "flag"
+solution:
+  - cmd: "cat /root/mensagem.txt"
+    what: |-
+      O texto termina com `=` e só tem letras e números: é base64.
+  - cmd: "base64 -d /root/mensagem.txt"
+    what: |-
+      O `-d` (*decode*) desfaz a codificação e mostra a mensagem original, com a flag.
+takeaway: |-
+  Base64 aparece em todo lugar: anexos de e-mail, tokens, segredos do Kubernetes. Não protege nada: um segredo
+  "escondido" em base64 está tão exposto quanto em texto puro.

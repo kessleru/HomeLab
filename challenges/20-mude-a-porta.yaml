@@ -1,0 +1,43 @@
+id: "mude-a-porta"
+title: "Mude a porta do site"
+theme: "editar"
+level: 1
+commands: ["nano", "cat"]
+host: "grafica"
+editor: "nano"
+story: |-
+  O site da Gráfica Rápida precisa sair da porta 8080 e ir para a 80, a porta que o navegador usa sozinho. A
+  configuração fica em `/etc/grafica/site.conf`. Troque a porta, grave o arquivo e clique em conferir.
+hints:
+  - |-
+    Abra o arquivo com `nano /etc/grafica/site.conf`. As setas andam pelo texto.
+  - |-
+    Apague o `8080` com Backspace e escreva `80`. As outras linhas ficam como estão.
+  - |-
+    Grave com Ctrl+O e Enter, e saia com Ctrl+X. Confira com `cat`.
+setup:
+  - run: |-
+      mkdir -p /etc/grafica
+      printf 'nome=Gráfica Rápida\nporta=8080\npasta=/srv/grafica/public\n' > /etc/grafica/site.conf
+goal:
+  type: "estado"
+  run: |-
+    grep -qx 'porta=80' /etc/grafica/site.conf && grep -qx 'nome=Gráfica Rápida' /etc/grafica/site.conf && grep -qx 'pasta=/srv/grafica/public' /etc/grafica/site.conf && [ $(wc -l < /etc/grafica/site.conf) -eq 3 ]
+  failHint: |-
+    O arquivo ainda não tem a linha porta=80, ou alguma outra linha mudou junto. Abra de novo e confira as três linhas.
+solution:
+  - cmd: "nano /etc/grafica/site.conf"
+    what: "Abre o arquivo no editor."
+  - cmd: "(seta para baixo, End, Backspace 4 vezes, digite 80)"
+    what: |-
+      Vai até a linha da porta, pula para o fim dela, apaga o 8080 e escreve 80.
+  - cmd: "Ctrl+O, Enter, Ctrl+X"
+    what: "Grava (o Enter confirma o nome do arquivo) e sai."
+  - cmd: "cat /etc/grafica/site.conf"
+    what: "Confere as três linhas."
+solve:
+  - |-
+    sed -i 's/^porta=8080$/porta=80/' /etc/grafica/site.conf
+takeaway: |-
+  No nano, o `^` da barra de baixo é o Ctrl. Ctrl+O grava e Ctrl+X sai, e são os dois que você vai usar em
+  todo servidor.
