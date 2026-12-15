@@ -2,7 +2,7 @@ id: processos
 title: Processos e sinais
 area: linux
 level: iniciante
-minutes: 20
+minutes: 30
 summary: Achar um programa rodando, entender PID e sinais, parar do jeito certo e deixar algo rodando em segundo plano.
 requires: [terminal-e-arquivos]
 practice:
@@ -36,36 +36,95 @@ pages:
     blocks:
       - type: text
         md: |
-          Um programa no disco é só um arquivo. Quando ele roda, vira um **processo**: ganha um número (o **PID**),
-          memória, arquivos abertos e um usuário dono. O mesmo programa rodando duas vezes vira dois processos com
-          PIDs diferentes.
+          Um programa no disco é só um arquivo. Quando ele roda, vira um **processo**: ganha um número (o **PID**, de
+          *process id*), um pedaço da memória, arquivos abertos e um usuário dono. O mesmo programa rodando duas vezes
+          vira dois processos com PIDs diferentes.
 
-          O comando que lista os processos é o `ps`. No Linux comum, `ps aux` mostra todos com uso de CPU e memória (`a` de todos os
-          usuários, `u` com o dono, `x` incluindo os sem terminal). No Alpine, o `ps` do BusyBox mostra menos colunas,
-          e o `top` mostra quem está gastando CPU agora.
+          A máquina de treino desta lição é o servidor de uma gráfica rápida, `10.45.1.10`. Nele existem dois programas
+          da gráfica, os dois scripts em `/usr/local/bin`:
+
+          - `gera-miniaturas` devia criar as miniaturas das artes dos clientes e terminar. Um erro deixou ele num laço
+            sem fim, e ele já está rodando quando a máquina liga.
+          - `fila-impressao` acompanha a fila da impressora e escreve "fila ok" num log a cada 2 segundos. Ele está
+            parado, e você vai ligar no fim da lição.
+
+          O comando que lista os processos é o `ps` (de *process status*). Sozinho ele mostra só os processos do seu
+          terminal; com `aux` mostra todos. As três letras são opções sem traço, um costume antigo do ps: `a` inclui os
+          processos de todos os usuários, `u` acrescenta o dono e o uso de CPU e memória, e `x` inclui os que não estão
+          ligados a terminal nenhum, como os serviços.
       - type: terminal
         host: servidor
         lines:
-          - cmd: ps
+          - cmd: ps aux
           - out: |
-              PID   USER     TIME  COMMAND
-                  1 root      0:00 /sbin/docker-init -- tail -f /dev/null
-                  7 root      0:00 tail -f /dev/null
-                 52 root      3:41 {gera-miniaturas} /bin/sh /usr/local/bin/gera-miniaturas
-                 61 root      0:00 /bin/bash -l
-                 68 root      0:00 ps
+              USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+              root         1  0.0  0.0   1064     4 ?        Ss   21:19   0:00 /sbin/docker-init -- tail -f /dev/null
+              root         7  0.0  0.0   1624   896 ?        S    21:19   0:00 tail -f /dev/null
+              root        45 98.7  0.0   1636   988 ?        Rs   21:19   3:41 /bin/sh /usr/local/bin/gera-miniaturas
+              root        61  0.0  0.0   2788  2296 pts/0    Ss   21:22   0:00 /bin/bash -l
+              root        70  0.0  0.0   2652  1636 pts/0    R+   21:23   0:00 ps aux
+      - type: table
+        head: [Coluna, Na linha do gera-miniaturas, O que quer dizer]
+        rows:
+          - ["USER", "`root`", "O usuário dono do processo, que decide o que ele pode fazer (lição de permissões)."]
+          - ["PID", "`45`", "O número do processo. É ele que você usa para mandar parar."]
+          - ["%CPU", "`98.7`", "Quanto do tempo de um **núcleo** do processador ele está usando. Um processador tem vários núcleos, e cada um faz uma coisa por vez; 98.7 é um núcleo quase inteiro só para ele."]
+          - ["%MEM", "`0.0`", "Quanto da memória da máquina ele ocupa."]
+          - ["VSZ e RSS", "`1636` e `988`", "Memória em KB: a reservada (VSZ) e a que está em uso de verdade (RSS). Para saber quanto um programa pesa, olhe o RSS."]
+          - ["TTY", "`?`", "O terminal ao qual o processo está ligado. `?` é nenhum; `pts/0` é o seu terminal."]
+          - ["STAT", "`Rs`", "O estado: `R` rodando agora, `S` dormindo à espera de algo (o normal para a maioria). As letras depois são detalhes; o `+` quer dizer primeiro plano."]
+          - ["START", "`21:19`", "A hora em que o processo começou."]
+          - ["TIME", "`3:41`", "Quanto tempo de CPU ele já gastou: 3 minutos e 41 segundos, e subindo."]
+          - ["COMMAND", "`/bin/sh /usr/local/bin/gera-miniaturas`", "O comando que iniciou o processo. Aqui é o shell rodando o script."]
       - type: text
         md: |
-          A coluna `TIME` é quanto de CPU o processo já gastou. O `gera-miniaturas` está com 3 minutos e 41 segundos
-          de CPU, e subindo: ele está num laço sem fim, ocupando um núcleo inteiro. Para achar o PID pelo nome sem ler a
-          lista, use `pgrep -f nome` (o `-f` procura no comando completo, não só no nome do programa).
+          O PID 1 é o primeiro processo da máquina, o que liga todos os outros. Num container é o `docker-init`; no Linux
+          Mint é o systemd, de que a página 3 fala. O `/bin/bash -l` com `pts/0` é o seu terminal, e o `ps aux` é o
+          próprio comando que você rodou, que aparece porque estava rodando no momento da foto.
+      - type: note
+        tone: na-pratica
+        md: |
+          Se a máquina de treino estiver com a imagem mínima (Alpine puro), o `ps` é o do BusyBox e mostra só quatro
+          colunas: `PID`, `USER`, `TIME` e `COMMAND`. A leitura é a mesma.
+      - type: text
+        md: |
+          O `ps` é uma foto. Para ver ao vivo quem está gastando, existe o `top`, que atualiza a tela a cada 3 segundos e
+          ordena pelo uso de CPU. Por dentro dele, `P` ordena por CPU, `M` por memória e `q` sai. Esta é a parte de cima
+          da tela com o gera-miniaturas rodando:
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: top
+          - out: |
+              top - 21:20:33 up 21 min,  0 user,  load average: 1.56, 0.94, 0.56
+              Tasks:  89 total,   3 running,  86 sleeping,   0 stopped,   0 zombie
+              %Cpu(s): 95.5 us,  0.0 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.0 si,  4.5 st
+              MiB Mem :   8023.6 total,   7321.0 free,    476.6 used,    454.3 buff/cache
+
+                PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+                 45 root      20   0    1636    988    924 R 100.0   0.0   0:20.76 gera-mini+
+      - type: text
+        md: |
+          As linhas que valem ler:
+
+          - `load average: 1.56, 0.94, 0.56` é a média de processos querendo CPU no último minuto, nos últimos 5 e nos
+            últimos 15. Compare com o número de núcleos (o comando `nproc` diz quantos): carga acima disso é fila
+            esperando. Aqui ela está subindo, porque o 1.56 é maior que o 0.56 de 15 minutos atrás.
+          - `%Cpu(s): 95.5 us ... 0.0 id` é o processador inteiro: `us` é o tempo gasto com programas e `id` (*idle*) é
+            o tempo parado. Zero de `id` quer dizer CPU sem folga nenhuma.
+          - Embaixo vem a lista, com o processo mais gastão em cima: o gera-miniaturas, com `100.0` de `%CPU`.
+
+          Para achar o PID pelo nome sem ler a lista, use `pgrep -f nome` (de *process grep*). O `-f` (*full*) procura no
+          comando completo, e não só no nome do programa, o que importa aqui porque o programa é o `/bin/sh` e o nome do
+          script está no resto da linha.
 
   - title: Sinais, o jeito de pedir para parar
     blocks:
       - type: text
         md: |
-          Não existe um jeito de fechar um processo por fora; o que você faz é mandar um **sinal**, e o processo reage. Os que você vai
-          usar:
+          Não existe um jeito de fechar um processo por fora; o que você faz é mandar um **sinal**, um aviso curto com um
+          número, e o processo reage a ele. O comando que manda sinais se chama `kill` (matar), mesmo quando o sinal não
+          mata ninguém, e `kill -l` lista todos os sinais. Os que você vai usar:
       - type: table
         head: [Sinal, Como mandar, O que acontece]
         rows:
@@ -108,10 +167,14 @@ pages:
           **segundo plano**: o terminal volta na hora e o processo continua. `jobs` lista o que está em segundo plano
           neste terminal e `fg` traz de volta.
 
+          Ao mandar para segundo plano, o shell mostra `[1] 74`: o `[1]` é o número do trabalho (*job*) neste terminal e o
+          `74` é o PID. Na saída do `jobs`, o `+` marca o trabalho que o `fg` traria de volta.
+
           O problema é que o processo continua ligado ao terminal. Fechou o terminal, ele recebe um sinal e
           normalmente morre junto. Para durar mais que a sessão, existem duas saídas: `nohup comando &` (ignora o
-          sinal de quando o terminal fecha) e, em servidor de verdade, um serviço do **systemd**, que também liga o
-          programa no boot e reinicia se ele cair.
+          sinal de quando o terminal fecha) e, em servidor de verdade, um serviço do **systemd**. O systemd é o primeiro
+          programa que o Linux Mint e o Ubuntu ligam (o PID 1), e ele cuida dos serviços: liga cada um no boot, na ordem
+          certa, e reinicia o que cair.
       - type: terminal
         host: servidor
         lines:
@@ -141,11 +204,14 @@ pages:
         node: servidor
         run: test "$(cat /tmp/pid.txt)" = "$(pgrep -f '[g]era-miniaturas' | head -n 1)"
         expect: {}
-        failHint: O número em /tmp/pid.txt não é o PID do gera-miniaturas. Confira com `ps`.
+        failHint: O número em /tmp/pid.txt não é o PID do gera-miniaturas. Confira com `ps aux`.
         done: Achou pelo nome, sem ler a lista inteira. É assim que scripts acham processos também.
       - type: try
         id: parar-processo
-        task: Pare o `gera-miniaturas` com o sinal educado, `kill` seguido do PID que você guardou.
+        task: |
+          Pare o `gera-miniaturas` com o sinal educado: `kill` seguido do PID que você guardou. Dá para digitar o número,
+          ou usar `kill $(cat /tmp/pid.txt)`: o shell roda primeiro o que está dentro do `$( )` e põe o resultado no
+          lugar, então o comando vira `kill 45`. O kill não escreve nada quando dá certo; confira com `ps aux` ou `top`.
         node: servidor
         run: "! pgrep -f '[g]era-miniaturas' > /dev/null"
         expect: {}
@@ -159,5 +225,5 @@ pages:
         node: servidor
         run: pgrep -f '[f]ila-impressao' > /dev/null && test -s /var/log/grafica/fila.log
         expect: {}
-        failHint: A fila não está rodando ou ainda não escreveu no log. Confira com `jobs` e `ps`.
+        failHint: A fila não está rodando ou ainda não escreveu no log. Confira com `jobs` e `ps aux`.
         done: Rodando em segundo plano e escrevendo a cada 2 segundos. Num servidor de verdade, isto viraria um serviço do systemd.
