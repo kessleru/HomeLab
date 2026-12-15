@@ -28,3 +28,48 @@ Base comum que falta:
 | 6 | Iniciante | Bases numéricas | A porta anotada em binário | Bilhete com a porta em binário; `mini-web` nessa porta entrega a flag. Conversão de cabeça ou com `echo $((2#0111101001101001))`. |
 | 7 | Intermediário | Hash como identidade | As fotos repetidas | 300 arquivos com nomes diferentes, alguns iguais por dentro. Resposta: quantos grupos de cópias, ou o nome da cópia da foto X. `sha256sum * \| sort \| uniq -w64 -D`. |
 | 8 | Avançado | Grafo com ciclo | O caminho até o cofre | Pastas ligadas por links simbólicos, com links que voltam para trás. Flag no fim do caminho. `find -L` avisa sobre o laço; `readlink -f` mostra onde cada link cai. |
+
+## Desenhos das lições (cenas) quebrados
+
+Visto na lição de IP (cena das três máquinas e das duas redes):
+
+- **Caixa saindo da cena:** a "Rede do estoque 10.10.2.0/24" é cortada na borda direita, e o "PC do estoque" junto.
+- **Texto maior que o cartão:** o nome "Servidor da loja" passa por cima da borda do cartão.
+- **Etiqueta do pacote em cima do cartão:** o `.10 → .20` do pacote animado fica sobre o "Servidor da loja".
+
+Como fazer:
+
+- Revisar todas as cenas de `lessons/*.yaml`, uma por uma, em duas larguras: a do painel da lição no notebook
+  (~1280 px de tela) e numa janela estreita.
+- **Cortes:** a cena precisa caber na largura do bloco. Ou ela escala inteira (`viewBox` com `width: 100%`), ou o
+  teste reprova a cena mais larga que a área útil. Hoje o `cenas-layout.test.ts` confere caixa contra a cena, mas
+  não a cena contra o espaço onde ela é desenhada.
+- **Texto:** o teste precisa medir o texto. Com uma tabela de largura por caractere da fonte (Inter 14 px
+  semibold e mono 12 px), ele reprova o nome ou o IP que não cabe no cartão, e a cena ganha cartão mais largo ou
+  nome em duas linhas.
+- **Etiqueta do pacote:** posicionar acima do fio, no meio do caminho, e nunca sobre um cartão. Também vai para o
+  teste: o retângulo da etiqueta não pode cruzar o de nenhum cartão.
+- Depois do teste, tirar um print de cada cena e olhar (uma vez, no fim).
+
+## Mais lições
+
+Faltam lições de web e de deploy. Sugestão de trilha nova, no mesmo nível das lições de rede (lab de verdade,
+comandos dissecados, saída real):
+
+- **Web:** o que acontece num pedido HTTP (método, caminho, cabeçalhos, status) lido com `wget -S` e `nc`;
+  status 200/301/404/500 e o que cada um diz; cabeçalhos que importam (Host, Content-Type, Cache-Control);
+  cookies e sessão; HTTPS e certificado (o que o cadeado prova); proxy reverso na frente da aplicação.
+- **Deploy:** o que é publicar uma versão (copiar, reiniciar, conferir); variáveis de ambiente e arquivo `.env`;
+  processo que cai e sobe de novo (supervisão); logs da aplicação; deploy sem derrubar (duas versões atrás do
+  balanceador, já existe o `mini-lb`); voltar para a versão anterior (rollback); containers e imagens.
+- Cada lição nova ganha `try` com solução testada em `integration.test.ts`, como as de hoje.
+
+## Dicionário de comandos
+
+- **Página própria** (`#/comandos`): lista de todos os comandos com busca, aberta pelo início e por um link
+  "ver no dicionário" na explicação dos chips. Dá para reler qualquer comando quando quiser, fora de missão.
+- **Explicar melhor e com as variações:** cada entrada passa a ter, além do uso básico, as variações comuns com
+  exemplo e saída real (`grep -E`, `grep -o`, `grep -A 2`; `ls -R`, `ls -S`; `find -mtime`, `-size`, `-exec`;
+  `sort -k`, `-t`...), e a diferença entre o BusyBox (Alpine) e o GNU (Ubuntu, Mint) quando ela existe.
+- Entradas com seções: "Para que serve", "Variações", "Erros comuns", "No Ubuntu e no Mint". Na missão aparece só o
+  começo, com o link para o resto.
