@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { MISSION_LEVELS, chipFlags, commandDoc, missionLevelName, type LabState, type MissionLevel, type PublicMission } from "@homelab/shared";
 import { ArrowLeft, Check, Flag, Keyboard, LoaderCircle, Lock, Play } from "lucide-react";
 import { api } from "../api";
@@ -8,6 +8,7 @@ import { LabBootLog } from "../components/LabBootLog";
 import { Inline, Md } from "../lib/md";
 import { useLabGone } from "../lib/useLabGone";
 import { markStep, stepState } from "../lib/challengeProgress";
+import { prefs } from "../lib/labels";
 
 type Editor = "nano" | "vi";
 
@@ -113,6 +114,68 @@ function CommandChips({ items, first }: { items: string[]; first: string | undef
   );
 }
 
+const WIDTH_KEY = "missao:largura";
+const WIDTH_DEFAULT = 420;
+
+function clampWidth(w: number): number {
+  return Math.round(Math.max(340, Math.min(w, window.innerWidth - 480)));
+}
+
+/** Largura da coluna dos passos, lembrada entre visitas e sempre deixando espaço para o terminal. */
+function useColumnWidth(): [number, (w: number) => void] {
+  const [width, setWidth] = useState(() => clampWidth(Number(prefs.get(WIDTH_KEY)) || WIDTH_DEFAULT));
+  useEffect(() => {
+    const onResize = () => setWidth((w) => clampWidth(w));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const set = useCallback((w: number) => {
+    const c = clampWidth(w);
+    setWidth(c);
+    prefs.set(WIDTH_KEY, String(c));
+  }, []);
+  return [width, set];
+}
+
+/** Borda arrastável entre os passos e o terminal. Setas também mudam a largura; dois cliques voltam ao tamanho padrão. */
+function ColumnHandle({ width, onChange }: { width: number; onChange: (w: number) => void }) {
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = width;
+    const move = (ev: PointerEvent) => onChange(startW + ev.clientX - startX);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Largura da coluna dos passos"
+      aria-valuenow={width}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => onChange(WIDTH_DEFAULT)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") onChange(width - 24);
+        if (e.key === "ArrowRight") onChange(width + 24);
+      }}
+      className="group absolute top-0 bottom-0 z-20 w-2 -translate-x-1 cursor-col-resize outline-none"
+      style={{ left: width }}
+    >
+      <span className="mx-auto block h-full w-px bg-transparent transition-colors group-hover:bg-signal group-focus-visible:bg-signal" />
+    </div>
+  );
+}
+
 type Status = "desligada" | "ligando" | "pronta" | "erro";
 
 /** Uma missão do dia: os passos à esquerda, um de cada vez, e a máquina de verdade à direita. */
@@ -123,6 +186,7 @@ export function MissionView({ level }: { level: MissionLevel }) {
   const [lab, setLab] = useState<LabState | undefined>();
   const [labError, setLabError] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  const [width, setWidth] = useColumnWidth();
   const [cola, setCola] = useState<Editor | null>(null);
   const line = useRef("");
 
@@ -198,8 +262,9 @@ export function MissionView({ level }: { level: MissionLevel }) {
   const editors = m.steps.map((s) => s.challenge.editor).filter(Boolean) as Editor[];
 
   return (
-    <div className="grid h-full grid-cols-[420px_1fr]">
-      <aside className="overflow-y-auto border-r border-line px-6 py-5">
+    <div className="relative grid h-full" style={{ gridTemplateColumns: `${width}px 1fr` }}>
+      <ColumnHandle width={width} onChange={setWidth} />
+      <aside className="min-w-0 overflow-y-auto border-r border-line px-6 py-5">
         <a href="#/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           Início
