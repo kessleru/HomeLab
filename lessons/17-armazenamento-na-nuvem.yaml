@@ -2,7 +2,7 @@ id: armazenamento-na-nuvem
 title: Buckets, objetos e quem pode ler
 area: nuvem
 level: intermediario
-minutes: 15
+minutes: 25
 summary: Entender o armazenamento de objetos da nuvem, como chaves e políticas decidem quem lê e quem grava, e como ver no registro quem acessou.
 requires: [http]
 practice:
@@ -46,8 +46,18 @@ pages:
           balde com nome próprio. Em vez de navegar por pastas num disco, o programa pede o objeto pelo nome, por
           HTTP: `GET /fotos-loja/produto-101.txt` traz o objeto `produto-101.txt` do bucket `fotos-loja`.
 
-          O S3 da AWS é o exemplo mais conhecido, e quase toda nuvem tem um parecido. A nuvem deste lab imita uma
-          parte dele, e o comando `nuvem` imita o `aws s3`, com os mesmos nomes de operação.
+          O S3 da AWS é o exemplo mais conhecido, e quase toda nuvem tem um parecido. Ele não tem pastas de verdade: o
+          nome `fotos/2026/produto.jpg` é um nome só, com barras dentro, e as "pastas" que o painel mostra são só um
+          jeito de agrupar os nomes. A nuvem deste lab imita uma parte do S3, e o comando `nuvem` imita o `aws s3`, o
+          terminal oficial da AWS, com os mesmos nomes de operação.
+
+          A máquina de treino desta lição tem três máquinas na rede `10.47.1.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz]
+        rows:
+          - ["Seu notebook", "`10.47.1.20`", "Tem uma chave de acesso de administrador guardada em `~/.nuvem/chave`. É daqui que você manda e configura."]
+          - ["Alguém de fora", "`10.47.1.99`", "Uma pessoa qualquer, sem chave nenhuma. Serve para testar o que um estranho consegue ver."]
+          - ["Nuvem", "`10.47.1.50`", "Roda a `mini-nuvem`, o serviço de objetos do lab, na porta 4566 (a mesma do LocalStack, um simulador da AWS muito usado). Tem um bucket, `fotos-loja`, com uma foto de produto."]
       - type: scene
         caption: O objeto é pedido pelo nome do bucket e do arquivo
         scene:
@@ -79,6 +89,14 @@ pages:
 
           Por isso um bucket privado continua funcionando para o sistema que tem chave, e um bucket público fica
           aberto para qualquer pessoa, inclusive a lista com o nome de todos os arquivos.
+
+          Uma chave de acesso é um texto como `AKIALICAOADMIN01`. Na AWS de verdade ela vem em par com uma chave secreta;
+          no lab basta o identificador. A mini-nuvem tem uma lista de chaves que conhece, cada uma ligada a um usuário e
+          ao que ele pode fazer: a do seu notebook é do usuário `voce`, com permissão de admin.
+
+          O comando `nuvem` segue o formato do `aws`: primeiro o serviço (`s3`), depois a operação (`ls`, listar), depois
+          o endereço do bucket no formato `s3://nome`. A opção `--anonimo` manda o pedido sem chave. Da máquina de fora,
+          sem chave, o bucket privado responde 403, o "identificado mas sem permissão" da lição de HTTP:
       - type: terminal
         host: fora
         lines:
@@ -87,7 +105,8 @@ pages:
       - type: note
         tone: cuidado
         md: |
-          Bucket aberto por engano é um dos vazamentos mais comuns em nuvem, e quase sempre começa com uma
+          Um 403 não esconde que o bucket existe, só nega o acesso. Por isso o nome de um bucket também não deve conter
+          informação sensível. Bucket aberto por engano é um dos vazamentos mais comuns em nuvem, e quase sempre começa com uma
           liberação "só por hoje". Na AWS, buckets novos já nascem com o Block Public Access ligado, uma trava
           acima das políticas. Para mandar um arquivo a alguém, o caminho certo é um link temporário assinado,
           que vale para um objeto só, por pouco tempo.
@@ -97,8 +116,26 @@ pages:
       - type: text
         md: |
           O seu notebook tem uma chave admin em `~/.nuvem/chave`, e a máquina "Alguém de fora" não tem chave
-          nenhuma. Os comandos seguem o formato do `aws s3`: `nuvem s3 ls`, `nuvem s3 cp`,
-          `nuvem s3api get-bucket-policy` e `nuvem s3api put-bucket-policy`.
+          nenhuma. Os comandos que você vai usar:
+      - type: table
+        head: [Comando, O que faz]
+        rows:
+          - ["`nuvem s3 ls`", "Lista os buckets. Com `s3://fotos-loja` no fim, lista os objetos daquele bucket."]
+          - ["`nuvem s3 cp arquivo s3://bucket/nome`", "Envia um arquivo (o `cp` da nuvem). Invertendo a ordem, baixa."]
+          - ["`nuvem s3api get-bucket-policy --bucket fotos-loja`", "Mostra a política do bucket. O `s3api` é a parte das operações de configuração."]
+          - ["`nuvem s3api put-bucket-policy --bucket fotos-loja --policy publico-leitura`", "Troca a política: `publico-leitura` ou `privado`."]
+      - type: text
+        md: |
+          Rodar `nuvem` sem nada mostra esse resumo. No seu notebook, a lista e o envio ficam assim:
+      - type: terminal
+        host: notebook
+        lines:
+          - cmd: nuvem s3 ls s3://fotos-loja
+          - out: produto-101.txt
+          - cmd: nuvem s3 cp catalogo.txt s3://fotos-loja/catalogo.txt
+          - out: "gravado: s3://fotos-loja/catalogo.txt"
+          - cmd: nuvem s3api get-bucket-policy --bucket fotos-loja
+          - out: privado
       - type: try
         id: enviar-objeto
         task: |
@@ -125,8 +162,11 @@ pages:
         id: fechar-e-conferir
         task: |
           Feche o bucket de novo com `nuvem s3api put-bucket-policy --bucket fotos-loja --policy privado`. Na
-          máquina **Nuvem**, rode `tail -n 5 /var/log/mini-nuvem.log` e procure a linha `anonimo GET` que mostra o
-          download feito de fora enquanto o bucket estava aberto.
+          máquina **Nuvem**, rode `tail -n 8 /var/log/mini-nuvem.log` e procure a linha `anonimo GET` com `-> 200`, que
+          mostra o download feito de fora enquanto o bucket estava aberto. Cada linha do registro tem a hora, quem pediu
+          (o usuário da chave, ou `anonimo`), o método, o caminho e o status. Um trecho de verdade:
+          `00:31:24 voce PUT /fotos-loja/.politica -> 200` é você trocando a política, e logo depois
+          `00:31:24 anonimo GET /fotos-loja/catalogo.txt -> 200` é alguém sem chave baixando o catálogo.
         node: nuvem
         run: "[ \"$(cat /nuvem/fotos-loja/.politica)\" = privado ] && grep -q 'anonimo GET /fotos-loja/catalogo.txt -> 200' /var/log/mini-nuvem.log"
         expect: {}
