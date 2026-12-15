@@ -2,7 +2,7 @@ id: portas-e-servicos
 title: Portas e serviços
 area: redes
 level: iniciante
-minutes: 15
+minutes: 25
 summary: Descobrir quais programas estão esperando conexão numa máquina e diferenciar "recusado", "sem resposta" e "sem caminho".
 requires: [ip-e-rede]
 practice:
@@ -43,6 +43,18 @@ pages:
           Um servidor só, com um IP só, costuma rodar vários programas que recebem conexão: o site, um painel de
           administração, o banco de dados. Para o pedido chegar no programa certo, ele leva um segundo número além do
           IP, a **porta**. É um número de 1 a 65535, e cada programa que espera conexão reserva uma porta para ele.
+          O IP é o endereço do prédio e a porta é o número do apartamento.
+
+          A máquina de treino desta lição tem duas máquinas numa rede `10.40.1.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz na história]
+        rows:
+          - ["Cliente", "`10.40.1.30`", "O computador de quem acessa. É daqui que saem os pedidos."]
+          - ["Servidor", "`10.40.1.10`", "Roda três programas que esperam conexão: o site da loja na porta 80, um painel administrativo na 8080 e um banco de dados na 5432."]
+      - type: text
+        md: |
+          Os dois sites do servidor são o `mini-web`, um servidor de páginas pequeno que vem nas máquinas de treino. No
+          mundo real, esse papel é do nginx ou do Apache, e a ideia de porta é a mesma.
 
           Quando você digita `http://10.40.1.10/`, o navegador completa sozinho com a porta 80, que é a do HTTP.
           `http://10.40.1.10:8080/` vai para outro programa na mesma máquina.
@@ -67,7 +79,7 @@ pages:
           steps:
             - say: Três programas esperando conexão na mesma máquina, cada um na sua porta.
               focus: [web, painel, banco]
-            - say: "Pedido para `10.40.1.10:80`: o IP leva até a placa, a porta 80 leva até o site."
+            - say: "Pedido para `10.40.1.10:80`: o IP leva até a interface `eth0`, e a porta 80 leva até o site."
               packet: { path: [cli, placa, web], label: ":80" }
             - say: "Pedido para a porta 8080: mesmo IP, outro programa."
               packet: { path: [cli, placa, painel], label: ":8080" }
@@ -89,39 +101,66 @@ pages:
     blocks:
       - type: text
         md: |
-          A primeira pergunta quando um serviço "não responde" é: tem alguém esperando nessa porta? O comando
-          `ss -ltn` lista as portas abertas para conexão. Cada letra é uma opção: `-l` mostra só quem está escutando, `-t` só
-          TCP e `-n` mostra números em vez de nomes. Com `-p` ele mostra também o programa (precisa de root).
+          A primeira pergunta quando um serviço "não responde" é: tem alguém esperando nessa porta? Um programa que
+          espera conexão abre um **socket** (a "tomada" onde a conexão encaixa) numa porta e fica escutando, em
+          inglês *listening*. O comando `ss` (de *socket statistics*) lista os sockets da máquina.
+
+          Antes das flags, um termo: o **TCP** (*Transmission Control Protocol*) é o jeito de conversar usado por sites,
+          SSH e bancos de dados. Ele abre uma conexão, confirma cada pedaço que chegou e reenvia o que se perdeu. Existe
+          também o **UDP**, que manda sem confirmar, usado por DNS e por chamada de vídeo. Esta lição fica no TCP.
+      - type: table
+        head: [Parte, O que faz]
+        rows:
+          - ["`ss`", "Lista os sockets: as conexões abertas e as portas esperando conexão."]
+          - ["`-l`", "*listening*: só os que estão escutando, esperando alguém conectar."]
+          - ["`-t`", "*tcp*: só TCP, sem UDP."]
+          - ["`-n`", "*numeric*: mostra `80` em vez de `http`, e IP em vez de nome."]
+          - ["`-p`", "*process*: mostra também qual programa abriu cada porta. Só funciona completo como root."]
       - type: terminal
         host: servidor
         lines:
           - cmd: ss -ltn
           - out: |
-              State   Recv-Q  Send-Q   Local Address:Port    Peer Address:Port
-              LISTEN  0       50             0.0.0.0:80           0.0.0.0:*
-              LISTEN  0       50             0.0.0.0:8080         0.0.0.0:*
-              LISTEN  0       50           127.0.0.1:5432         0.0.0.0:*
+              State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+              LISTEN 0      1            0.0.0.0:8080       0.0.0.0:*
+              LISTEN 0      1          127.0.0.1:5432       0.0.0.0:*
+              LISTEN 0      4096      127.0.0.11:39369      0.0.0.0:*
+              LISTEN 0      1            0.0.0.0:80         0.0.0.0:*
       - type: text
         md: |
-          A coluna que importa é **Local Address:Port**, e o endereço antes dos dois-pontos diz de onde o programa
-          aceita conexão:
+          Lendo as colunas:
+      - type: table
+        head: [Coluna, Exemplo, O que quer dizer]
+        rows:
+          - ["State", "`LISTEN`", "Escutando, esperando alguém conectar. Sem o `-l` apareceriam também as conexões em andamento, com `ESTAB` (estabelecida)."]
+          - ["Recv-Q", "`0`", "Numa porta escutando, quantas conexões chegaram e ainda esperam o programa atender. Zero é o normal; número subindo aqui é programa sobrecarregado."]
+          - ["Send-Q", "`1`", "Numa porta escutando, o tamanho máximo dessa fila de espera. O mini-web atende um de cada vez, por isso 1."]
+          - ["Local Address:Port", "`0.0.0.0:80`", "Em que endereço e em que porta o programa escuta. É a coluna mais importante."]
+          - ["Peer Address:Port", "`0.0.0.0:*`", "De quem ele aceita conexão. `*` é qualquer porta de origem."]
+      - type: text
+        md: |
+          O endereço antes dos dois-pontos, na coluna Local Address, diz por qual interface o programa aceita conexão:
 
-          - `0.0.0.0:80` quer dizer "em todas as placas". Qualquer um que chegue na máquina pode conectar.
-          - `127.0.0.1:5432` quer dizer "só pela placa interna". Só programas da própria máquina conectam.
+          - `0.0.0.0:80` quer dizer "em todas as interfaces". Qualquer um que chegue na máquina pode conectar.
+          - `127.0.0.1:5432` quer dizer "só pela interface `lo`", a de loopback da lição 1. Só programas da própria
+            máquina conectam.
+          - `127.0.0.11:39369` é o servidor de nomes que o Docker põe dentro de todo container. Ele aparece em toda
+            máquina do lab e você pode ignorar.
 
           Banco de dados escutando em `127.0.0.1` é o padrão seguro quando o site e o banco estão na mesma máquina.
           Quando você muda para `0.0.0.0` para outro servidor acessar, o firewall passa a ser a única proteção.
       - type: note
         tone: dica
         md: |
-          Em máquinas mais antigas ou com BusyBox, o mesmo resultado sai de `netstat -tln`. As colunas mudam um pouco,
-          mas a leitura é igual.
+          Em máquinas mais antigas ou com BusyBox, o mesmo resultado sai do `netstat -tln` (de *network statistics*),
+          com as mesmas flags. As colunas mudam um pouco: `Foreign Address` no lugar de Peer, `State` no fim, e o
+          `netstat -tlnp` mostra o programa numa coluna `PID/Program name`, como `40/nc` (o número do processo e o nome).
       - type: try
         id: listar-portas
         task: |
           No **servidor**, liste as portas que estão esperando conexão e salve num arquivo para a conferência:
-          `netstat -tln > /tmp/portas.txt` (com `-t` para TCP, `-l` para quem escuta e `-n` para números).
-          Abra o arquivo com `cat /tmp/portas.txt` e ache as três portas.
+          `netstat -tln > /tmp/portas.txt` (as flags são as mesmas do `ss`). Abra o arquivo com `cat /tmp/portas.txt` e
+          ache as três portas dos programas da história.
         node: servidor
         run: grep -q ':8080' /tmp/portas.txt && grep -q '127.0.0.1:5432' /tmp/portas.txt
         expect: {}
@@ -139,26 +178,38 @@ pages:
         rows:
           - ["`Connection refused`", "Na hora", "A máquina existe e respondeu, mas nenhum programa escuta nessa porta (ou escuta só em 127.0.0.1)."]
           - ["`timed out` ou 100% de perda", "Espera até desistir", "Alguém no caminho descartou o pacote sem responder. Quase sempre firewall com DROP, ou máquina desligada."]
-          - ["`Network is unreachable`", "Na hora", "A sua máquina nem tem rota para o destino. O pacote não saiu."]
+          - ["`Network unreachable`", "Na hora", "A sua máquina nem tem rota para o destino. O pacote não saiu."]
+      - type: text
+        md: |
+          O teste mais curto de "a porta abre?" é o `nc` (de *netcat*, um canivete para conexões de rede). As flags:
+          `-z` só testa a conexão, sem mandar dados; `-v` (*verbose*) escreve o resultado; e `-w 2` (*wait*) desiste
+          depois de 2 segundos. Os três testes abaixo foram feitos no cliente da máquina de treino:
       - type: terminal
         host: cliente
         lines:
           - cmd: nc -zv -w 2 10.40.1.10 8080
           - out: 10.40.1.10 (10.40.1.10:8080) open
-          - cmd: nc -zv -w 2 10.40.1.10 5432
-          - out: "nc: 10.40.1.10 (10.40.1.10:5432): Connection refused"
+          - cmd: wget -qO- -T 3 http://10.40.1.10:5432/
+          - out: "wget: can't connect to remote host (10.40.1.10): Connection refused"
+          - cmd: wget -qO- -T 3 http://10.40.1.99/
+          - out: "wget: download timed out"
       - type: text
         md: |
-          O `nc -zv` é o teste mais curto de "a porta abre?": `-z` só testa a conexão sem mandar dados, `-v` conta o
-          resultado e `-w 2` desiste depois de 2 segundos. O banco recusou porque escuta só em `127.0.0.1`: a máquina
-          respondeu na hora "aqui ninguém atende de fora".
+          O primeiro conectou: a porta 8080 está `open`, aberta. O segundo foi recusado na hora, porque o banco escuta
+          só em `127.0.0.1` e a máquina respondeu "aqui ninguém atende de fora". O terceiro pede a um IP onde não existe
+          máquina nenhuma: ninguém responde, e o wget desiste depois dos 3 segundos do `-T 3` (*timeout*, tempo limite).
+
+          O `nc` das máquinas de treino é o do BusyBox, que fica calado quando a conexão falha. No Linux Mint, o mesmo
+          `nc -zv` escreve `Connection refused` ou `timed out`, e é mais prático para testar.
       - type: try
         id: novo-servico
         task: |
           Suba um terceiro site no **servidor**, na porta 9000, servindo a pasta `/novidades`:
-          `mini-web 9000 /novidades > /dev/null 2>&1 &`. O `&` no fim deixa o programa rodando em segundo plano e o
-          `> /dev/null 2>&1` joga fora o que ele escreveria no terminal. Depois, no **cliente**, abra
-          `http://10.40.1.10:9000/`.
+          `mini-web 9000 /novidades > /dev/null 2>&1 &`. Lendo por partes: `mini-web 9000 /novidades` é a porta e a
+          pasta; `> /dev/null` manda a saída para o `/dev/null`, um arquivo especial que descarta tudo; `2>&1` manda as
+          mensagens de erro (o canal 2) para o mesmo lugar da saída normal (o canal 1); e o `&` no fim deixa o programa
+          rodando em segundo plano, devolvendo o terminal para você. Depois, no **cliente**, abra
+          `http://10.40.1.10:9000/` com o wget. Deve aparecer `Lançamento: caneca térmica`.
         node: cliente
         run: wget -qO- -T 3 http://10.40.1.10:9000/ | grep -q caneca
         expect: {}
