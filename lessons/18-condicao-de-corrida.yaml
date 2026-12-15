@@ -2,7 +2,7 @@ id: condicao-de-corrida
 title: Condição de corrida
 area: arquitetura
 level: intermediario
-minutes: 12
+minutes: 25
 summary: Ver dois processos atrapalhando um ao outro ao mexer no mesmo arquivo, entender por que conferir e escrever precisam acontecer juntos e resolver com uma trava.
 requires: [processos]
 practice:
@@ -37,6 +37,25 @@ pages:
           Com o contador em 41, o processo A lê 41, o processo B também lê 41, A grava 42 e B grava 42. Foram duas
           visitas e o contador subiu uma. Nenhum dos dois fez nada errado sozinho, o problema está no intervalo
           entre ler e gravar.
+
+          A máquina de treino desta lição é um servidor só, `10.46.1.10`, com o contador de visitas de um site guardado
+          no arquivo `/tmp/visitas` e um script, o `soma-visita`, que soma 1 nele a cada visita:
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: cat /usr/local/bin/soma-visita
+          - out: |
+              #!/bin/sh
+              # Soma 1 ao contador de visitas: lê o número, pensa um pouco e grava o número mais 1.
+              n=$(cat /tmp/visitas 2>/dev/null || echo 0)
+              sleep 0.01
+              echo $((n + 1)) > /tmp/visitas
+      - type: text
+        md: |
+          Linha por linha: a primeira guarda na variável `n` o número que está no arquivo (e, se o arquivo ainda não
+          existe, o `|| echo 0` usa 0). O `sleep 0.01` espera um centésimo de segundo, fazendo o papel do tempo que um
+          programa de verdade gasta entre ler e gravar, como uma consulta a um banco. A última grava `n + 1`: o `$(( ))`
+          é a conta de números do shell. É nesse centésimo de segundo que outro processo pode ler o número velho.
       - type: scene
         caption: Os dois leem 41 antes de qualquer um gravar
         scene:
@@ -62,10 +81,15 @@ pages:
     blocks:
       - type: text
         md: |
-          Esse tipo de erro tem nome em inglês, TOCTOU (time of check to time of use): o programa confere uma
-          coisa, e quando vai usar o que conferiu, o mundo já mudou. Na queda da AWS de outubro de 2025, um
-          aplicador de DNS conferiu que o plano dele era o mais novo, demorou para escrever, e quando escreveu já
-          existiam planos mais novos. O plano velho foi parar por cima do novo e o endereço do DynamoDB ficou vazio.
+          Esse tipo de erro tem nome em inglês, TOCTOU (*time of check to time of use*, da hora de conferir à hora de
+          usar): o programa confere uma coisa, e quando vai usar o que conferiu, o mundo já mudou.
+
+          Na queda da AWS de outubro de 2025, dois programas que aplicavam planos de DNS do DynamoDB (o banco de dados da
+          AWS) trabalhavam ao mesmo tempo. Um deles conferiu que o plano dele era novo, ficou muito lento, e quando
+          finalmente gravou, o outro já tinha aplicado planos mais novos. O plano velho foi parar por cima do novo, e uma
+          rotina de limpeza, vendo um plano velho em uso, apagou os registros. O endereço do DynamoDB ficou sem IP
+          nenhum, e boa parte dos serviços da região caiu por horas. O
+          [resumo oficial da AWS](https://aws.amazon.com/message/101925/) conta a sequência.
 
           A saída é fazer conferir e escrever acontecerem como uma coisa só. Há dois jeitos comuns:
 
@@ -79,15 +103,17 @@ pages:
           - cmd: flock /tmp/visitas.trava soma-visita
       - type: text
         md: |
-          O `flock` espera a trava ficar livre, segura a trava enquanto o comando roda e solta no fim. Dois
-          processos com `flock` no mesmo arquivo de trava nunca ficam ao mesmo tempo entre a leitura e a gravação.
+          O `flock` (de *file lock*, trava de arquivo) recebe o arquivo de trava e depois o comando. Ele espera a trava
+          ficar livre, segura a trava enquanto o comando roda e solta no fim. Dois processos com `flock` no mesmo arquivo
+          de trava nunca ficam ao mesmo tempo entre a leitura e a gravação. O arquivo de trava pode ser qualquer um, até
+          vazio; ele só serve de "chave do banheiro" que um processo pega e devolve.
 
   - title: Ver a corrida e acabar com ela
     blocks:
       - type: text
         md: |
-          O servidor de treino tem o `soma-visita`, que lê `/tmp/visitas`, espera um centésimo de segundo e grava o
-          número mais 1. Rodando dois laços de 200 ao mesmo tempo, o contador devia chegar a 400.
+          Rodando dois laços de 200 visitas ao mesmo tempo, o contador devia chegar a 400. Na máquina de treino, uma
+          rodada terminou em 166: mais da metade das visitas sumiu.
       - type: try
         id: perder-visitas
         task: |
@@ -99,8 +125,9 @@ pages:
           cat /tmp/visitas
           ```
 
-          O `&` deixa o primeiro laço rodando em segundo plano enquanto o segundo começa, e o `wait` espera os
-          dois terminarem. O número final fica bem abaixo de 400.
+          Lendo a linha do meio: o `seq 200` escreve os números de 1 a 200, e o `for` repete o `soma-visita` uma vez para
+          cada número. Os parênteses põem cada laço num shell separado. O `&` deixa o primeiro laço rodando em segundo
+          plano enquanto o segundo começa, e o `wait` espera os dois terminarem. O número final fica bem abaixo de 400.
         node: servidor
         run: n=$(cat /tmp/visitas 2>/dev/null) && [ -n "$n" ] && [ "$n" -gt 0 ] && [ "$n" -lt 400 ]
         expect: {}
@@ -111,7 +138,9 @@ pages:
         task: |
           Reescreva o script para fazer a leitura e a gravação segurando a trava. O comando abaixo troca o
           arquivo inteiro: o `cat > arquivo <<'EOF'` grava tudo o que vem até a linha `EOF`, e as aspas em
-          `'EOF'` fazem o shell gravar o `$(...)` como texto, em vez de rodar na hora.
+          `'EOF'` fazem o shell gravar o `$(...)` como texto, em vez de rodar na hora. Dentro do script novo, o
+          `flock` roda o `sh -c '...'`, um shell que executa as três partes de antes (ler, esperar, gravar) como um
+          comando só, todo dentro da trava.
 
           ```
           cat > /usr/local/bin/soma-visita <<'EOF'
