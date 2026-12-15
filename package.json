@@ -20,7 +20,7 @@
     "typecheck": "npm run build -w @homelab/shared && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm run build -w @homelab/shared && vitest run",
-    "test:docker": "npm run build -w @homelab/shared && DOCKER_IT=1 vitest run apps/server/test/integration.test.ts",
+    "test:docker": "npm run build -w @homelab/shared && DOCKER_IT=1 vitest run apps/server/test/integration.test.ts apps/server/test/challenges.docker.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {
