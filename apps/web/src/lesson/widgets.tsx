@@ -118,11 +118,80 @@ function maskString(prefix: number): string {
   return intToIp(mask);
 }
 
+/* ---------- Os quatro números são 32 bits ---------- */
+
+const PLACES = [128, 64, 32, 16, 8, 4, 2, 1];
+
+/** Mostra 10.10.1.10 como quatro pedaços de 8 bits. Clicar num bit liga ou desliga e o número muda na hora. */
+export function BitsWidget() {
+  const [octets, setOctets] = useState([10, 10, 1, 10]);
+  const [sel, setSel] = useState(3);
+  const value = octets[sel]!;
+  const flip = (place: number) =>
+    setOctets((o) => o.map((n, i) => (i === sel ? n ^ place : n)));
+  const on = PLACES.filter((p) => value & p);
+  return (
+    <div className="rounded-2xl bg-paper px-4 py-4 ring-1 ring-line">
+      <div role="group" aria-label="Pedaço do IP" className="flex flex-wrap items-center gap-1 font-mono text-[17px]">
+        {octets.map((n, i) => (
+          <span key={i} className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              aria-pressed={i === sel}
+              onClick={() => setSel(i)}
+              className={`rounded-lg px-2 py-0.5 transition ${i === sel ? "bg-signal text-white" : "ring-1 ring-line hover:ring-ink/25"}`}
+            >
+              {n}
+            </button>
+            {i < 3 && <span className="text-muted">.</span>}
+          </span>
+        ))}
+      </div>
+      <div className="mt-4 overflow-x-auto">
+        <table className="font-mono text-[12px]">
+          <tbody>
+            <tr className="text-muted">
+              {PLACES.map((p) => (
+                <td key={p} className="w-11 pb-1 text-center">{p}</td>
+              ))}
+            </tr>
+            <tr>
+              {PLACES.map((p) => {
+                const bit = value & p ? 1 : 0;
+                return (
+                  <td key={p} className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => flip(p)}
+                      aria-label={`Bit que vale ${p}: ${bit === 1 ? "ligado" : "desligado"}`}
+                      className={`grid size-9 place-items-center rounded-[7px] text-[14px] transition-colors ${
+                        bit ? "bg-signal text-white" : "bg-bench text-muted ring-1 ring-line hover:ring-ink/25"
+                      }`}
+                    >
+                      {bit}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 font-mono text-[13px]">
+        {on.length === 0 ? "nenhum bit ligado = 0" : `${on.join(" + ")} = ${value}`}
+      </p>
+      <p className="mt-2 font-mono text-[12px] text-muted">
+        {octets.map((n) => n.toString(2).padStart(8, "0")).join(" ")}
+      </p>
+    </div>
+  );
+}
+
 /* ---------- Bits da máscara ---------- */
 
 export function MaskWidget() {
   const [prefix, setPrefix] = useState(24);
-  const ip = "10.20.30.40";
+  const ip = "10.10.1.10";
   const ipInt = ipToInt(ip);
   const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
   const network = (ipInt & mask) >>> 0;

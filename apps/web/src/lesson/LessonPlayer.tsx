@@ -12,7 +12,7 @@ import { Inline, Md } from "../lib/md";
 import { prefs } from "../lib/labels";
 import { SceneView } from "../scene/SceneView";
 import { TerminalReplay } from "./TerminalReplay";
-import { MaskWidget, PermissionsWidget, SubnetWidget } from "./widgets";
+import { BitsWidget, MaskWidget, PermissionsWidget, SubnetWidget } from "./widgets";
 import {
   PracticeDock,
   PracticeProvider,
@@ -88,7 +88,9 @@ export function BlockView({ block }: { block: PublicBlock }) {
           ? SubnetWidget
           : block.widget === "mascara"
             ? MaskWidget
-            : PermissionsWidget;
+            : block.widget === "bits"
+              ? BitsWidget
+              : PermissionsWidget;
       return (
         <figure>
           <W />

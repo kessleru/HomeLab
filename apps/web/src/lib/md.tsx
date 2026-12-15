@@ -3,7 +3,7 @@ import { pasteToTerminal, usePasteTarget } from "./terminalBus";
 
 /**
  * Markdown pequeno e seguro (nada de HTML cru): parágrafos, listas "- " e "1. ", bloco ``` de código,
- * `código`, **negrito** e [texto](https://...). É o que as lições e os casos usam.
+ * `código`, **negrito**, *itálico* e [texto](https://...). É o que as lições e os casos usam.
  */
 /** Bloco de código com "Colar" quando há um terminal aberto: escreve tudo nele, e a última linha espera o Enter. */
 function CodeBlock({ text }: { text: string }) {
@@ -81,7 +81,7 @@ function splitBlocks(text: string): Chunk[] {
   return out;
 }
 
-const TOKEN = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+const TOKEN = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
 
 export function Inline({ text }: { text: string }) {
   const parts = text.split(TOKEN);
@@ -97,6 +97,8 @@ export function Inline({ text }: { text: string }) {
           );
         }
         if (p.startsWith("**")) return <strong key={i} className="font-semibold">{p.slice(2, -2)}</strong>;
+        // Itálico com um asterisco: a palavra em inglês de onde vem a sigla (*brief*, *quiet*).
+        if (p.startsWith("*")) return <em key={i}>{p.slice(1, -1)}</em>;
         const m = p.match(/^\[([^\]]+)\]\((.+)\)$/);
         return m ? (
           <a key={i} href={m[2]} target="_blank" rel="noreferrer" className="text-signal underline-offset-2 hover:underline">

@@ -210,6 +210,9 @@ const scenarios: Record<string, Scenario> = {
 const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: string }>>> = {
   "ip-e-rede": {
     "pedir-pagina": [{ node: "caixa", run: "wget -qO- http://10.10.1.20/" }],
+    "ver-placas": [{ node: "servidor", run: "ip addr > /tmp/placas.txt" }],
+    "local-no-servidor": [{ node: "servidor", run: "wget -qO- http://127.0.0.1/ > /tmp/eu.html" }],
+    "local-no-caixa": [{ node: "caixa", run: "wget -qO- http://127.0.0.1/ 2> /tmp/erro.txt" }],
     "ver-sem-caminho": [{ node: "caixa", run: "ip route > /tmp/rotas.txt" }],
     "segundo-ip": [{ node: "caixa", run: "ip addr add 10.10.1.50/24 dev eth0" }],
   },

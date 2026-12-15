@@ -85,7 +85,7 @@ export const PracticeSchema = z
   });
 export type Practice = z.infer<typeof PracticeSchema>;
 
-export const WIDGETS = ["sub-rede", "permissoes", "mascara"] as const;
+export const WIDGETS = ["sub-rede", "permissoes", "mascara", "bits"] as const;
 export const WidgetBlockSchema = z.object({
   type: z.literal("widget"),
   widget: z.enum(WIDGETS),

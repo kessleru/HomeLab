@@ -2,7 +2,7 @@ id: ip-e-rede
 title: Endereço IP, rede e máscara
 area: redes
 level: iniciante
-minutes: 15
+minutes: 30
 summary: Ler um endereço como 10.10.1.10/24, saber quais máquinas estão na mesma rede e ver isso no terminal.
 practice:
   networks:
@@ -35,77 +35,312 @@ practice:
       detach: true
       run: mini-web 80 /www
 pages:
-  - title: Cada máquina tem um endereço
+  - title: A loja e as três máquinas
     blocks:
       - type: text
         md: |
-          Quando o PC do caixa pede a página de preços ao servidor da loja, o pedido sai da placa de rede com dois
-          endereços escritos nele: de onde veio e para onde vai. Esses endereços são os **IPs**.
+          Esta lição acontece numa loja de material de construção pequena, e a máquina de treino monta a rede dela
+          de verdade, com três computadores:
 
-          Um IPv4 tem quatro números de 0 a 255 separados por ponto, como `10.10.1.10`. Por baixo são 32 bits, mas
-          ninguém escreve 32 zeros e uns; os quatro números são só um jeito de ler esses bits em pedaços de 8.
+          - O **PC do caixa** fica no balcão. É nele que a atendente consulta o preço de um produto.
+          - O **servidor da loja** fica numa prateleira atrás do balcão. Ele guarda a página com a tabela de preços
+            e entrega essa página para quem pedir. Ele não tem nada a ver com o estoque; o nome é só "servidor da loja".
+          - O **PC do estoque** fica no depósito, nos fundos, e é usado para dar entrada nas mercadorias.
+
+          Uma **rede** é um grupo de máquinas ligadas no mesmo equipamento (um switch com cabos, ou o mesmo Wi-Fi), que
+          conseguem entregar pacotes umas para as outras diretamente, sem ajuda de ninguém no meio. A loja tem duas: a
+          **rede da loja**, onde estão o caixa e o servidor, e a **rede do estoque**, separada, onde está só o PC do
+          estoque. Separar é comum, porque um vírus no PC do depósito não deve alcançar o caixa sozinho.
       - type: scene
-        caption: Um pedido dentro da mesma rede
+        caption: As três máquinas da lição e as duas redes
+        scene:
+          height: 270
+          zones:
+            - { id: loja, label: "Rede da loja  10.10.1.0/24", x: 20, y: 40, w: 400, h: 190 }
+            - { id: estoque, label: "Rede do estoque  10.10.2.0/24", x: 440, y: 40, w: 180, h: 190 }
+          nodes:
+            - { id: caixa, kind: pc, label: PC do caixa, sub: 10.10.1.10, x: 120, y: 140 }
+            - { id: servidor, kind: servidor, label: Servidor da loja, sub: 10.10.1.20, x: 320, y: 140, w: 150 }
+            - { id: pcestoque, kind: pc, label: PC do estoque, sub: 10.10.2.30, x: 530, y: 140, w: 150 }
+          links:
+            - { from: caixa, to: servidor }
+          steps:
+            - say: O caixa e o servidor estão ligados na mesma rede, a rede da loja. A linha entre os dois é esse caminho direto.
+              focus: [caixa, servidor]
+            - say: O PC do estoque está em outra rede. Não existe linha até ele, porque nada liga as duas redes por enquanto.
+              focus: [pcestoque]
+            - say: "Cada máquina tem um número embaixo do nome: `10.10.1.10`, `10.10.1.20`, `10.10.2.30`. Esse número é o endereço dela."
+      - type: text
+        md: |
+          Quando o caixa pede a página de preços ao servidor, o pedido sai como um **pacote**: um pedaço de dados com um
+          envelope em volta. No envelope vão dois endereços, o de quem mandou e o de quem deve receber, iguais ao
+          remetente e ao destinatário de uma carta. Esses endereços são os **IPs** (de *Internet Protocol*, o conjunto de
+          regras que diz como os pacotes são endereçados e entregues).
+
+          Um IP da versão 4, o **IPv4**, é escrito como quatro números de 0 a 255 separados por ponto, como `10.10.1.10`.
+          Dentro de uma mesma rede nenhum IP se repete, porque o pacote precisa saber para qual máquina ir.
+      - type: scene
+        caption: Um pedido dentro da rede da loja
         scene:
           height: 250
           zones:
             - { id: rede, label: "Rede da loja  10.10.1.0/24", x: 40, y: 40, w: 560, h: 170 }
           nodes:
             - { id: caixa, kind: pc, label: PC do caixa, sub: 10.10.1.10, x: 160, y: 130, w: 150 }
-            - { id: servidor, kind: servidor, label: Servidor, sub: 10.10.1.20, x: 480, y: 130, w: 150 }
+            - { id: servidor, kind: servidor, label: Servidor da loja, sub: 10.10.1.20, x: 480, y: 130, w: 150 }
           links:
             - { from: caixa, to: servidor }
           steps:
-            - say: O caixa e o servidor estão na mesma rede, cada um com o seu IP, e nenhum IP se repete dentro dela.
-              focus: [caixa, servidor]
-            - say: "O caixa manda um pedido. No pacote vai escrito: de `10.10.1.10` para `10.10.1.20`."
+            - say: "O caixa monta o pacote com o pedido da página. No envelope vai escrito: de `10.10.1.10` para `10.10.1.20`."
               packet: { path: [caixa, servidor], label: ".10 → .20" }
-            - say: "A resposta volta com os endereços trocados: de `10.10.1.20` para `10.10.1.10`."
+            - say: "O servidor responde com a página, e a resposta volta com os endereços trocados: de `10.10.1.20` para `10.10.1.10`."
               packet: { path: [servidor, caixa], label: ".20 → .10" }
       - type: text
         md: |
-          Para ver o IP de uma máquina Linux, o comando é `ip addr` (ou `ip -br addr`, que mostra uma placa por linha).
-          A saída abaixo é do PC do caixa da máquina de treino:
+          Para pedir uma página pelo terminal existe o `wget` (de *web get*, buscar da web). Ele faz o mesmo pedido que o
+          navegador faz, só que sem janela.
+      - type: table
+        head: [Parte, O que faz]
+        rows:
+          - ["`wget`", "O programa que baixa uma página ou um arquivo."]
+          - ["`-q`", "*quiet*, quieto: não mostra a barra de progresso nem as mensagens de conexão."]
+          - ["`-O-`", "O `-O` escolhe onde gravar o que baixou, e o `-` sozinho quer dizer \"na tela\". Sem ele, o wget salva num arquivo `index.html`."]
+          - ["`http://10.10.1.20/`", "O endereço: o protocolo `http`, o IP do servidor e a página `/`, que é a página inicial."]
+      - type: try
+        id: pedir-pagina
+        task: |
+          Ligue a máquina de treino. No terminal do **PC do caixa**, peça a página do servidor pelo IP dele:
+          `wget -qO- http://10.10.1.20/`. Deve aparecer `<h1>Servidor da loja</h1>`, que é o texto da página.
+        node: servidor
+        run: grep -q 'GET / ' /var/log/mini-web.log
+        expect: {}
+        failHint: O servidor ainda não recebeu nenhum pedido. Confira se você está no terminal do PC do caixa e se digitou 10.10.1.20.
+        done: O pedido saiu do caixa (10.10.1.10), chegou no servidor (10.10.1.20) e ficou anotado no log dele.
+
+  - title: Os quatro números são 32 bits
+    blocks:
+      - type: text
+        md: |
+          Para o computador, um IP não tem pontos nem números decimais. Ele é uma fila de 32 **bits**, e um bit é a
+          menor informação que existe: 0 ou 1, desligado ou ligado. O IP `10.10.1.10` guardado na memória é isto:
+
+          ```
+          00001010 00001010 00000001 00001010
+          ```
+
+          Ninguém consegue ler nem ditar isso por telefone, então a gente corta a fila em quatro pedaços de 8 bits e
+          escreve cada pedaço como um número comum. Um pedaço de 8 bits se chama **octeto** (ou byte). Os quatro
+          números do IP são os quatro octetos.
+      - type: text
+        md: |
+          Cada uma das 8 posições de um octeto vale um número fixo, dobrando da direita para a esquerda: 1, 2, 4, 8, 16,
+          32, 64 e 128. Para saber o número do octeto, some o valor das posições que estão com 1. O último pedaço do
+          caixa, `00001010`, fica assim:
+      - type: table
+        head: ["Posição vale", "128", "64", "32", "16", "8", "4", "2", "1"]
+        rows:
+          - ["Bit", "0", "0", "0", "0", "**1**", "0", "**1**", "0"]
+      - type: text
+        md: |
+          Só o 8 e o 2 estão ligados: 8 + 2 = 10. O terceiro pedaço, `00000001`, tem só o 1 ligado e vale 1.
+          Com os oito ligados, `11111111`, a soma dá 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255. É por isso que nenhum
+          número de IP passa de 255: um 256 precisaria de um nono bit, e o octeto só tem oito.
+      - type: widget
+        widget: bits
+        caption: Escolha um dos quatro números em cima e clique nos quadrados para ligar e desligar cada bit. A linha de baixo mostra os 32 bits do IP inteiro.
+      - type: text
+        md: |
+          Com 32 bits dá para escrever 2³² endereços diferentes, 4.294.967.296, uns 4,3 bilhões. Parece muito, mas
+          é menos do que o número de celulares, computadores e câmeras ligados hoje. Isso explica duas coisas que você
+          vai ver na prática: as faixas de **IP privado**, que cada empresa reaproveita dentro da própria rede (assunto da
+          última página), e o **IPv6**, a versão nova, com 128 bits. Esta lição fica no IPv4, que é o que você vai encontrar
+          na maioria dos servidores e de todo lab deste app.
+      - type: note
+        tone: dica
+        md: |
+          Você não vai converter IP para binário no dia a dia. O motivo de ver os bits agora é a próxima página: a
+          máscara conta bits, e quando ela não cai bem no ponto (`/26`, `/20`) só dá para entender olhando os bits.
+
+  - title: Ver o IP no terminal
+    blocks:
+      - type: text
+        md: |
+          Uma máquina se liga a uma rede por uma **interface de rede**: a placa com a entrada do cabo, o chip de Wi-Fi do
+          notebook, ou uma placa que só existe no software. Cada interface tem um nome e pode ter um ou mais IPs.
+          O IP pertence à interface, não ao computador inteiro, e por isso um servidor com duas placas tem dois IPs.
+
+          No Linux, quem mostra e muda as interfaces é o programa `ip`. Ele é dividido em assuntos, e o assunto dos
+          endereços é o `addr` (de *address*, endereço).
+      - type: table
+        head: [Parte, O que faz]
+        rows:
+          - ["`ip`", "O programa que mostra e configura a rede do Linux."]
+          - ["`-br`", "*brief*, resumido: uma linha por interface, só com o principal."]
+          - ["`addr`", "O assunto: os endereços das interfaces. `ip addr` sozinho mostra tudo, em várias linhas por interface."]
+      - type: text
+        md: Esta é a saída de verdade no PC do caixa da máquina de treino.
       - type: terminal
         host: caixa
         lines:
           - cmd: ip -br addr
           - out: |
               lo               UNKNOWN        127.0.0.1/8
-              eth0@if31        UP             10.10.1.10/24
+              eth0@if8         UP             10.10.1.10/24
       - type: text
         md: |
-          A saída mostra duas placas. A `lo` é a placa de mentira que toda máquina tem para falar com ela mesma: `127.0.0.1` sempre
-          quer dizer "esta máquina". `eth0` é a placa ligada na rede da loja, com o IP `10.10.1.10`. O `/24` no fim
-          é a máscara, e ela é o assunto da próxima página.
+          Cada linha é uma interface, e as colunas são sempre as mesmas três.
+      - type: table
+        head: [Coluna, Na linha eth0, O que quer dizer]
+        rows:
+          - ["Nome", "`eth0@if8`", "`eth0` é a primeira interface com fio (*eth* vem de Ethernet, o padrão dos cabos de rede, e o `0` é o número dela). O `@if8` aparece só em container: a interface é uma ponta de um cabo virtual, e a outra ponta é a interface número 8 do computador que roda o Docker."]
+          - ["Estado", "`UP`", "A interface está ligada e conectada. `DOWN` seria desligada ou sem cabo. Na `lo` aparece `UNKNOWN` porque ela não tem cabo para o Linux conferir, e isso é normal."]
+          - ["Endereço", "`10.10.1.10/24`", "O IP da interface e, depois da barra, a máscara, que é o assunto de uma página mais à frente."]
+      - type: text
+        md: |
+          A linha `eth0` é a ligação do caixa com a rede da loja: é por ela que saem os pacotes para o servidor. A linha
+          `lo` é outra interface, que toda máquina tem e que ganha uma página só para ela daqui a pouco.
+      - type: text
+        md: |
+          Sem o `-br` aparece a versão completa. Ela repete o que você já viu e acrescenta detalhes que você vai encontrar
+          em tutorial e em pergunta de fórum:
+      - type: terminal
+        host: caixa
+        lines:
+          - cmd: ip addr
+          - out: |
+              1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+                  link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+                  inet 127.0.0.1/8 scope host lo
+                     valid_lft forever preferred_lft forever
+              2: eth0@if8: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default
+                  link/ether d6:4d:e0:19:38:69 brd ff:ff:ff:ff:ff:ff link-netnsid 0
+                  inet 10.10.1.10/24 brd 10.10.1.255 scope global eth0
+                     valid_lft forever preferred_lft forever
+      - type: text
+        md: |
+          Na interface `eth0`, as três linhas que valem a pena ler são estas:
+
+          - `link/ether d6:4d:e0:19:38:69` é o **endereço MAC**, o número de fábrica da placa. O switch usa o MAC para
+            entregar o pacote no cabo certo; o IP é o endereço que a gente configura e muda.
+          - `inet 10.10.1.10/24` é o IP (`inet` é o IPv4; uma linha `inet6` seria um IPv6).
+          - `brd 10.10.1.255` é o endereço de broadcast da rede, explicado na última página.
+          - `mtu 1500`, na primeira linha, é o maior pacote, em bytes, que a interface manda de uma vez. 1500 é o padrão
+            de quase toda rede com fio.
+      - type: note
+        tone: na-pratica
+        md: |
+          No seu computador os nomes são outros. O Linux Mint e o Ubuntu dão nomes pela posição da placa na máquina:
+          `enp3s0` para a placa com fio e `wlp2s0` para o Wi-Fi. Se você tem Docker instalado, aparece também a
+          `docker0`, a rede que o Docker cria para os containers. Rode `ip -br addr` aí e procure a linha com estado `UP`
+          e um IP que comece com `192.168.`: essa é a interface que está te ligando ao roteador de casa.
       - type: try
-        id: pedir-pagina
+        id: ver-placas
         task: |
-          No terminal do **PC do caixa**, peça a página do servidor pelo IP dele: `wget -qO- http://10.10.1.20/`.
-          O `-q` tira as mensagens de progresso e o `-O-` mostra a página na tela em vez de salvar num arquivo.
+          Agora no terminal do **servidor da loja**, liste as interfaces dele e guarde a lista num arquivo:
+          `ip -br addr > /tmp/placas.txt`. O `>` manda a saída do comando para o arquivo em vez da tela, então nada
+          aparece. Para ver o que ficou gravado, rode `cat /tmp/placas.txt` (o `cat` mostra o conteúdo de um arquivo).
+          Repare que o IP da `eth0` do servidor é o `10.10.1.20`, e que a `lo` tem o mesmo `127.0.0.1` do caixa.
         node: servidor
-        run: grep -q 'GET / ' /var/log/mini-web.log
+        run: grep -q '10.10.1.20/24' /tmp/placas.txt && grep -q '127.0.0.1' /tmp/placas.txt
         expect: {}
-        failHint: O servidor ainda não recebeu nenhum pedido. Confira se você está no terminal do PC do caixa e se o IP está certo.
-        done: O pedido saiu do caixa (10.10.1.10), chegou no servidor (10.10.1.20) e ficou anotado no log dele.
+        failHint: Não achei /tmp/placas.txt com o IP do servidor. Rode `ip -br addr > /tmp/placas.txt` no terminal do servidor da loja, não no do caixa.
+        done: O servidor tem a eth0 com 10.10.1.20/24 na rede da loja e a lo com 127.0.0.1, igual ao caixa.
+
+  - title: A interface lo e o endereço 127.0.0.1
+    blocks:
+      - type: text
+        md: |
+          A `lo` (de *loopback*, laço de volta) é uma interface que existe só no software: não tem placa, não tem cabo
+          e não está ligada a rede nenhuma. Tudo que uma máquina manda para ela volta para a própria máquina, sem nunca
+          sair por um fio. O endereço dela é o `127.0.0.1`, que também tem um nome, **localhost**.
+
+          Ela existe porque programas da mesma máquina conversam entre si pela rede. O banco de dados de um servidor,
+          por exemplo, costuma aceitar conexão só em `127.0.0.1`: o site que roda na mesma máquina consegue usar o banco,
+          e ninguém de fora consegue nem tentar, porque nenhum pacote vindo de outra máquina chega na `lo`.
+      - type: text
+        md: |
+          Toda máquina tem o seu `127.0.0.1`, o mesmo número em todas, e isso não dá conflito, porque esse endereço nunca
+          sai da máquina. Então `127.0.0.1` não é um endereço "universal" que leva a algum lugar comum: no caixa ele quer
+          dizer "o caixa", e no servidor quer dizer "o servidor". Na verdade, a faixa inteira de `127.0.0.0` a
+          `127.255.255.255` volta para a própria máquina, mas na prática todo mundo usa o `127.0.0.1`.
+      - type: scene
+        caption: O mesmo endereço, duas máquinas
+        scene:
+          height: 310
+          zones:
+            - { id: zc, label: Dentro do caixa, x: 30, y: 40, w: 280, h: 240 }
+            - { id: zs, label: Dentro do servidor, x: 340, y: 40, w: 280, h: 240 }
+          nodes:
+            - { id: wgetc, kind: processo, label: wget, sub: "→ 127.0.0.1", x: 170, y: 105 }
+            - { id: loc, kind: caixa, label: interface lo, sub: 127.0.0.1, x: 170, y: 225 }
+            - { id: wgets, kind: processo, label: wget, sub: "→ 127.0.0.1", x: 410, y: 105, w: 120 }
+            - { id: los, kind: caixa, label: interface lo, sub: 127.0.0.1, x: 410, y: 225, w: 120 }
+            - { id: web, kind: processo, label: mini-web, sub: porta 80, x: 550, y: 105, w: 110 }
+          links:
+            - { from: wgetc, to: loc }
+            - { from: wgets, to: los }
+            - { from: los, to: web }
+          steps:
+            - say: "No servidor, o wget pede `http://127.0.0.1/`. O pacote entra na `lo` e volta para dentro do próprio servidor."
+              packet: { path: [wgets, los, web], label: pedido }
+            - say: Lá dentro existe um programa esperando pedidos de página, o mini-web, então a página volta para o wget.
+              packet: { path: [web, los, wgets], label: página }
+              marks: [{ on: wgets, text: página chegou, tone: ok }]
+            - say: "No caixa, o mesmo comando vai para a `lo` do caixa. Ninguém no caixa entrega página, e a resposta é recusa na hora."
+              packet: { path: [wgetc, loc], label: pedido, fail: true }
+              marks: [{ on: loc, text: Connection refused, tone: erro }]
+      - type: try
+        id: local-no-servidor
+        task: |
+          No terminal do **servidor da loja**, peça a página pelo endereço de loopback e grave o que voltar:
+          `wget -qO- http://127.0.0.1/ > /tmp/eu.html`. Depois rode `cat /tmp/eu.html`: deve aparecer
+          `<h1>Servidor da loja</h1>`, a mesma página que o caixa recebeu pela rede.
+        node: servidor
+        run: grep -q 'Servidor da loja' /tmp/eu.html
+        expect: {}
+        failHint: O arquivo /tmp/eu.html não tem a página. Rode o comando no terminal do servidor da loja, com http://127.0.0.1/.
+        done: No servidor, 127.0.0.1 é o próprio servidor, e o programa que entrega a página está rodando nele.
+      - type: try
+        id: local-no-caixa
+        task: |
+          Agora rode o mesmo pedido no terminal do **PC do caixa**, guardando a mensagem de erro:
+          `wget -qO- http://127.0.0.1/ 2> /tmp/erro.txt`. O `2>` é parecido com o `>`, mas grava as mensagens de erro
+          em vez da saída normal. Rode `cat /tmp/erro.txt` e você vai ver `Connection refused`, conexão recusada.
+        node: caixa
+        run: grep -qi 'refused' /tmp/erro.txt
+        expect: {}
+        failHint: Não achei "refused" em /tmp/erro.txt. Confira se rodou no terminal do PC do caixa e se escreveu 2> antes do nome do arquivo.
+        done: No caixa, 127.0.0.1 é o próprio caixa, e nenhum programa ali recebe pedido de página, então o pedido foi recusado.
+      - type: note
+        tone: na-pratica
+        md: |
+          Esse é um erro clássico com Docker. Um site dentro de um container configurado com o banco em `localhost` não
+          acha o banco, porque cada container tem a sua própria `lo`, e o `localhost` dele é ele mesmo. O banco está em
+          outro container, com outro IP. O conserto é usar o nome ou o IP da máquina do banco.
 
   - title: A máscara separa a rede da máquina
     blocks:
       - type: text
         md: |
-          Um IP tem duas partes. O começo diz **em que rede** a máquina está e o fim diz **qual máquina** dentro dessa
-          rede. A máscara é quem diz onde fica o corte.
+          Um IP tem duas partes. O começo diz **em que rede** a máquina está, e o fim diz **qual máquina** é ela dentro
+          dessa rede. É como um endereço de rua: a rua é a mesma para todos os vizinhos, e o número muda de casa para casa.
+          A **máscara** é quem diz onde fica o corte entre as duas partes.
 
-          Em `10.10.1.10/24`, o `/24` quer dizer que os primeiros 24 bits são da rede. 24 bits são os três primeiros
-          números, então a rede é `10.10.1` e a máquina é o `10` do fim. Arraste a barra abaixo e veja o corte andar.
+          A máscara conta bits. Em `10.10.1.10/24`, o `/24` quer dizer que os primeiros 24 bits dos 32 são da rede.
+          24 bits são três octetos inteiros (8 + 8 + 8), então a rede é `10.10.1` e a máquina é o `10` do fim.
+          Arraste a barra e veja o corte andar sobre os bits do caixa.
       - type: widget
         widget: mascara
-        caption: Cada quadrado é um bit do IP 10.20.30.40. Os azuis são a parte da rede.
+        caption: Cada quadrado é um bit do IP do caixa, 10.10.1.10. Os azuis são a parte da rede.
       - type: text
         md: |
-          A mesma máscara aparece escrita de dois jeitos. `/24` é a forma curta (conta quantos bits são da rede).
-          `255.255.255.0` é a forma antiga, com um número por pedaço: 255 é um pedaço inteiro de rede, 0 é um pedaço
-          inteiro de máquina. Configuração de roteador e de Windows ainda pede a forma antiga; o Linux e a nuvem usam a curta.
+          Repare no widget o que acontece em `/26`: o corte cai no meio do último octeto, dois bits dele passam a ser da
+          rede, e a rede encolhe para 64 endereços. Essa é a ideia da lição de dividir redes.
+
+          A mesma máscara aparece escrita de dois jeitos. `/24` é a forma curta, que conta quantos bits são da rede.
+          `255.255.255.0` é a forma antiga, com um número por octeto: 255 é um octeto com os 8 bits ligados (todo da rede),
+          e 0 é um octeto com os 8 desligados (todo da máquina). Configuração de roteador e do Windows ainda pede a forma
+          antiga; o Linux e a nuvem usam a curta.
       - type: table
         head: [Máscara, Forma antiga, Endereços na rede, Onde aparece]
         rows:
@@ -113,71 +348,110 @@ pages:
           - ["`/16`", "`255.255.0.0`", "65.536", "rede inteira de uma VPC na nuvem"]
           - ["`/28`", "`255.255.255.240`", "16", "sub-rede pequena, menor que a AWS aceita"]
           - ["`/32`", "`255.255.255.255`", "1", "regra de firewall para um IP só"]
+      - type: text
+        md: |
+          A conta dos endereços sai dos bits que sobram para a máquina. Numa `/24` sobram 32 − 24 = 8 bits, e com 8 bits
+          dá para escrever 2⁸ = 256 números. Numa `/16` sobram 16 bits, 2¹⁶ = 65.536.
 
   - title: Mesma rede ou outra rede
     blocks:
       - type: text
         md: |
-          Antes de mandar qualquer pacote, a máquina faz uma conta: aplica a máscara no próprio IP e no IP de destino.
-          Se a parte da rede der igual, o destino está **na mesma rede** e o pacote vai direto pelo fio. Se der
-          diferente, ela precisa de alguém que saiba levar o pacote para outra rede, o **gateway** (é o assunto da
-          lição de rotas).
+          Antes de mandar qualquer pacote, a máquina faz uma conta: aplica a máscara no próprio IP e no IP de destino e
+          compara a parte da rede. Se der igual, o destino está **na mesma rede** e o pacote vai direto pela interface.
+          Se der diferente, ela precisa de alguém que saiba levar o pacote para outra rede, o **gateway** (o roteador da
+          rede, assunto da lição de rotas).
 
-          Com `/24`, a conta fica fácil de fazer de cabeça: os três primeiros números iguais, mesma rede.
+          Com `/24` a conta se faz de cabeça: os três primeiros números iguais, mesma rede.
       - type: table
         head: [De, Para, Mesma rede?]
         rows:
           - ["`10.10.1.10/24`", "`10.10.1.20`", "Sim. Os dois começam com `10.10.1`"]
           - ["`10.10.1.10/24`", "`10.10.2.30`", "Não. `10.10.1` e `10.10.2` são redes diferentes"]
-          - ["`10.10.1.10/16`", "`10.10.2.30`", "Sim. Com `/16` só os dois primeiros números contam: `10.10`"]
-      - type: scene
-        caption: O caixa tenta falar com o estoque
-        scene:
-          height: 270
-          zones:
-            - { id: loja, label: "Loja  10.10.1.0/24", x: 30, y: 40, w: 280, h: 190 }
-            - { id: estoque, label: "Estoque  10.10.2.0/24", x: 340, y: 40, w: 280, h: 190 }
-          nodes:
-            - { id: caixa, kind: pc, label: PC do caixa, sub: 10.10.1.10, x: 170, y: 140, w: 150 }
-            - { id: pcestoque, kind: pc, label: PC do estoque, sub: 10.10.2.30, x: 480, y: 140, w: 150 }
-          links:
-            - { from: caixa, to: pcestoque, style: tracejado }
-          steps:
-            - say: "O caixa quer falar com `10.10.2.30`. Ele aplica a máscara /24: a rede de destino é `10.10.2`, a dele é `10.10.1`."
-              marks: [{ on: caixa, text: "10.10.1 ≠ 10.10.2", tone: info }]
-            - say: Como as redes são diferentes e o caixa não tem gateway configurado, o pacote nem sai da placa, e o ping responde na hora "Network is unreachable".
-              marks: [{ on: caixa, text: Network is unreachable, tone: erro }]
-              set: [{ id: pcestoque, tone: apagado }]
+          - ["`10.10.1.10/16`", "`10.10.2.30`", "Sim. Com `/16` só os dois primeiros números contam, e os dois têm `10.10`"]
+      - type: text
+        md: |
+          Para testar se uma máquina alcança outra, o comando é o `ping`. Ele manda um pacote pequeno pedindo resposta
+          (um *echo request*, do protocolo ICMP, *Internet Control Message Protocol*) e mede quanto a resposta demorou.
+          O `-c 2` (de *count*, contagem) manda só dois pacotes e para; sem ele, o ping continua até você apertar Ctrl+C.
       - type: terminal
         host: caixa
         lines:
           - cmd: ping -c 2 10.10.1.20
           - out: |
               PING 10.10.1.20 (10.10.1.20) 56(84) bytes of data.
-              64 bytes from 10.10.1.20: icmp_seq=1 ttl=64 time=0.094 ms
-              64 bytes from 10.10.1.20: icmp_seq=2 ttl=64 time=0.071 ms
+              64 bytes from 10.10.1.20: icmp_seq=1 ttl=64 time=0.835 ms
+              64 bytes from 10.10.1.20: icmp_seq=2 ttl=64 time=0.088 ms
 
               --- 10.10.1.20 ping statistics ---
-              2 packets transmitted, 2 received, 0% packet loss, time 1032ms
+              2 packets transmitted, 2 received, 0% packet loss, time 1016ms
+              rtt min/avg/max/mdev = 0.088/0.461/0.835/0.373 ms
+      - type: text
+        md: |
+          Cada linha `64 bytes from` é uma resposta que chegou:
+
+          - `icmp_seq=1` é o número do pacote. Se pular um número, aquele pacote se perdeu.
+          - `ttl=64` (*time to live*) é quantos roteadores o pacote ainda poderia atravessar. Cada roteador tira 1; aqui
+            continua 64 porque o servidor está na mesma rede e nenhum roteador ficou no meio.
+          - `time=0.835 ms` é quanto a resposta demorou, em milésimos de segundo. Dentro de uma rede local fica abaixo de 1 ms.
+
+          No fim, `2 packets transmitted, 2 received, 0% packet loss` resume: dois enviados, dois respondidos, nenhum perdido.
+      - type: scene
+        caption: O caixa tenta falar com o estoque
+        scene:
+          height: 270
+          zones:
+            - { id: loja, label: "Rede da loja  10.10.1.0/24", x: 30, y: 40, w: 280, h: 190 }
+            - { id: estoque, label: "Rede do estoque  10.10.2.0/24", x: 340, y: 40, w: 280, h: 190 }
+          nodes:
+            - { id: caixa, kind: pc, label: PC do caixa, sub: 10.10.1.10, x: 170, y: 140, w: 150 }
+            - { id: pcestoque, kind: pc, label: PC do estoque, sub: 10.10.2.30, x: 480, y: 140, w: 150 }
+          links:
+            - { from: caixa, to: pcestoque, style: tracejado }
+          steps:
+            - say: "O caixa quer falar com `10.10.2.30`. Ele aplica a máscara /24: a rede de destino é `10.10.2`, e a dele é `10.10.1`."
+              marks: [{ on: caixa, text: "10.10.1 ≠ 10.10.2", tone: info }]
+            - say: Como as redes são diferentes e o caixa não tem gateway configurado, o pacote nem sai da interface, e o ping responde na hora "Network unreachable".
+              marks: [{ on: caixa, text: Network unreachable, tone: erro }]
+              set: [{ id: pcestoque, tone: apagado }]
+      - type: terminal
+        host: caixa
+        lines:
           - cmd: ping -c 2 10.10.2.30
-          - out: "ping: connect: Network is unreachable"
+          - out: "ping: connect: Network unreachable"
       - type: note
         tone: na-pratica
         md: |
-          "Network is unreachable" aparece na hora, sem esperar, porque a máquina decidiu sozinha que não tem caminho.
-          Quando o ping fica esperando e termina com "100% packet loss", o caminho existia e alguém no meio
+          "Network unreachable" (rede inalcançável) aparece na hora, sem esperar, porque a máquina decidiu sozinha que não
+          tem caminho. Quando o ping fica esperando e termina com "100% packet loss", o caminho existia e alguém no meio
           (um firewall, uma máquina desligada) não respondeu. São problemas diferentes, e a diferença no tempo já conta qual é.
+      - type: text
+        md: |
+          A máquina decide para onde mandar cada pacote olhando a **tabela de rotas**, a lista de redes que ela sabe
+          alcançar. O comando é `ip route` (o mesmo programa `ip`, agora no assunto `route`, rota). No caixa ela tem uma
+          linha só:
+      - type: terminal
+        host: caixa
+        lines:
+          - cmd: ip route
+          - out: "10.10.1.0/24 dev eth0 proto kernel scope link src 10.10.1.10"
+      - type: text
+        md: |
+          Lendo da esquerda para a direita: para a rede `10.10.1.0/24`, mande pela interface (`dev`, de *device*) `eth0`.
+          `proto kernel` diz que essa rota foi criada sozinha pelo Linux quando o IP foi posto na interface. `scope link`
+          diz que os destinos estão ligados direto, sem roteador no meio. `src 10.10.1.10` é o IP que vai como remetente.
+          Não existe nenhuma linha para `10.10.2.0/24`, e por isso o ping para o estoque falhou.
       - type: try
         id: ver-sem-caminho
         task: |
-          No **PC do caixa**, rode `ip route`. Essa é a lista de caminhos que a máquina conhece. Repare que só aparece a
-          rede `10.10.1.0/24`. Depois rode `ping -c 2 10.10.2.30` e veja a resposta imediata.
-          Para a conferência, salve a lista de caminhos num arquivo: `ip route > /tmp/rotas.txt` (o `>` manda a saída para o arquivo).
+          No **PC do caixa**, rode `ip route` e confira que só aparece a rede `10.10.1.0/24`. Depois rode
+          `ping -c 2 10.10.2.30` e veja a resposta imediata. Para a conferência, salve a tabela de rotas num arquivo:
+          `ip route > /tmp/rotas.txt`.
         node: caixa
         run: grep -q '10.10.1.0/24' /tmp/rotas.txt && ! grep -q default /tmp/rotas.txt
         expect: {}
         failHint: Não achei /tmp/rotas.txt com a rota da loja. Rode `ip route > /tmp/rotas.txt` no PC do caixa.
-        done: A única rota do caixa é a da própria rede. Para chegar em 10.10.2.0/24 falta um caminho, que é o que um roteador oferece.
+        done: A única rota do caixa é a da própria rede. Para chegar em 10.10.2.0/24 falta um caminho, e é isso que um roteador oferece.
 
   - title: Endereços com uso reservado
     blocks:
@@ -186,28 +460,50 @@ pages:
           Nem todo número de uma rede vai para uma máquina. Em `10.10.1.0/24` cabem 256 endereços, de `.0` a `.255`,
           e dois deles têm uso fixo:
 
-          - `10.10.1.0`, o primeiro, é o nome da própria rede. Aparece em tabela de rotas e em regra de firewall.
-          - `10.10.1.255`, o último, é o **broadcast**: um pacote para ele chega em todas as máquinas da rede.
+          - `10.10.1.0`, o primeiro, é o nome da própria rede (todos os bits da parte da máquina em 0). Aparece em
+            tabela de rotas, como você viu no `ip route`, e em regra de firewall.
+          - `10.10.1.255`, o último, é o **broadcast** (todos os bits da parte da máquina em 1). Um pacote para ele chega
+            em todas as máquinas da rede de uma vez. É o `brd` que apareceu no `ip addr`.
 
           Sobram 254 para máquinas. Nos labs deste app, o Docker ainda usa o `.254` como porta de saída da rede, então
           os casos nunca dão esse IP para uma máquina.
+      - type: text
+        md: |
+          Algumas faixas inteiras também têm uso combinado. As três primeiras da tabela são de **IP privado**: qualquer
+          empresa ou casa pode usar por dentro, e por isso o `192.168.0.10` da sua casa é o mesmo número de milhões de
+          outras casas. Esses endereços não andam pela internet; para sair, o roteador troca o IP privado pelo IP público
+          dele, um processo chamado **NAT** (*Network Address Translation*, tradução de endereço).
       - type: table
         head: [Faixa, Para que serve]
         rows:
-          - ["`10.0.0.0/8`", "Rede privada. Muito usada em empresa e na nuvem."]
+          - ["`10.0.0.0/8`", "Rede privada. Muito usada em empresa e na nuvem. A loja desta lição usa daqui."]
           - ["`172.16.0.0/12`", "Rede privada. O Docker usa daqui para as redes dele."]
           - ["`192.168.0.0/16`", "Rede privada. O roteador de casa quase sempre usa `192.168.0.x` ou `192.168.1.x`."]
-          - ["`127.0.0.0/8`", "A própria máquina (`127.0.0.1`, localhost)."]
-          - ["`169.254.0.0/16`", "Endereço automático quando o DHCP falha. Na nuvem, `169.254.169.254` é o serviço de metadados."]
-        caption: IPs privados não andam pela internet. Para sair, passam por NAT no roteador.
+          - ["`127.0.0.0/8`", "A própria máquina (`127.0.0.1`, localhost), a interface `lo`."]
+          - ["`169.254.0.0/16`", "Endereço automático quando a máquina não consegue IP de ninguém. Na nuvem, `169.254.169.254` é o serviço de metadados."]
+      - type: text
+        md: |
+          Uma interface também pode ter mais de um IP. O comando para acrescentar é `ip addr add`, e cada parte dele diz
+          uma coisa.
+      - type: table
+        head: [Parte, O que faz]
+        rows:
+          - ["`ip addr`", "O programa `ip`, no assunto dos endereços."]
+          - ["`add`", "Acrescenta um endereço sem tirar os que já existem. O contrário é `del`."]
+          - ["`10.10.1.50/24`", "O IP novo, sempre com a máscara. Sem o `/24` o Linux entende `/32`, uma rede de um endereço só."]
+          - ["`dev eth0`", "Em qual interface pôr (*dev* de *device*, dispositivo)."]
+      - type: text
+        md: |
+          O IP posto assim some quando a máquina reinicia. Para ficar de vez, ele vai no arquivo de configuração de rede
+          (no Linux Mint, pelo NetworkManager).
       - type: try
         id: segundo-ip
         task: |
-          Uma placa pode ter mais de um IP. No **PC do caixa**, acrescente o `10.10.1.50` na placa `eth0`:
-          `ip addr add 10.10.1.50/24 dev eth0`. Aqui `add` acrescenta sem tirar o que já existe e `dev eth0` diz em
-          qual placa. Depois confira com `ip -br addr`.
+          No **PC do caixa**, acrescente o `10.10.1.50` na interface `eth0`: `ip addr add 10.10.1.50/24 dev eth0`.
+          O comando não mostra nada quando dá certo. Confira com `ip -br addr`: a linha da `eth0` passa a ter dois
+          endereços, `10.10.1.10/24 10.10.1.50/24`.
         node: caixa
         run: ip -4 addr show dev eth0 | grep -q '10.10.1.50/24'
         expect: {}
-        failHint: A placa eth0 do caixa ainda não tem 10.10.1.50/24. Confira se digitou a máscara junto (/24).
+        failHint: A interface eth0 do caixa ainda não tem 10.10.1.50/24. Confira se digitou a máscara junto (/24) e se está no terminal do caixa.
         done: Agora o caixa responde por dois IPs. Servidores fazem isso para hospedar dois sites ou para mudar de IP sem derrubar ninguém.

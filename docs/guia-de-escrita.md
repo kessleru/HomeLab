@@ -76,6 +76,29 @@ O objetivo é a pessoa **entender**, não ler pouco. Corte repetição e enfeite
   verbo em vez de substantivo ("configure" em vez de "realize a configuração"). Média não é teto: uma frase
   longa e bem ligada é melhor que três picotadas (veja "Frase inteira, sem comer palavra").
 
+## O nível de explicação das lições
+
+O Otávio leu a primeira lição como aluno e travou em cada coisa que o texto dava por sabida: o que é o `-br`,
+o que é a "placa de mentira", o que é a "rede da loja", se o servidor era o do estoque. Toda lição segue este
+nível, do mesmo jeito:
+
+- **Apresente o lab antes de usar.** A primeira página que fala da prática mostra quem é quem: cada máquina,
+  o que ela faz na história, o IP dela e em que rede está. Uma cena ou uma tabela, com os mesmos nomes da
+  máquina de treino. Nenhum nome de máquina ou de rede aparece no texto antes de ter sido apresentado.
+- **Todo comando é desmontado** na primeira vez: o programa (`ip` é o programa que mostra e muda a rede), o
+  subcomando (`addr`, de *address*, endereço), cada flag (`-br`, de *brief*, resumido) e cada argumento.
+  Escreva de onde vem a abreviação quando ela vier do inglês, porque é isso que faz a pessoa lembrar.
+- **Toda saída é lida coluna por coluna**, numa tabela ou numa lista, com a linha de verdade copiada do lab.
+  Se aparece algo estranho na saída (`@if8`, `UNKNOWN`), explique; a pessoa vai ver aquilo no lab e vai travar.
+- **Todo termo é definido**, e definir é dizer o que a coisa é e o que ela faz, não dar um apelido. "Placa de
+  mentira" não explica nada; "uma interface que existe só no software, sem cabo, e devolve para a própria
+  máquina tudo que recebe" explica.
+- **Mostre o que tem por baixo** quando o texto cita algo que a pessoa não consegue imaginar ("32 bits em
+  pedaços de 8"): faça a conversão de um exemplo inteiro, com a tabela de valores, em vez de só afirmar.
+- **Diga o que a pessoa vai ver no computador dela**, quando for diferente do lab (`enp3s0` e `wlp2s0` no
+  Linux Mint em vez de `eth0`).
+- Tem espaço. Se a explicação ficou longa, divida em mais páginas; não corte o passo.
+
 ## Exemplos de verdade
 
 - Comece de um caso real e tire o que não importa (Julia Evans). IP, nome de arquivo, hora, saída de comando.
