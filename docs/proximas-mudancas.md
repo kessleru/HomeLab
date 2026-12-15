@@ -85,15 +85,14 @@ Como fazer:
 - **Achar quem alarga:** os passos ficam numa lista em grade (`<ol className="grid">`), e item de grade não encolhe
   abaixo do conteúdo. O `min-w-0` foi posto só no `aside`; falta nos filhos (`grid-cols-[minmax(0,1fr)]` na lista
   ou `min-w-0` em cada passo). Aí o terminal volta a ter a largura que sobra.
-- **Quebrar o comando do exemplo:** no bloco escuro, o comando quebra a linha (`white-space: pre-wrap` e
-  `overflow-wrap: anywhere`) em vez de rolar para o lado. A saída continua sem quebra, porque colunas (como as do
-  `ls -l`) não podem desalinhar; ela rola dentro do bloco.
+- **O bloco escuro da explicação quebra linha:** pedido do Otávio. No exemplo do comando (o "terminal" da
+  explicação), tanto o comando quanto a saída quebram a linha e continuam embaixo (`white-space: pre-wrap` e
+  `overflow-wrap: anywhere`), sem barra de rolagem para o lado e sem obrigar a alargar a coluna. Para a continuação
+  não parecer outra linha, recuar a parte quebrada (`padding-left` com `text-indent` negativo) ou marcar com `↪`.
 - **Exemplos menores:** o do `diff` usa dois `printf` antes do comando. Melhor mostrar só o `diff a.conf b.conf`
   com o conteúdo dos dois arquivos acima, ou trocar por arquivos que já existem na máquina.
-- **Terminal quebrando linha:** pedido do Otávio. Linha comprida no terminal (saída do `ls -l`, caminho longo) tem
-  que quebrar e continuar embaixo, sem sumir na borda, em qualquer largura. O xterm quebra pelo número de colunas
-  que recebe; hoje ele recebe colunas a mais porque a área dele foi empurrada para fora da tela. Conferir também
-  que, ao arrastar a divisória, o xterm recalcula as colunas (`fit`), avisa o servidor (`resize` do TTY) e
-  rearranja as linhas que já estavam na tela.
+- **Terminal de verdade (à direita):** o xterm já quebra as linhas pela largura que recebe; hoje ele recebe colunas a
+  mais porque a área dele foi empurrada para fora da tela. Com a coluna corrigida, conferir que, ao arrastar a
+  divisória, ele recalcula as colunas (`fit`) e avisa o servidor (`resize` do TTY).
 - **Teste:** no navegador sem tela, abrir cada passo de uma missão com a coluna em 340 px e conferir que nenhum
   elemento da coluna passa da largura dela (`scrollWidth <= clientWidth`) e que o terminal fica todo visível.
