@@ -2,7 +2,7 @@ id: usuarios-permissoes
 title: Usuários, grupos e permissões
 area: linux
 level: iniciante
-minutes: 20
+minutes: 30
 summary: Ler a coluna de permissões do ls -l, saber o que r, w e x fazem em arquivo e em pasta, e usar chown e chmod sem abrir tudo com 777.
 requires: [terminal-e-arquivos]
 practice:
@@ -35,18 +35,53 @@ pages:
 
           O usuário `root` (número 0) pode tudo. Os outros, só o que as permissões deixam. Por isso serviços como o
           nginx e o banco de dados rodam com usuários próprios (`www-data`, `postgres`): se alguém invadir o programa,
-          herda só o que aquele usuário pode fazer.
+          herda só o que aquele usuário pode fazer. No Linux Mint você entra como um usuário comum e usa o `sudo`
+          (de *superuser do*, fazer como superusuário) na frente de um comando para rodar só aquele comando como root.
+
+          A máquina de treino desta lição é o servidor de uma agência de publicidade, `10.44.1.10`, com três usuários
+          além do root:
+      - type: table
+        head: [Usuário, Quem é]
+        rows:
+          - ["`maria`", "Designer da agência. Entra no servidor para mexer nos arquivos dos clientes."]
+          - ["`joao`", "Redator. Precisa editar os mesmos arquivos que a Maria."]
+          - ["`app`", "Não é uma pessoa: é o usuário do programa que gera os relatórios da agência. Ninguém faz login com ele."]
+      - type: text
+        md: |
+          O comando `id` mostra quem você é. Sem argumento, mostra o usuário atual; com um nome, mostra aquele usuário:
       - type: terminal
         host: servidor
         lines:
           - cmd: id
-          - out: uid=0(root) gid=0(root) groups=0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)
+          - out: uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)
           - cmd: id maria
           - out: uid=1000(maria) gid=1000(maria) groups=1000(maria)
       - type: text
         md: |
-          `id` mostra o número do usuário (`uid`), o grupo principal (`gid`) e todos os grupos. Os usuários ficam listados
-          em `/etc/passwd` e os grupos em `/etc/group`; são arquivos de texto comuns, um por linha.
+          Cada parte da saída:
+
+          - `uid=1000(maria)` é o número do usuário (*user id*) e o nome entre parênteses. O kernel só olha o número; o
+            nome é para gente. O root é sempre 0, e as pessoas costumam começar em 1000.
+          - `gid=1000(maria)` é o grupo principal (*group id*). Todo usuário ganha um grupo com o próprio nome.
+          - `groups=` lista todos os grupos de que ele faz parte. O root está em vários grupos do sistema.
+
+          Os usuários ficam em `/etc/passwd` e os grupos em `/etc/group`, arquivos de texto comuns, uma linha por usuário
+          e campos separados por `:`. Apesar do nome, o `passwd` não guarda senha nenhuma (o `x` avisa que a senha está
+          em outro arquivo, o `/etc/shadow`, que só o root lê):
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: grep maria /etc/passwd
+          - out: "maria:x:1000:1000:Linux User,,,:/home/maria:/bin/sh"
+      - type: table
+        head: [Campo, Valor, O que é]
+        rows:
+          - ["1", "`maria`", "O nome do usuário."]
+          - ["2", "`x`", "A senha fica no `/etc/shadow`."]
+          - ["3 e 4", "`1000` e `1000`", "O uid e o gid."]
+          - ["5", "`Linux User,,,`", "Um comentário, normalmente o nome completo."]
+          - ["6", "`/home/maria`", "A pasta pessoal."]
+          - ["7", "`/bin/sh`", "O shell que abre quando ela entra. `/sbin/nologin` impede o login."]
 
   - title: Lendo rwxr-xr-x
     blocks:
@@ -54,19 +89,38 @@ pages:
         md: |
           A primeira coluna do `ls -l` é a permissão. O primeiro caractere é o tipo (`d` para pasta, `-` para arquivo)
           e os nove seguintes são três grupos de três: o que o **dono** pode, o que o **grupo** pode e o que **os
-          outros** podem. Cada grupo tem `r` (ler), `w` (escrever) e `x` (executar), ou `-` quando falta.
+          outros** podem (todo usuário que não é o dono nem está no grupo). Cada grupo tem `r` (*read*, ler), `w`
+          (*write*, escrever) e `x` (*execute*, executar), sempre nessa ordem, ou `-` quando falta.
+      - type: table
+        head: ["Tipo", "Dono", "Grupo", "Outros"]
+        rows:
+          - ["`d`", "`rwx`", "`r-x`", "`r-x`"]
+          - ["pasta", "lê, escreve e entra", "lê e entra", "lê e entra"]
+        caption: "drwxr-xr-x cortado nos quatro pedaços."
+      - type: text
+        md: |
+          Na máquina de treino, o `ls -ld` mostra a pasta dos relatórios e o arquivo com a senha do banco. O `-d`
+          (*directory*) mostra a própria pasta, em vez de listar o que tem dentro dela:
       - type: terminal
         host: servidor
         lines:
           - cmd: ls -ld /srv/relatorios /etc/agencia/segredo.env
           - out: |
-              drwxr-xr-x    2 root     root          4096 Dec 13 09:10 /srv/relatorios
-              -rw-r--r--    1 root     root            28 Dec 13 09:10 /etc/agencia/segredo.env
+              -rw-r--r--    1 root     root            28 Dec 15 00:19 /etc/agencia/segredo.env
+              drwxr-xr-x    2 root     root          4096 Dec 15 00:19 /srv/relatorios
       - type: text
         md: |
           `drwxr-xr-x` numa pasta do root: o root lê, escreve e entra; o grupo e os outros leem e entram, mas não criam
           nada. E o arquivo de senha está com `rw-r--r--`: qualquer usuário da máquina consegue ler a senha do banco.
-          Esse é o tipo de detalhe que uma auditoria acha em cinco minutos.
+          Esse é o tipo de detalhe que uma auditoria acha em cinco minutos. O `su` (de *switch user*, trocar de usuário)
+          prova: com `-c` ele roda um comando como outra pessoa, e a Maria lê a senha sem dificuldade nenhuma.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: su maria -c 'cat /etc/agencia/segredo.env'
+          - out: SENHA_DO_BANCO=c4f3-com-p40
+      - type: text
+        md: |
 
           O que cada letra faz muda entre arquivo e pasta, e é aí que a maioria se confunde:
       - type: table
@@ -84,7 +138,9 @@ pages:
       - type: text
         md: |
           Cada grupo de três letras vira um número somando: `r` vale 4, `w` vale 2 e `x` vale 1. `rwx` = 4+2+1 = 7,
-          `r-x` = 4+1 = 5, `rw-` = 4+2 = 6. Então `rwxr-xr-x` é **755**. Na prática você usa meia dúzia de combinações:
+          `r-x` = 4+1 = 5, `rw-` = 4+2 = 6, `---` = 0. Então `rwxr-xr-x` é **755**: 7 para o dono, 5 para o grupo, 5 para
+          os outros. Os valores 4, 2 e 1 são os mesmos bits da lição de IP: três bits por turma, e cada número de 0 a 7
+          é uma combinação diferente deles. Na prática você usa meia dúzia de combinações:
       - type: table
         head: [Número, Letras, Uso comum]
         rows:
@@ -104,11 +160,14 @@ pages:
     blocks:
       - type: text
         md: |
-          - `chown usuario:grupo caminho` troca o dono e o grupo. Só o root pode dar um arquivo para outra pessoa.
-          - `chmod 640 caminho` troca as permissões pelo número. Também aceita letras: `chmod g+w pasta` dá escrita ao
-            grupo, `chmod o-r arquivo` tira a leitura dos outros.
-          - Os dois aceitam `-R` para aplicar em tudo dentro de uma pasta. Use com cuidado, porque arquivos e pastas
-            costumam precisar de números diferentes.
+          - `chown usuario:grupo caminho` (de *change owner*, trocar o dono) troca o dono e o grupo. Só o root pode dar um
+            arquivo para outra pessoa. `chgrp grupo caminho` troca só o grupo.
+          - `chmod 640 caminho` (de *change mode*) troca as permissões pelo número. Também aceita letras: primeiro quem
+            (`u` dono, de *user*; `g` grupo; `o` outros; `a` todos), depois `+` para dar, `-` para tirar ou `=` para
+            definir, e depois as letras. `chmod g+w pasta` dá escrita ao grupo; `chmod o-r arquivo` tira a leitura dos outros.
+          - Os dois aceitam `-R` (*recursive*) para aplicar em tudo dentro de uma pasta. Use com cuidado, porque arquivos
+            e pastas costumam precisar de números diferentes.
+          - Nenhum dos dois escreve nada quando dá certo. Confira com `ls -l`.
 
           Para dois usuários trabalharem na mesma pasta, crie um grupo, ponha os dois nele e dê a pasta ao grupo. O `2`
           na frente de `2770` faz os arquivos novos herdarem o grupo da pasta (sem ele, cada um cria com o próprio
@@ -126,18 +185,25 @@ pages:
           - out: drwxrws---    2 root     equipe        4096 Dec 13 09:40 /srv/compartilhado
       - type: text
         md: |
-          O `s` no lugar do `x` do grupo é aquele `2`. Os nomes dos comandos variam: no Alpine é `addgroup grupo` e
-          `addgroup usuario grupo`; no Ubuntu e no Fedora é `groupadd grupo` e `usermod -aG grupo usuario`.
+          Lendo os comandos: `addgroup equipe` cria o grupo, `addgroup maria equipe` põe a Maria nele, `chgrp` entrega a
+          pasta ao grupo e `chmod 2770` dá tudo ao dono e ao grupo (`77`) e nada aos outros (`0`). O `s` no lugar do `x`
+          do grupo é aquele `2`. Para conferir que a Maria entrou, o `id maria` passa a mostrar o grupo novo no fim:
+          `groups=1000(maria),1003(equipe)`.
+
+          Os nomes dos comandos variam: no Alpine é `addgroup grupo` e `addgroup usuario grupo`; no Linux Mint, no
+          Ubuntu e no Fedora é `groupadd grupo` e `usermod -aG grupo usuario` (`-a` de *append*, acrescentar, e `-G` de
+          grupos). Sem o `-a`, o usermod tira o usuário de todos os outros grupos. Quem é posto num grupo só ganha o
+          acesso novo na próxima vez que entrar no sistema.
 
   - title: Arrume as permissões da agência
     blocks:
       - type: try
         id: relatorios-do-app
         task: |
-          O programa `app` precisa gravar relatórios em `/srv/relatorios`, que hoje é do root. Entregue a pasta a ele
-          sem abrir para os outros: `chown app:app /srv/relatorios`. Teste como o app enxerga:
-          `su -s /bin/sh app -c 'touch /srv/relatorios/teste'` (o `su` roda o comando como outro usuário; `-s` escolhe
-          o shell e `-c` passa o comando).
+          O programa `app` precisa gravar relatórios em `/srv/relatorios`, que hoje é do root. Primeiro veja o
+          problema: `su -s /bin/sh app -c 'touch /srv/relatorios/teste'` responde
+          `touch: /srv/relatorios/teste: Permission denied` (o `-s` escolhe o shell e o `-c` passa o comando). Agora
+          entregue a pasta ao app sem abrir para os outros: `chown app:app /srv/relatorios`, e rode o teste de novo.
         node: servidor
         run: su -s /bin/sh app -c 'touch /srv/relatorios/.conferencia && rm /srv/relatorios/.conferencia' && test "$(stat -c %a /srv/relatorios)" = 755
         expect: {}
@@ -148,7 +214,7 @@ pages:
         task: |
           O arquivo `/etc/agencia/segredo.env` tem a senha do banco e está legível para todo mundo. Deixe só o dono
           ler e escrever: `chmod 600 /etc/agencia/segredo.env`. Teste: `su maria -c 'cat /etc/agencia/segredo.env'`
-          deve dar Permission denied.
+          deve responder `cat: can't open '/etc/agencia/segredo.env': Permission denied`.
         node: servidor
         run: test "$(stat -c %a /etc/agencia/segredo.env)" = 600
         expect: {}
@@ -158,7 +224,8 @@ pages:
         id: pasta-da-equipe
         task: |
           Maria e João precisam editar os mesmos arquivos em `/srv/compartilhado`. Crie o grupo `equipe`, ponha os dois
-          nele e entregue a pasta ao grupo com `2770`, como na página anterior.
+          nele e entregue a pasta ao grupo com `2770`, como na página anterior. São cinco comandos: criar o grupo, pôr a
+          Maria, pôr o João, trocar o grupo da pasta e trocar a permissão.
         node: servidor
         run: |
           su maria -c 'touch /srv/compartilhado/.m' || exit 1
