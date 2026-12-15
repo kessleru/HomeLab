@@ -2,7 +2,7 @@ id: saida-e-erros
 title: Saída, erros e código de saída
 area: linux
 level: intermediario
-minutes: 20
+minutes: 30
 summary: Entender as duas saídas de um comando, o código de saída e os vícios de script que escondem erro, e fazer um backup que avisa quando falha.
 requires: [terminal-e-arquivos, processos]
 practice:
@@ -34,13 +34,19 @@ pages:
           Todo comando no Linux tem duas saídas de texto e devolve um número quando termina. Parece detalhe, mas é
           isso que decide se um script percebe que algo deu errado.
 
+          A máquina de treino desta lição é o servidor de uma clínica, `10.47.1.10`. A agenda dos pacientes fica em
+          `/dados/agenda.txt`, e um script chamado `copia-agenda` deveria copiar a agenda para a pasta `/copias` toda
+          noite. Ninguém nunca conferiu se as cópias existem.
+
           - A **saída padrão** (stdout, número 1) é o resultado: a lista do `ls`, a página do `wget`.
           - A **saída de erro** (stderr, número 2) é onde vão as reclamações: "No such file or directory".
           - O **código de saída** é um número de 0 a 255. **0 quer dizer que deu certo**; qualquer outro é erro. Ele
             não aparece na tela: fica guardado em `$?` até o próximo comando.
 
           Na tela as duas saídas aparecem misturadas, e é por isso que quase ninguém repara que são duas. A diferença
-          aparece quando você manda uma delas para um arquivo e a outra continua na tela.
+          aparece quando você manda uma delas para um arquivo e a outra continua na tela. No exemplo abaixo, o `ls`
+          recebe duas pastas, acha uma e não acha a outra: a reclamação sai pela 2 e a lista sai pela 1. No segundo
+          `ls`, o resultado vai para o arquivo `lista.txt` e nada aparece na tela.
       - type: terminal
         host: servidor
         lines:
@@ -109,6 +115,10 @@ pages:
     blocks:
       - type: text
         md: |
+          Um **script** é um arquivo de texto com comandos, um por linha, que o shell roda em ordem. A primeira linha,
+          `#!/bin/sh` (o *shebang*), diz qual programa lê o resto; as linhas que começam com `#` são comentários. O
+          script precisa da permissão `x` para rodar pelo nome, como na lição de permissões.
+
           Um script de shell não para sozinho quando um comando falha: ele segue para a próxima linha. Por isso um
           backup pode "terminar com sucesso" com o arquivo vazio. Três ferramentas resolvem quase todos os casos:
 
@@ -135,16 +145,53 @@ pages:
               código: 0
       - type: text
         md: |
+          Lendo a linha do `cp` por partes:
+
+          - `${DESTINO:-/copias}` usa a **variável** `DESTINO` (um nome que guarda um texto) e, se ela estiver vazia, usa
+            `/copias`. O `:-` é o "senão" das variáveis do shell.
+          - `$(date +%H%M%S)` roda o `date` e põe a saída no lugar: o formato `+%H%M%S` pede hora, minuto e segundo
+            colados, como `002409`. Cada cópia ganha um nome diferente.
+          - `2>/dev/null || true` é o problema: o erro vai para o ralo e o código de saída vira 0.
+
           Não existe pasta nenhuma, a cópia não aconteceu, e o script diz "cópia feita" com código 0. O `DESTINO=...`
           antes do comando muda essa variável só para aquela execução; é um jeito barato de testar o caminho de erro
           sem quebrar nada de verdade. Teste o caminho de erro de todo script que importa: é o caminho que ninguém
           testa e é o que vai rodar no dia ruim.
+      - type: text
+        md: |
+          O script consertado fica assim. O nome do arquivo de destino vai para uma variável `destino`, escrita sem `$`
+          quando recebe o valor e com `$` quando é usada. O `if ! cp ...; then` roda o cp e entra no bloco só se ele
+          falhar. Dentro do bloco, o `>&2` manda a mensagem de erro para a saída 2 e o `exit 1` termina devolvendo 1.
+          O `fi` (o `if` ao contrário) fecha o bloco.
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: cat /usr/local/bin/copia-agenda
+          - out: |
+              #!/bin/sh
+              # Copia a agenda para a pasta de cópias e avisa quando falha.
+              destino="${DESTINO:-/copias}/agenda-$(date +%H%M%S).txt"
+              if ! cp /dados/agenda.txt "$destino"; then
+                echo "ERRO: não consegui copiar a agenda para $destino" >&2
+                exit 1
+              fi
+              echo "cópia feita em $destino"
+          - cmd: 'DESTINO=/pasta-que-nao-existe copia-agenda; echo "código: $?"'
+          - out: |
+              cp: can't create '/pasta-que-nao-existe/agenda-002413.txt': No such file or directory
+              ERRO: não consegui copiar a agenda para /pasta-que-nao-existe/agenda-002413.txt
+              código: 1
+      - type: text
+        md: |
+          Agora o erro do `cp` aparece (ninguém jogou ele fora), a linha de ERRO diz o que o script tentou fazer e o
+          código é 1. As aspas em volta de `"$destino"` protegem o caminho se ele tiver espaço.
       - type: try
         id: script-que-avisa
         task: |
-          Conserte o `/usr/local/bin/copia-agenda` com `vi` ou `nano`: tire o `2>/dev/null || true` e faça a linha do
-          `cp` ficar dentro de um `if !`, que escreve `ERRO` na tela e sai com `exit 1` quando a cópia falha. Teste com
-          `DESTINO=/pasta-que-nao-existe copia-agenda; echo $?`, que deve mostrar 1.
+          Conserte o `/usr/local/bin/copia-agenda`: abra com `nano /usr/local/bin/copia-agenda`, apague as linhas
+          antigas (Ctrl+K recorta a linha inteira) e escreva o script consertado mostrado acima. Grave com Ctrl+O e
+          Enter e saia com Ctrl+X. Teste com `DESTINO=/pasta-que-nao-existe copia-agenda; echo $?`, que deve mostrar 1,
+          e com `copia-agenda` sozinho, que deve fazer a cópia.
         node: servidor
         run: |
           if DESTINO=/pasta-que-nao-existe copia-agenda > /tmp/saida.txt 2>&1; then exit 1; fi
@@ -169,8 +216,9 @@ pages:
         id: conferir-copia
         task: |
           Faça uma cópia com o script consertado (`copia-agenda`) e confira byte a byte com o original:
-          `cmp /dados/agenda.txt /copias/agenda-*.txt` (sem nenhuma saída quer dizer iguais). Depois guarde a prova:
-          `ls -l /copias > /tmp/copias.txt`.
+          `cmp /dados/agenda.txt /copias/agenda-*.txt`. O `cmp` (de *compare*) compara dois arquivos e fica calado
+          quando são iguais; se forem diferentes, diz em que byte. O `*` pega a cópia sem você precisar digitar a hora
+          (se houver mais de uma cópia, compare uma por vez). Depois guarde a prova: `ls -l /copias > /tmp/copias.txt`.
         node: servidor
         run: grep -q agenda- /tmp/copias.txt && for f in /copias/agenda-*.txt; do cmp -s "$f" /dados/agenda.txt || exit 1; done
         expect: {}
