@@ -90,6 +90,10 @@ Como fazer:
   `ls -l`) não podem desalinhar; ela rola dentro do bloco.
 - **Exemplos menores:** o do `diff` usa dois `printf` antes do comando. Melhor mostrar só o `diff a.conf b.conf`
   com o conteúdo dos dois arquivos acima, ou trocar por arquivos que já existem na máquina.
-- **Terminal:** o xterm já quebra as linhas pela largura que recebe; com a coluna corrigida, ele reajusta sozinho.
+- **Terminal quebrando linha:** pedido do Otávio. Linha comprida no terminal (saída do `ls -l`, caminho longo) tem
+  que quebrar e continuar embaixo, sem sumir na borda, em qualquer largura. O xterm quebra pelo número de colunas
+  que recebe; hoje ele recebe colunas a mais porque a área dele foi empurrada para fora da tela. Conferir também
+  que, ao arrastar a divisória, o xterm recalcula as colunas (`fit`), avisa o servidor (`resize` do TTY) e
+  rearranja as linhas que já estavam na tela.
 - **Teste:** no navegador sem tela, abrir cada passo de uma missão com a coluna em 340 px e conferir que nenhum
   elemento da coluna passa da largura dela (`scrollWidth <= clientWidth`) e que o terminal fica todo visível.
