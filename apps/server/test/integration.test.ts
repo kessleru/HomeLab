@@ -300,6 +300,16 @@ const lessonSolutions: Record<string, Record<string, Array<{ node: string; run: 
       },
     ],
   },
+  "nuvem-metadados": {
+    "ler-credencial": [{ node: "app", run: "wget -qO- http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role > /tmp/credencial.json" }],
+    "exigir-token": [{ node: "metadados", run: "sed -i 's/^MODO=v1/MODO=v2/' /etc/metadados.conf" }],
+    "usar-token": [
+      {
+        node: "app",
+        run: "TOKEN=$(wget -qO- --header 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token) && wget -qO- --header \"X-aws-ec2-metadata-token: $TOKEN\" http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role > /tmp/com-token.json",
+      },
+    ],
+  },
   "deploy-varias-maquinas": {
     conferidor: [
       {

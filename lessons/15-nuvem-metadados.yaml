@@ -2,17 +2,92 @@ id: nuvem-metadados
 title: Máquina na nuvem, role e metadados
 area: nuvem
 level: intermediario
-minutes: 15
+minutes: 30
 summary: Entender como uma máquina na nuvem ganha permissão sem senha guardada, o que é o serviço de metadados e por que ele é alvo de ataque.
 requires: [http]
+practice:
+  networks:
+    - { id: nuvem, label: Rede da nuvem, subnet: 10.51.2.0/24 }
+  nodes:
+    - id: app
+      label: Máquina do app
+      kind: servidor
+      position: { x: 0, y: 0 }
+      interfaces: [{ network: nuvem, ip: 10.51.2.10 }]
+    - id: metadados
+      label: Serviço de metadados
+      kind: nuvem
+      position: { x: 300, y: 0 }
+      interfaces: [{ network: nuvem, ip: 10.51.2.200 }]
+  setup:
+    - node: metadados
+      run: |
+        ip addr add 169.254.169.254/32 dev eth0
+        echo "lab-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /etc/metadados.token
+        cat > /etc/metadados.conf <<'EOF'
+        # Modo do serviço de metadados desta lição.
+        # v1: responde a qualquer GET, como o IMDSv1.
+        # v2: só responde com o token certo no cabeçalho, como o IMDSv2.
+        MODO=v1
+        EOF
+        cat > /usr/local/bin/metadados-handler <<'EOF'
+        #!/bin/sh
+        . /etc/metadados.conf
+        IFS= read -r req
+        req=$(printf '%s' "$req" | tr -d '\r')
+        path=$(printf '%s' "$req" | awk '{print $2}')
+        ttl=""
+        token=""
+        while IFS= read -r l; do
+          l=$(printf '%s' "$l" | tr -d '\r')
+          [ -z "$l" ] && break
+          case "$l" in
+            [Xx]-aws-ec2-metadata-token-ttl-seconds:*) ttl=${l#*: } ;;
+            [Xx]-aws-ec2-metadata-token:*) token=${l#*: } ;;
+          esac
+        done
+        responde() {
+          printf 'HTTP/1.0 %s\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n%s\n' "$1" "$2"
+          echo "$(date '+%H:%M:%S') $path -> $1" >> /var/log/metadados.log
+          exit 0
+        }
+        valido=$(cat /etc/metadados.token)
+        if [ "$path" = /latest/api/token ]; then
+          [ -n "$ttl" ] || responde "400 Bad Request" "falta o cabeçalho X-aws-ec2-metadata-token-ttl-seconds"
+          responde "200 OK" "$valido"
+        fi
+        if [ "$MODO" = v2 ] && [ "$token" != "$valido" ]; then
+          responde "401 Unauthorized" "token ausente ou inválido (modo v2)"
+        fi
+        case "$path" in
+          /latest/meta-data/) responde "200 OK" "$(printf 'ami-id\nhostname\niam/\ninstance-id')" ;;
+          /latest/meta-data/iam/security-credentials/) responde "200 OK" "loja-app-role" ;;
+          /latest/meta-data/iam/security-credentials/loja-app-role)
+            responde "200 OK" '{"Code":"Success","AccessKeyId":"ASIAEXEMPLODOLAB0001","SecretAccessKey":"lab/NaoEhUmaChaveDeVerdade+SoParaOEstudo","Token":"exemplo","Expiration":"2026-12-31T23:59:59Z"}' ;;
+          /latest/meta-data/hostname) responde "200 OK" "ip-10-51-2-10.loja.internal" ;;
+          *) responde "404 Not Found" "não encontrado" ;;
+        esac
+        EOF
+        chmod +x /usr/local/bin/metadados-handler
+    - node: metadados
+      detach: true
+      run: nc -lk -p 80 -e /usr/local/bin/metadados-handler
+    - node: app
+      run: ip route add 169.254.169.254/32 dev eth0
 pages:
   - title: Permissão sem senha no disco
     blocks:
       - type: text
         md: |
-          O app da loja precisa ler fotos de um bucket no S3 da AWS. O jeito antigo era colocar uma chave de acesso
-          num arquivo de configuração. O problema é que chave em arquivo vaza: vai parar no git, num backup, num print
-          de tela.
+          Na **nuvem** você aluga máquinas e serviços de uma empresa (AWS, Google Cloud, Azure) em vez de comprar
+          servidor. Na AWS, uma máquina alugada se chama **instância EC2**, e um lugar para guardar arquivos se chama
+          **bucket S3**. Quem decide o que cada um pode fazer na conta é o **IAM** (*Identity and Access Management*),
+          o sistema de permissões da AWS.
+
+          O app de uma loja roda numa instância EC2 e precisa ler fotos de um bucket S3. Para provar à AWS que tem
+          permissão, ele precisa de uma **credencial**, um par de chaves que funciona como usuário e senha. O jeito antigo
+          era colocar essa chave num arquivo de configuração. O problema é que chave em arquivo vaza: vai parar no git,
+          num backup, num print de tela.
 
           Na nuvem existe outro caminho. Você cria uma **role** (um papel, um conjunto de permissões, como "pode ler o
           bucket de fotos") e liga essa role à máquina. A máquina ganha **credenciais temporárias**, que valem algumas
@@ -20,18 +95,57 @@ pages:
       - type: text
         md: |
           E como o programa pega essas credenciais? Perguntando a um serviço que toda máquina da AWS enxerga num
-          endereço fixo, o **serviço de metadados**, em `169.254.169.254`. Ele responde coisas sobre a própria máquina
-          (nome, região, IP) e, se a máquina tem role, as credenciais.
+          endereço fixo, o **serviço de metadados** (metadado é "dado sobre a própria máquina"), em `169.254.169.254`.
+          Ele responde coisas sobre a máquina, como o nome e a região, e, se a máquina tem role, as credenciais. Esse
+          endereço é da faixa `169.254.0.0/16` que apareceu na tabela de endereços reservados da lição de IP.
+
+          A máquina de treino desta lição imita esse arranjo com duas máquinas na rede `10.51.2.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz]
+        rows:
+          - ["Máquina do app", "`10.51.2.10`", "Faz o papel da instância EC2 da loja. É daqui que se pergunta pelos metadados."]
+          - ["Serviço de metadados", "`169.254.169.254`", "Imita o serviço da AWS: responde aos caminhos `/latest/meta-data/...` com dados fictícios. A role se chama `loja-app-role`."]
+      - type: text
+        md: |
+          O serviço responde como uma pasta: cada caminho que termina em `/` lista o que tem dentro, e cada nome é um
+          dado. Pedindo com o `wget` da lição de HTTP:
       - type: terminal
         host: app
-        user: ec2-user
         lines:
-          - cmd: curl -s http://169.254.169.254/latest/meta-data/iam/security-credentials/
-          - out: loja-app-role
-          - cmd: curl -s http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role
+          - cmd: wget -qO- http://169.254.169.254/latest/meta-data/
           - out: |
-              {"Code":"Success","AccessKeyId":"ASIA...","SecretAccessKey":"...","Token":"...","Expiration":"2026-12-14T03:12:00Z"}
-        caption: Exemplo de como fica numa máquina com IMDSv1. Os valores aqui são fictícios.
+              ami-id
+              hostname
+              iam/
+              instance-id
+          - cmd: wget -qO- http://169.254.169.254/latest/meta-data/iam/security-credentials/
+          - out: loja-app-role
+          - cmd: wget -qO- http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role
+          - out: |
+              {"Code":"Success","AccessKeyId":"ASIAEXEMPLODOLAB0001","SecretAccessKey":"lab/NaoEhUmaChaveDeVerdade+SoParaOEstudo","Token":"exemplo","Expiration":"2026-12-31T23:59:59Z"}
+      - type: text
+        md: |
+          O caminho tem a versão (`latest`, a mais nova), o assunto (`meta-data`) e, dentro dele, `iam/security-credentials/`,
+          que lista as roles da máquina. Pedindo pelo nome da role, vem um JSON com quatro campos que importam:
+
+          - `AccessKeyId` é a identificação da chave. As temporárias começam com `ASIA`; as fixas, com `AKIA`.
+          - `SecretAccessKey` é a parte secreta, a "senha".
+          - `Token` é o comprovante de que a chave é temporária, e vai junto em todo pedido.
+          - `Expiration` é quando a credencial deixa de valer. Antes disso, a AWS entrega uma nova.
+
+          Os programas da AWS (o terminal `aws`, as bibliotecas para Python e Node) fazem esses pedidos sozinhos. Você
+          não escreve código para isso; só liga a role à máquina. As chaves do lab são falsas, só para estudo.
+      - type: try
+        id: ler-credencial
+        task: |
+          No terminal da **máquina do app**, siga o caminho até a credencial e guarde a resposta:
+          `wget -qO- http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role > /tmp/credencial.json`.
+          Abra com `cat /tmp/credencial.json` e ache o `AccessKeyId`.
+        node: app
+        run: grep -q '"AccessKeyId":"ASIA' /tmp/credencial.json
+        expect: {}
+        failHint: O arquivo /tmp/credencial.json não tem a credencial. Confira o caminho, que termina com o nome da role, loja-app-role.
+        done: Bastou um GET de dentro da máquina para ter a chave. É prático para o app, e é exatamente isso que um atacante quer repetir.
       - type: note
         tone: dica
         md: |
@@ -45,7 +159,7 @@ pages:
           O serviço de metadados responde para qualquer pedido que saia **de dentro** da máquina. Isso é o que torna
           a role prática, e é também o ponto fraco: se um atacante consegue fazer um programa da máquina buscar uma
           URL escolhida por ele, a resposta com as credenciais volta para o atacante. Esse ataque se chama **SSRF**
-          (server-side request forgery, ou "pedido forjado pelo servidor").
+          (*server-side request forgery*, pedido forjado pelo servidor).
       - type: scene
         caption: O pedido que o atacante não consegue fazer sozinho
         scene:
@@ -73,9 +187,10 @@ pages:
               marks: [{ on: at, text: tem as chaves, tone: erro }]
       - type: text
         md: |
-          Foi assim, com detalhes discutidos até hoje, que dados de cerca de 100 milhões de clientes da Capital One
-          saíram em 2019: um firewall de aplicação mal configurado buscou o endereço de metadados, e a role da
-          máquina podia ler muito mais buckets do que precisava.
+          Foi assim que dados de cerca de 100 milhões de clientes da Capital One, um banco americano, saíram em 2019: um
+          firewall de aplicação mal configurado buscou o endereço de metadados, e a role da máquina podia ler muito mais
+          buckets do que precisava. O [relato do Krebs on Security](https://krebsonsecurity.com/2019/08/what-we-can-learn-from-the-capital-one-hack)
+          explica a sequência.
 
   - title: Três camadas de defesa
     blocks:
@@ -83,16 +198,63 @@ pages:
         head: [Camada, O que faz, Onde]
         rows:
           - ["Lista de destinos permitidos", "O app só busca endereços de uma lista (a CDN, os parceiros). Qualquer outro é recusado, inclusive `169.254.169.254` escrito de outro jeito.", "Código do app"]
-          - ["IMDSv2", "O serviço de metadados exige um token pedido com PUT e um cabeçalho especial. Um pedido simples, como o de uma pré-visualização, não consegue.", "Configuração da máquina na AWS"]
+          - ["IMDSv2", "O serviço de metadados exige um token, pedido antes com PUT e um cabeçalho especial. Um pedido simples, como o de uma pré-visualização, não consegue montar isso.", "Configuração da máquina na AWS"]
           - ["Role mínima", "A role só pode o que o app precisa: ler o bucket de fotos, e nada mais. Se vazar, vaza pouco.", "IAM"]
       - type: text
         md: |
           Lista de **permitidos** funciona melhor que lista de **proibidos**, porque o mesmo IP pode ser escrito de
-          vários jeitos: `169.254.169.254`, `2852039166` (o mesmo número de 32 bits, escrito inteiro) ou um nome de DNS
-          que aponta para ele. Uma lista de proibidos sempre esquece uma forma.
+          vários jeitos. Lembra que um IP é um número de 32 bits? `169.254.169.254` escrito como um número só é
+          169 × 16.777.216 + 254 × 65.536 + 169 × 256 + 254 = `2852039166`, e `http://2852039166/` leva ao mesmo lugar.
+          Um nome de DNS que aponta para o IP também leva. Uma lista de proibidos sempre esquece uma forma.
+
+          O **IMDSv2** (*Instance Metadata Service* versão 2) muda a conversa em dois passos. Primeiro o programa pede um
+          token com o método PUT e um cabeçalho que diz quanto tempo o token vale; depois manda o token num cabeçalho
+          em cada pedido. Na AWS, com o curl:
+      - type: terminal
+        host: app
+        lines:
+          - cmd: 'TOKEN=$(curl -s -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 60" http://169.254.169.254/latest/api/token)'
+          - cmd: 'curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/iam/security-credentials/'
+          - out: loja-app-role
+      - type: text
+        md: |
+          No curl, `-s` (*silent*) tira a barra de progresso, `-X PUT` escolhe o método e `-H` acrescenta um cabeçalho. O
+          primeiro comando guarda o token na variável `TOKEN`, e o segundo usa. Uma pré-visualização de link só sabe
+          fazer GET simples, sem cabeçalho, e por isso não passa.
+
+          O serviço da máquina de treino simplifica: aceita o pedido do token com qualquer método, então o `wget` com
+          `--header` também funciona. No arquivo `/etc/metadados.conf` da máquina de metadados, a linha `MODO=v1` deixa
+          qualquer GET passar e `MODO=v2` exige o token.
+      - type: try
+        id: exigir-token
+        task: |
+          Ligue o modo de token. No terminal do **serviço de metadados**, troque o modo:
+          `sed -i 's/^MODO=v1/MODO=v2/' /etc/metadados.conf`. O `sed -i` edita o arquivo no lugar, e o
+          `s/antigo/novo/` troca o primeiro texto pelo segundo (o `^` quer dizer "no começo da linha").
+
+          Volte na **máquina do app** e tente o pedido simples de antes. Ele deve falhar com
+          `wget: server returned error: HTTP/1.0 401 Unauthorized` (401 é "precisa se identificar").
+        node: app
+        run: "! wget -qO- -T 3 http://169.254.169.254/latest/meta-data/iam/security-credentials/ > /dev/null 2>&1"
+        expect: {}
+        failHint: O pedido simples ainda recebe a resposta. Confira no serviço de metadados se o /etc/metadados.conf tem MODO=v2.
+        done: Sem token, o serviço responde 401. Uma pré-visualização de link que só faz GET já não leva as chaves.
+      - type: try
+        id: usar-token
+        task: |
+          Agora faça do jeito certo, na **máquina do app**. Peça o token e guarde numa variável:
+          `TOKEN=$(wget -qO- --header 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)`.
+          Depois use o token para ler a credencial e guarde:
+          `wget -qO- --header "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/iam/security-credentials/loja-app-role > /tmp/com-token.json`.
+          Repare nas aspas duplas no segundo comando: dentro delas o `$TOKEN` é trocado pelo valor; dentro de aspas simples não seria.
+        node: app
+        run: grep -q '"AccessKeyId"' /tmp/com-token.json && ! wget -qO- -T 3 http://169.254.169.254/latest/meta-data/ > /dev/null 2>&1
+        expect: {}
+        failHint: O /tmp/com-token.json não tem a credencial, ou o modo v2 está desligado. Rode echo $TOKEN para ver se o token veio.
+        done: Com o token, o programa legítimo continua funcionando; sem ele, nada sai. Essa é a segunda camada.
       - type: note
         tone: na-pratica
         md: |
           Na AWS, ao criar uma máquina nova, marque "IMDSv2 obrigatório" (`HttpTokens=required`). Muitas empresas
           bloqueiam a criação de máquina sem isso por política. O caso "A pré-visualização que entregou a chave da
-          nuvem" deixa você fechar as duas primeiras camadas numa máquina de verdade.
+          nuvem" deixa você fechar as duas primeiras camadas numa máquina com uma pré-visualização vulnerável de verdade.
