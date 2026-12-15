@@ -2,7 +2,7 @@ id: firewall
 title: Firewall com iptables
 area: redes
 level: intermediario
-minutes: 20
+minutes: 30
 summary: Ler e escrever regras de firewall no Linux, entender a ordem das regras e a diferença entre DROP e REJECT.
 requires: [portas-e-servicos]
 practice:
@@ -41,11 +41,25 @@ pages:
     blocks:
       - type: text
         md: |
+          Um **firewall** é um filtro de pacotes: ele olha cada pacote que chega ou sai e decide, por regras, se deixa
+          passar ou descarta. Serve para fechar o que não devia estar aberto, como um painel administrativo que só a TI
+          pode usar.
+
           No Linux, o firewall não é um programa rodando à parte: é uma parte do kernel chamada **netfilter**, que olha
           cada pacote e decide o que fazer com ele. O `iptables` é o comando que escreve as regras que o netfilter segue
-          (o `nftables` é o sucessor, com a mesma ideia).
+          (o `nftables` é o sucessor, com a mesma ideia e outra sintaxe).
 
-          As regras ficam em listas chamadas **cadeias**, e qual cadeia olha o pacote depende do caminho dele:
+          A máquina de treino desta lição tem três máquinas na rede `10.41.1.0/24`:
+      - type: table
+        head: [Máquina, IP, O que faz na história]
+        rows:
+          - ["PC de um cliente", "`10.41.1.30`", "Um computador qualquer da rede. Pode abrir o site, mas não deveria abrir o painel."]
+          - ["PC do admin", "`10.41.1.40`", "O computador de quem administra o servidor. É o único que deve abrir o painel."]
+          - ["Servidor", "`10.41.1.10`", "Tem o site na porta 80 e um painel administrativo na porta 8080, os dois abertos para todo mundo no começo."]
+      - type: text
+        md: |
+          As regras ficam em listas chamadas **cadeias** (*chains*), e qual cadeia olha o pacote depende do caminho dele:
+
       - type: table
         head: [Cadeia, Olha os pacotes que..., Exemplo]
         rows:
@@ -67,7 +81,7 @@ pages:
             - { from: cli, to: input }
             - { from: input, to: site }
           steps:
-            - say: O pedido chega na placa do servidor. Antes de qualquer programa ver, ele passa pela cadeia INPUT.
+            - say: O pedido chega na interface do servidor. Antes de qualquer programa ver, ele passa pela cadeia INPUT.
               packet: { path: [cli, input], label: ":80" }
             - say: Nenhuma regra mandou descartar, então a política da cadeia (ACCEPT) deixa passar e o site recebe.
               packet: { path: [input, site], label: ":80" }
@@ -79,15 +93,28 @@ pages:
         md: |
           A cadeia é lida de cima para baixo. Na primeira regra que casa com o pacote, a decisão é tomada e o resto
           nem é lido. Se nenhuma casa, vale a **política** da cadeia (`ACCEPT` ou `DROP`), que aparece no cabeçalho.
+
+          Para listar as regras, o comando é `iptables -L`, e as flags deixam a lista mais útil:
+      - type: table
+        head: [Parte, O que faz]
+        rows:
+          - ["`-L INPUT`", "*list*: lista as regras da cadeia INPUT. Sem o nome, lista todas as cadeias."]
+          - ["`-n`", "*numeric*: mostra IPs e portas em número, sem tentar descobrir nomes (o que deixaria tudo lento)."]
+          - ["`-v`", "*verbose*: acrescenta os contadores de pacotes e bytes de cada regra."]
+          - ["`--line-numbers`", "Numera as regras. O número é o que você usa para apagar ou inserir numa posição."]
+      - type: text
+        md: |
+          Esta é a lista do servidor da máquina de treino depois da prática do fim da lição, com o admin e um cliente
+          tendo tentado abrir o painel:
       - type: terminal
         host: servidor
         lines:
           - cmd: iptables -L INPUT -n -v --line-numbers
           - out: |
-              Chain INPUT (policy ACCEPT 120 packets, 9840 bytes)
+              Chain INPUT (policy ACCEPT 0 packets, 0 bytes)
               num   pkts bytes target     prot opt in     out     source               destination
-              1       14   840 ACCEPT     6    --  *      *       10.41.1.40           0.0.0.0/0            tcp dpt:8080
-              2        9   540 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080
+              1        7   463 ACCEPT     tcp  --  *      *       10.41.1.40           0.0.0.0/0            tcp dpt:8080
+              2        3   180 DROP       tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080
       - type: text
         md: |
           Lendo de cima para baixo, a regra 1 aceita TCP para a porta 8080 vindo de `10.41.1.40`. A regra 2 descarta TCP para a 8080
@@ -95,7 +122,21 @@ pages:
           trocada, a regra de DROP pegaria também o admin, e a de ACCEPT nunca seria lida.
 
           A coluna `pkts` conta quantos pacotes cada regra já pegou. Ela sobe a cada tentativa, e é a forma mais rápida
-          de provar qual regra está agindo.
+          de provar qual regra está agindo. As outras colunas:
+      - type: table
+        head: [Coluna, Na regra 1, O que quer dizer]
+        rows:
+          - ["num", "`1`", "A posição da regra na cadeia (aparece por causa do `--line-numbers`)."]
+          - ["pkts e bytes", "`7` e `463`", "Quantos pacotes e quantos bytes já casaram com esta regra."]
+          - ["target", "`ACCEPT`", "O que acontece com o pacote: `ACCEPT` deixa passar, `DROP` descarta, `REJECT` recusa avisando."]
+          - ["prot", "`tcp`", "O protocolo. `all` casaria com qualquer um."]
+          - ["opt, in, out", "`--`, `*`, `*`", "Opções raras e as interfaces de entrada e saída. `*` é qualquer uma."]
+          - ["source", "`10.41.1.40`", "De onde o pacote veio. `0.0.0.0/0` é qualquer endereço."]
+          - ["destination", "`0.0.0.0/0`", "Para onde ele vai. Aqui, qualquer IP deste servidor."]
+          - ["(fim da linha)", "`tcp dpt:8080`", "Condições extras: `dpt` é *destination port*, a porta de destino."]
+      - type: text
+        md: |
+          Para escrever regras, cada pedaço do comando é uma condição ou uma ação:
       - type: table
         head: [Pedaço, Quer dizer]
         rows:
@@ -104,15 +145,16 @@ pages:
           - ["`-D INPUT 2`", "Apaga a regra número 2"]
           - ["`-p tcp --dport 8080`", "Casa com TCP para a porta 8080"]
           - ["`-s 10.41.1.40`", "Casa com pacotes vindos desse IP (aceita rede: `10.41.1.0/24`)"]
-          - ["`-j DROP`", "O que fazer quando casa: `ACCEPT`, `DROP` ou `REJECT`"]
-          - ["`-C INPUT ...`", "Só confere se a regra existe, sem mudar nada"]
+          - ["`-j DROP`", "O que fazer quando casa (`-j` de *jump*, pular para): `ACCEPT`, `DROP` ou `REJECT`"]
+          - ["`-C INPUT ...`", "*check*: só confere se a regra existe, sem mudar nada. Termina com código 0 se existe"]
 
   - title: DROP ou REJECT
     blocks:
       - type: text
         md: |
           As duas bloqueiam, mas o cliente percebe de jeitos diferentes. Com `DROP`, o pacote some e o cliente espera
-          uma resposta até desistir (o navegador fica carregando). Com `REJECT`, o servidor responde "recusado" na hora.
+          uma resposta até desistir (o navegador fica carregando). Com `REJECT`, o servidor responde "recusado" na hora,
+          com um aviso ICMP de porta inalcançável.
       - type: scene
         caption: O mesmo bloqueio visto do cliente
         scene:
@@ -139,6 +181,25 @@ pages:
               marks: [{ on: c2, text: Connection refused, tone: erro }]
       - type: text
         md: |
+          No terminal, o `time` antes do comando mede quanto ele demorou (`real` é o tempo de relógio). Os dois testes
+          abaixo foram feitos no PC de um cliente da máquina de treino, primeiro com a regra de DROP e depois com a de
+          REJECT no lugar:
+      - type: terminal
+        host: cliente
+        lines:
+          - cmd: time wget -qO- -T 3 http://10.41.1.10:8080/
+          - out: |
+              wget: download timed out
+              real	0m 3.00s
+          - cmd: time wget -qO- -T 3 http://10.41.1.10:8080/
+          - out: |
+              wget: can't connect to remote host (10.41.1.10): Connection refused
+              real	0m 1.00s
+      - type: text
+        md: |
+          Com DROP, o wget esperou os 3 segundos inteiros do `-T 3` e desistiu. Com REJECT, a recusa voltou na hora (o
+          `time` do BusyBox arredonda para segundo inteiro). Sem o `-T`, o DROP faria o wget esperar uns 2 minutos.
+
           Para a internet, `DROP` entrega menos informação a quem está varrendo portas. Na rede interna, `REJECT`
           economiza o tempo de quem está depurando, porque o erro aparece na hora. Os dois são escolhas válidas; o
           importante é saber qual está em uso quando o sintoma aparece.
@@ -176,11 +237,35 @@ pages:
       - type: try
         id: salvar-regras
         task: |
-          Regras de iptables somem quando a máquina reinicia. Salve as atuais num arquivo:
-          `iptables-save > /etc/iptables.rules`. Na volta, `iptables-restore < /etc/iptables.rules` carrega de novo
-          (nas distribuições, o pacote `iptables-persistent` ou o serviço do `nftables` fazem isso no boot).
+          Regras de iptables vivem só na memória do kernel e somem quando a máquina reinicia. Salve as atuais num
+          arquivo: `iptables-save > /etc/iptables.rules`. O `iptables-save` escreve as regras no mesmo formato dos
+          comandos, e o `>` grava no arquivo. Para carregar de volta existe o `iptables-restore < /etc/iptables.rules`,
+          em que o `<` faz o contrário do `>`: entrega o conteúdo do arquivo como entrada do comando. Nas
+          distribuições, o pacote `iptables-persistent` ou o serviço do `nftables` fazem isso sozinhos no boot.
+          Rode `cat /etc/iptables.rules` e procure as suas duas regras.
         node: servidor
         run: grep -q 'dport 8080' /etc/iptables.rules
         expect: {}
         failHint: Não achei /etc/iptables.rules com as regras da porta 8080.
         done: As regras estão num arquivo de texto, que dá para guardar no git e revisar antes de aplicar.
+      - type: text
+        md: |
+          O arquivo salvo tem este formato (a parte da tabela `*filter`, onde ficam as regras que você escreveu):
+      - type: terminal
+        host: servidor
+        lines:
+          - cmd: iptables-save
+          - out: |
+              *filter
+              :INPUT ACCEPT [0:0]
+              :FORWARD ACCEPT [0:0]
+              :OUTPUT ACCEPT [0:0]
+              -A INPUT -s 10.41.1.40/32 -p tcp -m tcp --dport 8080 -j ACCEPT
+              -A INPUT -p tcp -m tcp --dport 8080 -j DROP
+              COMMIT
+      - type: text
+        md: |
+          `*filter` abre a tabela de filtro. As linhas com `:` são as cadeias com a política de cada uma e os
+          contadores entre colchetes. Cada `-A` é uma regra, na ordem em que vai ser lida, e `COMMIT` aplica o bloco
+          inteiro de uma vez. O `-m tcp` foi acrescentado pelo próprio iptables e quer dizer "use o módulo de TCP para
+          entender o `--dport`". Na saída completa aparece também uma tabela `*nat` com regras do Docker, que você pode ignorar.
